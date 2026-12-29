@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import type { Gesto } from '../juego/partido';
+import type { Gesto, Medida } from '../juego/partido';
 import { Boton, Palanca, Pausa } from './controles';
 import { Tablero, type Fila } from './tablero';
-import { Medidor } from './medidor';
+import { Medidor, type Estilo } from './medidor';
 import { Botonera } from './botonera';
 import { Cortina } from './cortina';
 import { Calco } from './calco';
@@ -25,8 +25,10 @@ export class Hud {
   pasar(detalle = '') { this.cortina.pasar(detalle); }
   aliento(a: number, b: number) { this.tablero.aliento(a, b); }
   marcador(filas: Fila[], aviso = '') { this.tablero.poner(filas, aviso); }
-  nota(texto: string, tipo: string) { this.med.nota(texto, tipo); }
-  medir(m?: { f: number; a: number; b: number; p: number }, x = 0, y = 0, lado = 1) { this.med.poner(m, Math.min(0.86, Math.max(0.14, x)) * this.W, (1 - Math.min(0.8, Math.max(0.46, y))) * this.H, lado); }
+  nota(texto: string, tipo: string, detalle = '') { this.med.nota(texto, tipo, detalle); }
+  medir(m: Medida | undefined, x: number, y: number, alto: number, lado: number, estilo: Estilo, tension: number) { this.med.poner(m, x * this.W, (1 - y) * this.H, alto * this.H, lado, estilo, tension, this.W, this.H); }
+  callar() { this.med.callar(); this.r.compile(this.med.grupo, this.cam, this.escena); }
+  get midiendo() { return this.med.midiendo; }
   get ocupado() { return this.med.ocupado; }
   private sitio: Partial<Record<string, [number, number, number]>> = {}; private esquina = [0, 0]; private clave = ''; private tM = 0;
   private medirSitios() { for (const id of ['golpe', 'base', 'bpausa', 'marc']) this.sitio[id] = this.centro(id); const q = this.el('marc').getBoundingClientRect(); this.esquina = [q.left, this.H - q.top]; }

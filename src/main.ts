@@ -96,7 +96,7 @@ function nuevo(esDemo: boolean) {
   practica = undefined; if (esDemo) duelo = undefined; ui.red = !!duelo;
   if (esDemo || duelo) enGira = false; const o = duelo ? { ...ui.o, ...duelo.t, rival: duelo.el.id } : elegido(); demo = esDemo; ponerNotas(enGira ? ui.gira?.c : undefined); const a = mia(o.yo), b = duelo ? equipar(ficha(o.rival), duelo.el.ropa, duelo.el.raqueta) : ficha(o.rival);
   ponerCancha(o); ponerFiguras(a, b);
-  hud.vestir(a.raqueta, o.sup); enVitrina(esDemo); const e = enc; p = duelo && e ? new PartidoRed(a, b, o.sup, formato(o), ajustes(), duelo.t.saca, e.cerca, duelo.t.ritmo, (m) => e.di(m), e.sala.ahora) : new Partido(a, b, o.sup, formato(o), ajustes(), [esDemo, false].map((x, i) => (i ? true : x)) as [boolean, boolean]); p.jueces = !esDemo && !duelo; p.sede = lugar(); p.revisa = ui.o.revision === 'pedir'; pidio = undefined; fiesta = [undefined, undefined]; figs.forEach((f) => f.raqueta.romper(false));
+  hud.vestir(a.raqueta, o.sup); hud.callar(); enVitrina(esDemo); const e = enc; p = duelo && e ? new PartidoRed(a, b, o.sup, formato(o), ajustes(), duelo.t.saca, e.cerca, duelo.t.ritmo, (m) => e.di(m), e.sala.ahora) : new Partido(a, b, o.sup, formato(o), ajustes(), [esDemo, false].map((x, i) => (i ? true : x)) as [boolean, boolean]); p.jueces = !esDemo && !duelo; p.sede = lugar(); p.revisa = ui.o.revision === 'pedir'; pidio = undefined; fiesta = [undefined, undefined]; figs.forEach((f) => f.raqueta.romper(false));
   { const e = enGira ? ui.gira : undefined, m = esDemo || duelo ? 0 : e ? (VIENTO[torneo(e).id] ?? 0) * (0.5 + Math.random() * 0.8) : { no: 0, suave: 3.5, fuerte: 7 }[ui.o.viento] ?? 0, a = Math.random() * 7; if (m > 1) p.viento = { x: Math.sin(a) * m, z: Math.cos(a) * m }; }
   bola.limpiar(); acum = 0; animo = ['relajo', 'relajo']; camLista = false; pend = ultimaRepe = porDecir = pidio = undefined; repe.parar(); bola.grupo.visible = true; son.callar(); repe.limpiar(); ui.marcador(p.marcador, [a.nombre, b.nombre], [a.id, b.id]); rivalVisible(); lleno();
 }
@@ -379,10 +379,15 @@ function gestoDe(i: number, dts: number, saca: boolean): Orden['gesto'] {
   if (q.n === 'rompe') { for (const g of [ROMPE, 1.2]) if (a < g && q.t >= g) { figs[i].raqueta.romper(true); if (!demo) { son.tocar(['marco-raqueta', 'golpe-fuerte'], i ? 0.7 : 1, 0, 0.7); if (!i) vibrar([60, 30, 90]); } } return { n: ROTURA, t: q.t }; }
   return { n: FIESTA[q.n], t: q.t, puno: q.n === 'puno' || q.n === 'calma' };
 }
-let faseAnt = '', tBota = 0; const raya = [new THREE.Vector3(99, 0, 99), new THREE.Vector3(99, 0, 99)], traida = new THREE.Vector3(), bolaAnt = new THREE.Vector3();
+let faseAnt = '', tBota = 0, ladoMed = -1; const raya = [new THREE.Vector3(99, 0, 99), new THREE.Vector3(99, 0, 99)], traida = new THREE.Vector3(), bolaAnt = new THREE.Vector3();
 function pistas() {
   if (demo) return; const s = p.sacador === 0, j = p.j[0];
-  const med = ui.o.medidor ? p.medidor() : undefined; if (med || hud.ocupado) pn.copy(figs[0].centro).setY(1.05).project(cam); hud.medir(med, (pn.x + 1) / 2, (1 - pn.y) / 2, j.f.zurdo ? 1 : -1);
+  const med = ui.o.medidor ? p.medidor() : undefined, q = p.fase === 'juego' ? j.plan : undefined, e = cam.matrixWorld.elements, d = q ? (q.p.x - q.x) * e[0] + (q.p.z - q.z) * e[2] : 0;
+  if (med || !hud.ocupado) { if (Math.abs(d) > 0.3) ladoMed = -Math.sign(d); else if (q ? !hud.midiendo : p.fase !== 'juego') ladoMed = j.f.zurdo ? 1 : -1; }
+  if (med || hud.ocupado) {
+    const c = figs[0].centro, y0 = pn.copy(c).setY(0).project(cam).y, y1 = pn.copy(c).setY(1.85).project(cam).y; pn.copy(c).setY(1.05).project(cam);
+    hud.medir(med, (pn.x + 1) / 2, (1 - pn.y) / 2, (y1 - y0) / 2, ladoMed, j.gesto && (q || j.gesto === 'cortado' || j.gesto === 'topspin') ? j.gesto : 'plano', p.tension);
+  } else hud.medir(undefined, 0, 0, 0, ladoMed, 'plano', 0);
   const n = p.marcador.games[0] + p.marcador.games[1] + p.marcador.cerrados.length;
   ui.ayuda(p.fase === 'previo' && s ? (p.segundo ? '' : n < 2 && !enGira ? 'Mantén y suelta en verde' : '') : practica ? (practica.cuenta.tiros < 2 && practica.conMaquina ? COMO[practica.ejercicio] : '') : n < 1 && !enGira && p.fase === 'juego' && p.golpes < 3 ? 'Suelta en verde. Desliza para cambiar el golpe' : '');
   const pide = conJueces() && pidio === undefined && !p.j[0].auto && p.puedePedir(0); ui.challenge(pide ? p.quedan[0] : undefined, p.sup === 'arcilla');
