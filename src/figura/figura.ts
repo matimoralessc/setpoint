@@ -3,7 +3,7 @@ import { crearCuerpo, crearRaqueta, HUESOS, LARGO, REPOSO, type Aspecto, type Hu
 import { hundido } from './torso';
 import { gesto, Marcha, vaiven } from './marcha';
 import { Planta } from './planta';
-import { aVector, contacto, DULCE, GOLPES, LAZO, LISTA, PUNO, RELAJO, botar, muestrear, unir, UNION, VECTOR, type Clave, type NombreGolpe } from './golpes';
+import { aVector, contacto, contactoMundo, DULCE, FINALES, GOLPES, LAZO, LISTA, PUNO, RELAJO, botar, muestrear, unir, UNION, VECTOR, type Clave, type NombreGolpe } from './golpes';
 
 const CAD = REPOSO.cadera[2];
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion;
@@ -19,6 +19,7 @@ export interface Orden {
   lazo?: boolean;
   golpe?: NombreGolpe; t: number;
   punto?: { x: number; y: number; z: number };
+  falta?: number;
   mira: { x: number; y: number; z: number };
   animo?: 'relajo' | 'puno' | 'lamento';
   bota?: number; botes?: [number, number];
@@ -94,21 +95,37 @@ export class Figura {
   }
   private rodar(n: Hueso, dir: THREE.Vector3, frente: THREE.Vector3) { return orientar(this.W[n], dir, this.limitar(n, rA.copy(dir).negate().normalize(), frente, /^hom/.test(n) ? this.giroMax : 26)); }
 
-  reiniciar() { this.iniciada = false; this.aparta.set(0, 0, 0); this.apartaM.set(0, 0, 0); this.planta.reiniciar(); this.frentes = {}; this.giros = {}; this.palma = {}; this.dirM = {}; this.torsion = {}; this.relM = {}; this.cede2.I.set(0, 0, 0); this.cede2.D.set(0, 0, 0); this.giroCodo = { I: 0, D: 0 }; this.cede = { I: 0, D: 0 }; this.fuente = ''; }
+  reiniciar() { this.iniciada = false; this.prepara = undefined; this.va2.set(0, 0); this.va2V.set(0, 0); this.jala.set(0, 0, 0); this.resto.set(0, 0); this.aparta.set(0, 0, 0); this.apartaM.set(0, 0, 0); this.planta.reiniciar(); this.frentes = {}; this.giros = {}; this.palma = {}; this.dirM = {}; this.torsion = {}; this.relM = {}; this.cede2.I.set(0, 0, 0); this.cede2.D.set(0, 0, 0); this.giroCodo = { I: 0, D: 0 }; this.cede = { I: 0, D: 0 }; this.fuente = ''; }
+
+  private prepara?: NombreGolpe; private va2 = new THREE.Vector2(); private va2V = new THREE.Vector2(); private jala = new V3(); private resto = new THREE.Vector2(); private tAnt = 0; private enG = 0; private inclA = 0;
+  private llegar(o: Orden, dt: number): Orden {
+    if (!(o.golpe && this.prepara && o.t > -0.05 && /^(globo|dejada)/.test(o.golpe))) this.prepara = o.golpe;
+    const g = this.prepara, e = this.va2, v = this.va2V, m = this.resto, c = g && g !== 'saque' && o.punto ? contactoMundo(this.a, g, o.frente) : undefined, va = !!c && o.t <= 0 && o.t > GOLPES[g!][0].t + 1e-3, T = va ? Math.max(-o.t, o.falta || 0) : 9; let qx = 0, qz = 0;
+    if (va) { const f = faltara(o, o.punto!.x - c!.x, o.punto!.z - c!.z, T), l = f.length(), q = T < CORRE.desde ? Math.min(CORRE.max, (CORRE.parte * l * l) / (l + 0.08)) / (l || 1) : 0; qx = f.x * q; qz = f.y * q; m.copy(f); }
+    const n = Math.ceil(dt / 0.005), h = dt / n, w = CORRE.vuelve * (o.golpe ? suave(-0.02, 0.25, o.t) : 1), roce = o.golpe && o.t < 0.3 ? CORRE.para : w;
+    for (let i = 0; i < n; i++) {
+      const U = Math.max(0.05, T + dt - i * h), ya = T < CORRE.desde, a = ya ? 6 / (U * U) : w * w, b = ya ? 4 / U : 2 * roce;
+      const ax = (qx - e.x) * a - v.x * b, az = (qz - e.y) * a - v.y * b, k = Math.min(1, CORRE.fuerza / (Math.hypot(ax, az) || 1)) * h;
+      v.x += ax * k; v.y += az * k; e.x += v.x * h; e.y += v.y * h;
+    }
+    if (va) { const u = suave(0.12, 0.01, T); m.x -= qx + (e.x + v.x * T - qx) * u; m.y -= qz + (e.y + v.y * T - qz) * u; }
+    const x = o.x + e.x, z = o.z + e.y; return { ...o, golpe: g, x, z, vx: o.vx + v.x, vz: o.vz + v.y, falta: va ? T : -o.t, punto: c ? { x: x + c.x + m.x, y: o.punto!.y, z: z + c.z + m.y } : o.punto };
+  }
 
   private lapso = 0; private viva = new Float64Array(VECTOR);
-  actualizar(o: Orden, dt: number) {
+  actualizar(orden: Orden, dt: number) {
     this.lapso = dt;
-    dt = clamp(dt, 0.0005, 0.05); this.tiempo += dt; this.paso = dt;
+    dt = clamp(dt, 0.0005, 0.05); const o = this.llegar(orden, dt), cierre = o.golpe !== orden.golpe; this.tiempo += dt; this.paso = dt;
     const { k, s, pose, meta, off, offV, W } = this, h = this.c.h;
     const frenteYaw = o.frente > 0 ? 0 : Math.PI;
     const ge = o.golpe ? undefined : o.gesto, fuente = o.golpe ?? (ge ? `g${ge.n.length}-${ge.n[1].t}` : o.animo ?? 'lista');
-    if (o.golpe) muestrear(o.lazo && o.golpe === 'drive' ? LAZO : GOLPES[o.golpe], o.t, meta); else if (ge) muestrear(ge.n, ge.t, meta); else meta.set(o.animo ? this.quieto[o.animo] : this.lista);
+    if (o.golpe) muestrear((cierre && FINALES[o.golpe]?.[orden.golpe!]) || (o.lazo && !cierre && o.golpe === 'drive' ? LAZO : GOLPES[o.golpe]), o.t, meta); else if (ge) muestrear(ge.n, ge.t, meta); else meta.set(o.animo ? this.quieto[o.animo] : this.lista);
     const bt = this.bote; if (o.bota !== undefined) { const antes = bt.bola; botar(o.bota, bt, ...(o.botes ?? [])); this.pico = antes > 0 && bt.bola > antes && this.subia <= 0; this.subia = bt.bola > 0 && antes > 0 ? bt.bola - antes : 0;
       const b = bt.w, a = [0.36, bt.mano, 0.5], c = [0.42, 0.88, -0.16], e = [0.3, -0.86, -0.1]; for (let i = 0; i < 3; i++) { meta[14 + i] += (a[i] - meta[14 + i]) * b; meta[5 + i] += (c[i] - meta[5 + i]) * b; meta[8 + i] += (e[i] - meta[8 + i]) * b; } meta[3] += 9 * b; meta[2] += 0.03 * b;
     } else { bt.w *= Math.exp(-9 * dt); bt.bola = -1; this.pico = false; }
     girarManos(meta, meta[1], -1); const viva = this.viva;
-    if (fuente !== this.fuente) {
+    const brinca = !!o.golpe && this.iniciada && fuente === this.fuente && Math.abs(o.t - this.tAnt - dt) > 0.06; this.tAnt = o.t;
+    if (fuente !== this.fuente || brinca) {
       for (let i = 0; i < VECTOR; i++) { off[i] = this.iniciada ? viva[i] - meta[i] : 0; offV[i] = this.iniciada ? this.vel[i] * 0.6 : 0; }
       this.fuente = fuente; if (o.animo === 'puno' || o.animo === 'lamento') { this.tGesto = 0; this.gestoN = o.animo; }
     } else for (let i = 0; i < VECTOR; i++) {
@@ -128,7 +145,7 @@ export class Figura {
     this.cansa += ((o.golpe ? 0 : (o.cansa ?? 0) * (o.animo === 'relajo' ? 1 : o.animo ? 0 : 0.3)) - this.cansa) * (1 - Math.exp(-(o.golpe ? 9 : 2.5) * dt));
     this.aire += dt * 3.4 * this.cansa; const sopla = Math.sin(this.tiempo * 2.1 + this.aire), hondo = sopla * this.cansa, inclB = incl0 + 21 * this.cansa + 2.2 * hondo;
 
-    const enGolpe = o.golpe ? suave(-0.75, -0.25, o.t) * (1 - suave(0.25, 0.55, o.t)) * (1 - (o.golpe === 'drive' ? 0.6 : 0) * suave(2, 4, rap) * suave(-0.3, -0.62, o.t)) : 0;
+    const enG = o.golpe ? suave(-0.75, -0.25, o.t) * (1 - suave(0.25, 0.55, o.t)) * (1 - (o.golpe === 'drive' ? 0.6 : 0) * suave(2, 4, rap) * suave(-0.3, -0.62, o.t)) : 0, enGolpe = this.enG = this.iniciada ? this.enG + clamp(enG - this.enG, -9 * dt, 9 * dt) : enG;
     const paseo = o.animo === 'relajo' && !o.golpe && rap > 0.55 ? giroCorto(Math.atan2(o.vx, o.vz) - frenteYaw) : 0, vira = o.golpe === 'willy' && o.t < 0.35 ? Math.PI * 0.999 : 0;
     if (vira) { const m = this.a.zurdo ? -1 : 1; this.giro = m * Math.min(vira, Math.max(0, m * this.giro) + 8.5 * dt); } else this.giro += clamp(giroCorto(paseo - this.giro) * (1 - Math.exp(-(Math.abs(this.giro) > 1.6 ? 9 : 5) * dt)), -(o.animo ? 4 : 7) * dt, (o.animo ? 4 : 7) * dt);
     this.yaw = frenteYaw + this.giro;
@@ -136,18 +153,20 @@ export class Figura {
     raiz.position.set(o.x, 0, o.z); raiz.rotation.y = this.yaw;
     const cy = Math.cos(-this.yaw), sy = Math.sin(-this.yaw);
     const aLocal = (x: number, z: number, out: THREE.Vector3, y = 0) => { const X = (x - o.x) / k, Z = (z - o.z) / k; return out.set(X * cy + Z * sy, y / k, -X * sy + Z * cy); };
-    const ax = clamp((o.vx - this.va.x) / dt, -14, 14), az = clamp((o.vz - this.va.y) / dt, -14, 14);
-    this.va.set(o.vx, o.vz);
+    const { vx: fx, vz: fz } = orden, rapF = Math.hypot(fx, fz), ax = clamp((fx - this.va.x) / dt, -14, 14), az = clamp((fz - this.va.y) / dt, -14, 14);
+    this.va.set(fx, fz);
     const f6 = 1 - Math.exp(-6 * dt);
-    const para = rap > 0.3 ? -(ax * o.vx + az * o.vz) / rap : 0, quiere = (o.golpe && o.t < 0.02) || o.animo ? 0 : suave(4, 9, para) * suave(0.8, 2.4, rap);
+    const para = rapF > 0.3 ? -(ax * fx + az * fz) / rapF : 0, quiere = (o.golpe && o.t < 0.02) || o.animo ? 0 : suave(4, 9, para) * suave(0.8, 2.4, rap);
     if (rap > 0.8) this.dirF.set(o.vx / rap, o.vz / rap);
     this.frena += (quiere - this.frena) * (1 - Math.exp(-(quiere > this.frena ? 16 : 4.5) * dt)); if (this.frena < 0.01) this.frena = 0;
     const br = this.frena, cede = para > 0 ? 0.008 : 0.022;
-    this.inclV.x += ((ax * cede + o.vx * 0.008) - this.inclV.x) * f6; this.inclV.y += ((az * cede + o.vz * 0.008) - this.inclV.y) * f6;
-    const ilx = this.inclV.x * cy + this.inclV.y * sy, ilz = -this.inclV.x * sy + this.inclV.y * cy;
+    this.inclV.x += ((ax * cede + fx * 0.008) - this.inclV.x) * f6; this.inclV.y += ((az * cede + fz * 0.008) - this.inclV.y) * f6;
+    const nx = this.inclV.x * cy + this.inclV.y * sy, nz = -this.inclV.x * sy + this.inclV.y * cy, bx = nx + lado * RAD * s, bz = nz + this.inclA * RAD; let ex = (this.va2.x * cy + this.va2.y * sy) * CORRE.lanza, ez = (-this.va2.x * sy + this.va2.y * cy) * CORRE.lanza;
+    { const a = ex * ex + ez * ez, b = bx * ex + bz * ez, c = bx * bx + bz * bz - CORRE.tumba ** 2, r = b * b - a * c, f = a < 1e-9 ? 1 : clamp(r > 0 ? (Math.sqrt(r) - b) / a : b > 0 ? 0 : 1, 0, 1); ex *= f; ez *= f; }
+    const ilx = nx + ex, ilz = nz + ez, tx = ex * PALANCA, tz = ez * PALANCA, ty = -(tx * tx + tz * tz) / (2 * PALANCA);
 
     const de = this.desl += ((o.desl ?? 0) - this.desl) * (1 - Math.exp(-22 * dt)), pasoL = 1 - suave(0.05, 0.6, de);
-    const M = this.marcha; M.avanzar(((o.vx * cy + o.vz * sy) / k) * pasoL, ((-o.vx * sy + o.vz * cy) / k) * pasoL, dt, enGolpe, !!o.golpe && o.t < 0.05 && Math.abs(cad) > 22 && cad * s * (o.vx * cy + o.vz * sy) > 0);
+    const corre = suave(CORRE.trote[0], CORRE.trote[1], rapF), mx = fx + this.va2V.x * corre, mz = fz + this.va2V.y * corre, M = this.marcha; M.avanzar(((mx * cy + mz * sy) / k) * pasoL, ((-mx * sy + mz * cy) / k) * pasoL, dt, enGolpe, !!o.golpe && o.t < 0.05 && Math.abs(cad) > 22 && cad * s * (o.vx * cy + o.vz * sy) > 0);
     if (de > 0.01) M.w = Math.min(M.w, 1 - suave(0.02, 0.85, de));
     if (br > 0.01) M.w = Math.min(M.w, 1 - 0.8 * br);
     if (o.golpe === 'saque' && o.t < 0.5) M.w = Math.min(M.w, suave(0.3, 0.5, o.t));
@@ -156,17 +175,19 @@ export class Figura {
     this.espera += ((o.golpe || o.animo || rap > 0.6 ? 0 : 1) - this.espera) * (1 - Math.exp(-5 * dt)); const es = this.espera;
     const w = M.w, wT = w * (1 - enGolpe);
 
-    let dx = 0, dy = 0, dz = 0, bajaExtra = 0;
+    let dx = 0, dy = 0, dz = 0, bajaExtra = 0, pega = 0;
+    const tt = o.golpe && o.golpe !== 'saque' ? -o.falta! : o.t;
     if (o.golpe && o.punto) {
-      const w = o.t < 0 ? suave(-0.3, -0.01, o.t) : 1 - suave(0.03, 0.3, o.t);
+      const w = tt < 0 ? suave(-0.3, -0.01, tt) : 1 - suave(0.03, 0.3, tt);
       if (w > 0) {
-        const p = aLocal(o.punto.x, o.punto.z, tmpA, o.punto.y), c0 = contacto(o.golpe, DULCE);
-        dx = clamp(-p.x * s - c0[0], -0.55, 0.55) * w; dy = clamp(p.y - c0[1], -0.75, 0.5) * w; dz = clamp(p.z - c0[2], -0.5, 0.5) * w;
-        bajaExtra = clamp(-dy * 0.52, -0.07, 0.28); agacha = clamp(-dy * (o.golpe === 'drive' && !o.lazo ? 46 : 34), 0, o.golpe === 'drive' && !o.lazo ? 23 : 15) * suave(-0.24, -0.06, o.t) * suave(0.45, 0.15, o.t) * (o.golpe === 'globoD' ? 0 : o.golpe === 'cortadoDrive' ? 0.6 : 1);
+        pega = o.golpe === 'saque' ? 0 : w; const p = aLocal(o.punto.x, o.punto.z, tmpA, o.punto.y).sub(tmpB.set(tx, ty, tz)), c0 = contacto(o.golpe, DULCE);
+        dx = clamp(-p.x * s - c0[0], -0.55, 0.55) * w; dy = clamp(p.y - c0[1], -0.75, 0.7) * w; dz = clamp(p.z - c0[2], -0.5, 0.5) * w;
+        bajaExtra = clamp(-dy * 0.52, -0.07, 0.28); agacha = clamp(-dy * (o.golpe === 'drive' && !o.lazo ? 46 : 34), 0, o.golpe === 'drive' && !o.lazo ? 23 : 15) * suave(-0.24, -0.06, tt) * suave(0.45, 0.15, tt) * (o.golpe === 'globoD' ? 0 : o.golpe === 'cortadoDrive' ? 0.6 : 1);
       }
     }
-    if (o.golpe === 'drive' && !o.lazo) agacha += 7 * suave(-0.24, -0.02, o.t) * suave(0.8, 0.1, o.t) * (1 - suave(1.5, 3, rap)) * suave(0.25, 0.02, (o.punto?.y ?? 1) - 1.05) * (1 - Math.min(1, agacha / 12));
-    const incl = inclB + agacha;
+    bajaExtra += CORRE.baja * this.va2.length();
+    if (o.golpe === 'drive' && !o.lazo) agacha += 7 * suave(-0.24, -0.02, tt) * suave(0.8, 0.1, tt) * (1 - suave(1.5, 3, rap)) * suave(0.25, 0.02, (o.punto?.y ?? 1) - 1.05) * (1 - Math.min(1, agacha / 12));
+    const incl = this.inclA = inclB + agacha;
     let vuelo = 0, carga = 0;
     if (o.salto >= 0 && o.salto < 0.62) {
       const t = o.salto; carga = 0.07 * Math.sin(clamp(t / 0.14, 0, 1) * Math.PI) + 0.1 * Math.sin(clamp((t - 0.34) / 0.28, 0, 1) * Math.PI);
@@ -235,7 +256,7 @@ export class Figura {
     if (rap < 2) { const w = 0.35 * (1 - rap / 2); cadP.x += clamp((pI.x + pD.x) / 2, -0.15, 0.15) * w; cadP.z += clamp((pI.z + pD.z) / 2, -0.2, 0.2) * w; }
     if (o.golpe === 'saque') this.peso += (balanceo(o.t) + (o.t < -1.6 ? 0.018 * Math.sin(this.tiempo * 1.9) : 0) - this.peso) * (1 - Math.exp(-14 * dt)); else this.peso *= Math.exp(-7 * dt);
     cadP.z += this.peso;
-    const uw = o.golpe ? unir(o.golpe, o.t, this.unM, o.lazo) : (this.unM.fill(0), 0), un = this.un, uo = this.unO, fu = Math.exp(-11 * dt); if (o.golpe !== this.unG) { this.unG = o.golpe; for (let i = 0; i < UNION; i++) uo[i] = un[i]; uo[UNION] = this.unW; for (let i = 0; i < UNION; i++) uo[i] -= this.unM[i]; uo[UNION] -= uw; } this.unW = uw + (uo[UNION] *= fu);
+    const uw = o.golpe ? unir(o.golpe, o.t, this.unM, o.lazo || cierre) : (this.unM.fill(0), 0), un = this.un, uo = this.unO, fu = Math.exp(-11 * dt); if (o.golpe !== this.unG || brinca) { this.unG = o.golpe; for (let i = 0; i < UNION; i++) uo[i] = un[i]; uo[UNION] = this.unW; for (let i = 0; i < UNION; i++) uo[i] -= this.unM[i]; uo[UNION] -= uw; } this.unW = uw + (uo[UNION] *= fu);
     for (let i = 0; i < UNION; i++) un[i] = this.unM[i] + (uo[i] *= fu); const viaja = 0.85 * (1 - suave(1.2, 3.5, rap)) * (1 - de), pesoX = -un[12] * s * viaja, pesoZ = un[13] * viaja; cadP.x += pesoX + this.aparta.x; cadP.z += pesoZ + this.aparta.z;
     if (es > 0.01) { cadP.x += vG.x * s * es * 0.7; cadP.z += vG.z * es * 0.7; }
     const inclinar = (q: THREE.Quaternion, f: number, giro: number, curva = 0) => {
@@ -256,16 +277,19 @@ export class Figura {
 
     const L = (i: number, out: THREE.Vector3) => out.set(-pose[i] * s, pose[i + 1], pose[i + 2]);
     const libre = 1 - enGolpe;
-    const mano = L(5, tmpF); mano.x += pesoX; mano.z += pesoZ; mano.x -= dx * s; mano.y += dy; mano.z += dz;
+    const mano = L(5, tmpF); mano.x += pesoX + tx; mano.y += ty; mano.z += pesoZ + tz; mano.x -= dx * s; mano.y += dy; mano.z += dz;
     const alto = cadMeta - (CAD - baja0); if (!(o.golpe && o.punto && Math.abs(o.t) < 0.3)) mano.y += alto * libre;
     const giroP = wT > 0.003 ? Math.atan2(vz.set(0, 0, 1).applyQuaternion(W.pecho).x, vz.z) - homG : 0, bra = suave(2.6, 4.6, rap) * wT * 0.55 * (1 - M.lateral);
     const conPecho = (v: THREE.Vector3) => v.applyAxisAngle(Y, giroCorto(giroP));
     const braceo = (l: 'I' | 'D') => tmpJ.set(0, -LARGO.brazo, 0).applyQuaternion(M.W[`hom${l}`]).add(vx.set(0, -LARGO.antebrazo - LARGO.puno, 0).applyQuaternion(M.W[`cod${l}`])).add(pos[`hom${l}`]);
     conPecho(mano); if (bra > 0) mano.lerp(braceo(s > 0 ? 'D' : 'I'), bra);
-    const eje = conPecho(L(8, tmpG).normalize()), cara = conPecho(L(11, tmpH));
+    const eje = conPecho(L(8, tmpG).normalize()), cara = conPecho(L(11, tmpH)), eje0 = tmpL.copy(eje);
     if (o.golpe && dy < -0.05) eje.y -= clamp(-dy * 0.5, 0, 0.4) * (o.golpe === 'saque' ? 0 : 1), eje.normalize();
     const punta = mano.y + eje.y * 0.62; if (punta < 0.06) { eje.y += (0.06 - punta) / 0.62; eje.normalize(); }
     const R = s > 0 ? 'D' : 'I', O = s > 0 ? 'I' : 'D';
+    if (pega > 0) mano.addScaledVector(eje0.sub(eje), DULCE * pega);
+    { const d = tmpK.copy(mano).sub(pos[`hom${R}`]), n = d.length(), t = this.jala; d.multiplyScalar(Math.max(0, 1 - CORRE.brazo / n) * pega).clampLength(0, 0.3); d.y *= 0.4; t.lerp(d, 1 - Math.exp(-CORRE.jala * dt));
+      if (t.lengthSq() > 1e-8) { cadP.add(t); for (const x of TRONCO) pos[x].add(t); h.cadera.position.copy(cadP); } }
     const fuera = o.golpe ? suave(0.02, 0.09, Math.abs(o.t)) : 1; this.libreImp = fuera;
     for (let v = 0; v < 5 && fuera > 0; v++) {
       if (hundido(this, mano, 0.075, tmpK)) mano.addScaledVector(tmpK, fuera);
@@ -296,7 +320,7 @@ export class Figura {
     this.vuelta = giroCorto((this.palma[R] ?? 0) - this.agarre * s); const media = Math.atan(Math.tan(this.vuelta)) * (o.golpe ? suave(0.0, 0.07, Math.abs(o.t)) : 1); vz.applyAxisAngle(vy, media);
     vx.crossVectors(vy, vz); this.raqueta.grupo.quaternion.setFromRotationMatrix(m4.makeBasis(vx, vy, vz));
     this.altoAgarre += ((o.golpe === 'reves2' ? 0.088 : 0.25) - this.altoAgarre) * (1 - Math.exp(-14 * dt));
-    const otra = L(14, tmpI); otra.x += pesoX; otra.z += pesoZ; otra.y += alto * libre; conPecho(otra); if (bra > 0) otra.lerp(braceo(s > 0 ? 'I' : 'D'), bra);
+    const otra = L(14, tmpI); otra.x += pesoX + tx; otra.z += pesoZ + tz; otra.y += alto * libre + ty; conPecho(otra); if (bra > 0) otra.lerp(braceo(s > 0 ? 'I' : 'D'), bra);
     const ag = clamp(pose[17], 0, 1) * (1 - suave(0.12, 0.45, bra));
     otra.lerp(tmpJ.copy(manoR).addScaledVector(eje, this.altoAgarre), ag);
     if (gw > 0.01 && gesto(this.gestoN, `hom${O}`, this.tGesto, gEsp, qa)) {
@@ -519,6 +543,17 @@ const [tmpA, tmpB, tmpC, tmpD, tmpE, tmpF, tmpG, tmpH, tmpI, tmpJ, tmpK, tmpL] =
 const [bA, bB, bC, bD, bE, bF, bG, bT, bP, bI, bJ, bK, bL, bM, bN, bO] = Array.from({ length: 16 }, () => new V3());
 const [bQ, sA, sB, sC, sD, sE, sF] = Array.from({ length: 7 }, () => new V3());
 const [rA, rB, rC] = Array.from({ length: 3 }, () => new V3()), CUELLO = 1.15;
+const PALANCA = 0.5 * (REPOSO.columna[2] - REPOSO.cadera[2]) + 0.78 * (REPOSO.pecho[2] - REPOSO.columna[2]) + REPOSO.homD[2] - REPOSO.pecho[2];
+export const CORRE = { max: 0.95, parte: 0.82, desde: 0.5, fuerza: 45, arranca: 9.5, vuelve: 5, para: 9, lanza: 0.5, tumba: 0.66, trote: [1.5, 3.5], baja: 0.05, brazo: 0.64, jala: 30 }, TRONCO = ['cadera', 'columna', 'pecho', 'cuello', 'homI', 'homD', 'musI', 'musD'] as const;
+const restoF = new THREE.Vector2();
+function faltara(o: Orden, X: number, Z: number, T: number) {
+  let x = X - o.x, z = Z - o.z, vx = o.vx, vz = o.vz; const tope = Math.max(5.6, Math.hypot(vx, vz));
+  while (T > 1e-4) {
+    const h = Math.min(T, 0.0125), d = Math.hypot(x, z), q = d < 0.03 ? 0 : Math.min(tope, Math.max(d / Math.max(T - 0.1, 0.05), Math.min(d * 3.2, tope))) / d, dx = x * q, dz = z * q, ax = dx - vx, az = dz - vz;
+    const frena = dx * vx + dz * vz < 0 || Math.hypot(dx, dz) < Math.hypot(vx, vz), k = Math.min(1, ((frena ? 12 : CORRE.arranca) * h) / (Math.hypot(ax, az) || 1)); vx += ax * k; vz += az * k; x -= vx * h; z -= vz * h; T -= h;
+  }
+  return restoF.set(x, z);
+}
 const AFLOJA = 34, ATRAS = 2.1, MUNECA = 1.0, DIAG = 0.38, PALMA = 0.0306, vG = new V3();
 const balanceo = (t: number) => 0.04 * (1 - suave(-1.7, -1.25, t)) - 0.06 * suave(-1.7, -1.25, t) * (1 - suave(-1.15, -0.45, t)) + 0.09 * suave(-1.15, -0.4, t) * (1 - suave(-0.4, -0.08, t)) + 0.17 * suave(0.0, 0.26, t) * (1 - suave(0.45, 0.95, t));
 function girarManos(p: Float64Array, g: number, v: number) { const c = Math.cos(g * RAD), n = Math.sin(g * RAD) * v; for (const i of [5, 8, 11, 14]) { const x = p[i], z = p[i + 2]; p[i] = x * c + z * n; p[i + 2] = z * c - x * n; } }

@@ -350,7 +350,7 @@ function dibujar(dt: number, dts: number) {
   p.j.forEach((j, i) => {
     const saca = p.fase === 'previo' && i === p.sacador && Math.hypot(j.vx, j.vz) < 0.9, resta = p.fase === 'previo' && i !== p.sacador && Math.hypot(j.vx, j.vz) < 1 && p.t - p.tFase > 0.8;
     const an = p.fase === 'pausa' || p.fase === 'fin' ? (animo[i] !== 'relajo' && tAnimo > 1.75 ? 'relajo' : animo[i]) : p.fase === 'previo' && !resta ? 'relajo' : undefined;
-    const o = (ordenes[i] = { x: j.x + j.vx * resto, z: j.z + j.vz * resto, vx: j.vx, vz: j.vz, frente: -p.campo(i as 0 | 1), golpe: j.golpe ?? (saca ? 'saque' : undefined), lazo: j.lazo, t: j.golpe ? j.clip : -T_SAQUE, punto: j.golpe ? j.punto : undefined, mira, animo: an, cansa: THREE.MathUtils.smoothstep(1 - j.aliento, 0.12, 0.6), salto: p.t - j.salto, desl: j.desl, bota: saca && !j.golpe && tRito >= rito(i) ? (tBota += dts) : undefined, botes: BOTA[j.f.id], gesto: gestoDe(i, dts, saca && !j.golpe) });
+    const o = (ordenes[i] = { x: j.x + j.vx * resto, z: j.z + j.vz * resto, vx: j.vx, vz: j.vz, frente: -p.campo(i as 0 | 1), golpe: j.golpe ?? (saca ? 'saque' : undefined), lazo: j.lazo, t: j.golpe ? j.clip : -T_SAQUE, punto: j.golpe ? j.punto : undefined, falta: j.golpe ? j.tImp - p.t : undefined, mira, animo: an, cansa: THREE.MathUtils.smoothstep(1 - j.aliento, 0.12, 0.6), salto: p.t - j.salto, desl: j.desl, bota: saca && !j.golpe && tRito >= rito(i) ? (tBota += dts) : undefined, botes: BOTA[j.f.id], gesto: gestoDe(i, dts, saca && !j.golpe) });
     if (i === p.sacador && !saca) tBota = 0;
     if (figs[i].grupo.visible) figs[i].actualizar(o, Math.max(dts, 0.0005));
   });
