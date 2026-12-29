@@ -7,9 +7,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
 .oculto{display:none!important}
-/* botones dibujados en 3D (src/hud/botonera.ts): el texto queda para lectores de pantalla y da el tamano de la letra */
 [data-b3],[data-b3]:not([data-t=tabla]) *{color:transparent!important;background:none!important;text-shadow:none!important}
-/* marcador: se dibuja en 3D (src/hud); este elemento solo marca el lugar y lo lee un lector de pantalla */
 #marc{position:absolute;left:calc(14px + var(--s));top:10px;width:200px;height:52px;overflow:hidden;color:transparent;font-size:12px}
 #aviso{position:absolute;left:50%;top:9px;transform:translate(-50%,-8px);text-align:center;pointer-events:none;opacity:0;transition:opacity .18s,transform .25s}
 #aviso.on{opacity:1;transform:translate(-50%,0)}#aviso strong{display:block;font-size:27px;line-height:1;font-weight:800;font-style:italic;text-shadow:0 2px 14px rgba(0,0,0,.55)}#aviso span{display:inline-block;margin-top:1px;font-size:16px;font-weight:600;text-shadow:0 0 3px #06100c,0 1px 8px #06100ce6}
@@ -19,14 +17,10 @@ button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
 #bpausa{position:absolute;right:calc(10px + var(--d));top:6px;width:52px;height:52px;border-radius:50%}
 #ejer{position:absolute;left:calc(50% + 50px);top:22px;transform:translateX(-50%);display:flex;gap:3px}#ejer button{width:55px;height:42px;font-size:17px}
 .prac #ayuda{top:74px}.prac #aviso{top:70px}
-/* controles */
 #zona{position:absolute;left:0;top:18%;width:50%;bottom:0}
-/* se dibujan en 3D (src/hud/controles.ts): aqui solo reciben el dedo */
 #base{position:absolute;left:calc(46px + var(--s));bottom:32px;width:calc(120px*var(--k,.82));height:calc(120px*var(--k,.82))}
 #golpe{position:absolute;right:calc(22px + var(--d));bottom:18px;width:calc(190px*var(--k,.82));height:calc(190px*var(--k,.82));border-radius:50%}
 .bt #zona,.bt #golpe{opacity:0;pointer-events:none}
-/* Menus. El sistema sale de la foto de portada: noche azul, luz fria de focos y la pelota como unico amarillo.
-   Las placas van inclinadas, como la raqueta al entrar a la pelota; el texto queda siempre derecho a la vista. */
 .enmenu #fps,.enmenu #ayuda,#ui:has(#pausa:not(.oculto)) #fps{display:none}
 #menu{position:absolute;inset:0}#menu button,#pausa button{touch-action:manipulation}
 #menu h1{position:absolute;left:calc(34px + var(--s));top:20px;margin:0;font-size:34px;line-height:1;font-weight:800;font-style:italic;letter-spacing:-.01em}
@@ -43,9 +37,7 @@ button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
 .ini nav>div{display:flex;gap:9px;margin-left:-12px;margin-right:28px}.ini nav>div .pl{flex:1 1 auto;padding:0 14px;text-align:center}
 .ini h1,.ini nav>.pl,.ini nav>div{animation:llega .6s var(--sale) both}.ini nav>.lima{animation-delay:.1s}.ini nav>.azul{animation-delay:.17s}.ini nav>div{animation-delay:.24s}
 @keyframes llega{from{opacity:0;transform:translateX(-46px)}}
-/* barrido entre pantallas */
 #paso{position:absolute;inset:0;overflow:hidden;visibility:hidden;z-index:9}#paso.on{visibility:visible}#paso i{position:absolute;inset:-2% -22%;transform:translateX(-125%) skewX(-12deg);background:var(--p)}#paso i:nth-child(2){background:var(--azul)}#paso i:nth-child(3){background:linear-gradient(100deg,#0a1f4d,var(--noche))}
-/* preparar el partido */
 .duo:before,.uno:before{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#050f24f2 0,#050f2499 22%,#0000 46%),linear-gradient(90deg,#050f24b3 0,#0000 34%,#0000 66%,#050f24b3 100%);pointer-events:none}
 #dvol{position:absolute;left:calc(12px + var(--s));top:8px}
 .lado{position:absolute;top:13%;bottom:92px;width:50%;display:flex;flex-direction:column;justify-content:center;text-shadow:0 2px 18px #000c}
@@ -55,7 +47,6 @@ button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
 .barra-b{position:absolute;left:0;right:0;bottom:0;height:86px;display:flex;gap:4px;align-items:center;padding:0 calc(24px + var(--d)) 8px calc(14px + var(--s))}
 .giro{flex:1 1 0;min-width:0;height:62px;padding:0 12px;text-align:left;white-space:nowrap;overflow:hidden}.giro span{display:block;font-size:16px;line-height:1.1;font-weight:500;color:var(--hielo)}.giro b{display:block;font-size:25px;line-height:1.05;font-weight:700}.giro i{display:flex;gap:4px;margin-top:5px}.giro u{height:3px;flex:0 1 20px;background:#ffffff40;border-radius:2px;transition:background .2s}.giro .on{background:var(--p)}.giro:active{background:#ffffff1a}
 #jugar{flex:1.25 1 0;height:66px;text-align:center}#jugar strong{font-size:38px}
-/* configuracion y pausa */
 .conf{display:grid;grid-template-columns:minmax(210px,30%) 1fr;background:linear-gradient(90deg,#050f24f7 0,#050f24eb 60%,#050f24a6 100%)}
 .conf aside{min-height:0;padding:12px 10px 12px calc(26px + var(--s));display:flex;flex-direction:column;gap:6px;background:linear-gradient(180deg,#0d2355b3,#0a1b4273)}.conf aside>.vol{align-self:flex-start;margin-left:-12px}.conf h2{margin:0;font-size:31px;line-height:1.1;font-weight:800;font-style:italic}
 .conf [role=tablist]{display:flex;flex-direction:column;min-height:0;flex:1 1 auto;overflow:auto;scrollbar-width:none}.conf [role=tab]{position:relative;flex:0 1 50px;min-height:40px;text-align:left;font-size:21px;font-weight:600;color:var(--hielo);transition:color .2s,transform .25s var(--sale)}.conf [aria-selected=true]{color:#fff;transform:translateX(16px)}.conf [aria-selected=true]:before{content:'';position:absolute;left:-16px;top:20%;bottom:20%;width:5px;background:var(--p);transform:skewX(-12deg)}
@@ -65,7 +56,6 @@ button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
 .cred{font-size:15px;line-height:1.3;color:var(--hielo);margin:14px 0 0;max-width:62ch}
 #pausa{position:absolute;inset:0}
 .final{display:flex;flex-direction:column;justify-content:flex-end;padding:0 calc(34px + var(--d)) 26px calc(34px + var(--s));background:linear-gradient(0deg,#050f24f2,#050f2459 60%,#0000)}.final h2{margin:0;font-size:clamp(50px,10vw,104px);line-height:.88;font-weight:800;font-style:italic;letter-spacing:-.02em;animation:llega .6s var(--sale)}.final p{margin:8px 0 16px;font-size:34px;line-height:1;font-weight:700;color:var(--p);font-variant-numeric:tabular-nums}.final div{display:flex;gap:16px;align-items:center}.final .pl{min-height:62px;padding:0 40px;margin-left:6px}
-/* menu: un jugador de cerca */
 #toma{position:absolute;left:0;top:0;width:52%;bottom:92px;touch-action:none;cursor:grab}
 #listo{position:absolute;left:calc(24px + var(--s));top:12px;height:48px;padding:0 28px}#listo strong{font-size:26px}
 .rot{position:absolute;left:calc(156px + var(--s));top:22px;margin:0;font-size:22px;line-height:28px;font-weight:600;text-shadow:0 1px 8px #000a;pointer-events:none}
@@ -90,14 +80,12 @@ button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
 @media (max-height:400px){#tira{height:76px;padding-top:4px}#tira img{width:46px;height:46px}#tira button{width:66px}#toma,#datos{bottom:76px}#plano{bottom:88px}#datos{padding-top:8px}#datos h2{font-size:36px}#datos h2 span{display:inline;margin-right:7px}#datos .q{margin-top:3px}.es{gap:1px 14px;font-size:16px}#datos .ar{margin-bottom:4px}.nu{padding-top:4px}.nu b{font-size:22px}}
 @media (max-height:420px){.ini nav{bottom:16px;gap:9px}.ini nav>.pl{min-height:72px}.ini nav>.lima strong{font-size:37px}.pl strong{font-size:30px}.pl span{font-size:17px}#menu h1{top:14px}.fila{min-height:56px}.conf [role=tab]{font-size:20px}.barra-b{height:78px}.giro b{font-size:22px}.lado{bottom:82px}}
 @media (prefers-reduced-motion:reduce){.barra i,.ini *,.conf section,.final h2{animation:none!important}.pl,.pl:after,.conf [role=tab]{transition:none}#aviso,#velo{transition:none}}
-/* repeticion */
 #repe{position:absolute;inset:0;touch-action:none}#repe:before,#repe:after{content:'';position:absolute;left:0;right:0;height:34px;background:#06100c}#repe:before{top:0}#repe:after{bottom:0}
 #rtit{position:absolute;z-index:1;left:calc(18px + var(--s));top:4px;font-size:20px;font-weight:700;color:var(--p)}#repe p{position:absolute;z-index:1;right:calc(18px + var(--d));bottom:5px;margin:0;font-size:17px;font-weight:500}
 #ojo{position:absolute;left:calc(22px + var(--s));bottom:50px;min-width:84px;text-align:center;background:#0b1512e6;opacity:0;transform:translateX(-14px);transition:opacity .18s,transform .25s;--c:#e5482f}#ojo.on{opacity:1;transform:none}#ojo.si{--c:#2f9e55}#ojo strong{display:block;background:var(--c);padding:5px 12px 6px;font-size:24px;line-height:1;font-weight:700}#ojo span{display:block;padding:6px 12px 7px;font-size:18px;line-height:1;font-weight:600;font-variant-numeric:tabular-nums}@media (prefers-reduced-motion:reduce){#ojo{transition:none;transform:none}}
 .viendo #zona,.viendo #base,.viendo #golpe,.viendo #aviso,.viendo #vel,.viendo #ayuda,.viendo #bpausa,.viendo #marc,.viendo #fps{visibility:hidden!important}
 #brepe{position:absolute;right:calc(72px + var(--d));top:9px;height:46px;padding:0 18px;font-size:19px}
 #item img{position:absolute;right:26px;top:50%;width:84px;height:84px;transform:translateY(-50%) rotate(5deg);filter:drop-shadow(0 8px 14px #0009)}#item span{max-width:calc(100% - 96px)}
-/* temporada: cada torneo pone sus dos colores (--c1 y --c2); de fondo, su estadio fuera de foco */
 #menu.gira{display:grid;grid-template:60px minmax(0,1fr)/minmax(0,1fr)}
 .gira header{display:flex;align-items:center;gap:6px;padding:4px calc(24px + var(--d)) 0 calc(6px + var(--s))}.gira [role=tablist]{display:flex;flex:1;gap:4px}
 .gira header [role=tab]{position:relative;min-height:48px;padding:0 14px;font-size:22px;font-weight:600;color:var(--hielo);transition:color .2s}.gira header [aria-selected=true]{color:#fff;font-weight:700}.gira header [role=tab]:after{content:'';position:absolute;left:12px;right:12px;bottom:5px;height:4px;background:var(--p);transform:skewX(-12deg) scaleX(0);transform-origin:0 50%;transition:transform .3s var(--sale)}.gira header [aria-selected=true]:after{transform:skewX(-12deg) scaleX(1)}
@@ -115,21 +103,17 @@ button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
 .sem button:after{content:'';position:absolute;left:-7px;right:7px;bottom:-6px;height:4px;background:var(--p);transform:scaleX(0);transition:transform .3s var(--sale)}
 .sem img{display:block;width:72px;height:72px;margin:2px auto 0;filter:drop-shadow(0 5px 7px #0007)}.sem em{position:absolute;left:12px;top:4px;font-style:normal;font-size:15px;line-height:1.1;font-weight:700}.sem b{display:block;font-size:18px;line-height:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}.sem span{display:block;font-size:15px;line-height:1.1;margin-top:2px;opacity:.92}
 .sem .ya:before{filter:saturate(.35) brightness(.5)}.sem .ya img{opacity:.75}.sem .oro span{color:#ffd45c;font-weight:700;opacity:1}.sem .ve{height:142px}.sem .ve:after{transform:none}.sem .on em{color:#101c04;background:var(--p);padding:1px 7px;left:4px}
-/* cuadro */
 .cuadro{height:100%;overflow:auto;scrollbar-width:none;display:flex;align-items:stretch;padding:0 calc(24px + var(--d)) 12px calc(24px + var(--s));background:linear-gradient(0deg,#050f24d9,#050f24a6)}.cuadro,.cuadro *{touch-action:pan-x pan-y!important}
 .col{flex:1 0 176px;display:flex;flex-direction:column;min-height:var(--alto)}.col h3{position:sticky;top:0;z-index:2;margin:0;padding:5px 0 5px 8px;font-size:18px;line-height:1.1;font-weight:600;color:var(--hielo);background:#0a1a40}
 .col>div{flex:1;display:flex;flex-direction:column}.cruce{flex:1 1 0;display:flex;align-items:center;position:relative;padding-right:22px}.cruce:after{content:'';position:absolute;right:0;width:22px;height:50%;border:solid #ffffff4d;border-width:0}.col:nth-last-child(n+3) .cruce:nth-child(odd):after{top:50%;border-width:2px 2px 0 0}.col:nth-last-child(n+3) .cruce:nth-child(even):after{bottom:50%;border-width:0 2px 2px 0}
 .juego{flex:1;min-width:0;background:#122c66e6;box-shadow:inset 0 1px 0 #ffffff26}.juego div{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:6px;align-items:center;height:22px;padding:0 7px;font-size:17px;line-height:1}.juego div+div{border-top:1px solid #ffffff1a}.juego img{width:20px;height:15px;border-radius:2px}.juego span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.juego em{font-style:normal;font-variant-numeric:tabular-nums;letter-spacing:.06em}.juego .x{opacity:.55}.juego .g{font-weight:700}.juego .yo{color:var(--p);opacity:1}.mio .juego{box-shadow:inset 4px 0 0 var(--p);background:#1d47a6f2}.nadie{color:#ffffff59}
 .gano{flex:0 0 190px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}.gano img{width:118px;height:118px;filter:drop-shadow(0 10px 16px #0009)}.gano b{font-size:27px;line-height:1;font-weight:800;font-style:italic}.gano span{font-size:17px;margin-top:4px;color:var(--hielo)}
-/* ranking */
 .rk{height:100%;display:grid;grid-template-columns:minmax(230px,34%) 1fr;gap:0}.rk aside{position:relative;padding:0 14px 14px calc(30px + var(--s));display:flex;flex-direction:column;justify-content:flex-end;min-height:0;overflow:hidden}.rk aside b{font-size:clamp(96px,17vw,170px);line-height:.78;font-weight:800;font-style:italic;letter-spacing:-.05em;color:var(--p);position:relative;margin-left:-6px}.rk aside img{position:absolute;right:4px;top:4px;width:44%;max-width:170px;transform:skewX(-8deg);border-radius:3px;border-bottom:5px solid var(--p)}.rk aside strong{font-size:28px;line-height:1;font-weight:800;font-style:italic;margin-top:14px;position:relative}.rk aside p{margin:5px 0 0;font-size:18px;line-height:1.2;position:relative}.rk aside button{align-self:flex-start;min-height:44px;font-size:17px;color:var(--hielo);text-decoration:underline;text-underline-offset:4px;position:relative}
 .rk ol{margin:0;padding:0 calc(24px + var(--d)) 12px 14px;list-style:none;overflow:auto;scrollbar-width:none;background:linear-gradient(90deg,#050f2499,#050f24d9)}.rk ol,.rk ol *{touch-action:pan-y!important}.rk li{display:grid;grid-template-columns:32px 46px 30px minmax(0,1fr) 34px 74px;gap:8px;align-items:center;height:46px;font-size:20px;border-bottom:1px solid #ffffff1a}.rk li>b{font-size:24px;font-weight:800;font-style:italic;text-align:center}.rk li img{height:45px;width:45px;object-fit:cover;align-self:end}.rk li img+img{height:19px;width:26px;border-radius:2px;align-self:center}.rk li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rk i{font-style:normal;font-size:16px;font-weight:600}.rk i:before{content:'';display:inline-block;border:5px solid transparent;margin-right:4px}.rk .mas{color:#7df0a0}.rk .mas:before{border-bottom:7px solid;border-top:0}.rk .menos{color:#ff9d8a}.rk .menos:before{border-top:7px solid;border-bottom:0}.rk u{padding-right:8px;text-decoration:none;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.rk .yo{background:var(--p);color:#101c04;font-weight:700}.rk .yo i{color:inherit}.rk .corte{border-bottom:3px solid #ffd45c}
-/* entrega de la copa */
 .copa{position:absolute;inset:0;z-index:5;overflow:hidden;background:radial-gradient(circle at 68% 55%,color-mix(in srgb,var(--c1) 80%,#0000),#050f24eb 62%)}.copa canvas{position:absolute;inset:0;width:100%;height:100%}.copa div{position:absolute;left:calc(40px + var(--s));bottom:28px;max-width:52%;animation:llega .7s .5s var(--sale) both}.copa h2{margin:0;font-size:clamp(54px,11vw,118px);line-height:.84;font-weight:800;font-style:italic;letter-spacing:-.02em}.copa p{margin:10px 0 18px;font-size:25px;line-height:1.1;font-weight:600}.copa .pl{min-height:58px;padding:0 38px;margin-left:6px}
 @media (max-height:420px){#menu.gira{grid-template-rows:54px minmax(0,1fr)}.anio{grid-template-rows:minmax(0,1fr) 152px}.hoy{grid-template-columns:158px minmax(0,1fr) auto}.hoy canvas{width:158px;height:158px;margin:-10px 0}.hoy p{font-size:18px;margin-top:4px}.hoy h2{font-size:clamp(34px,5.6vw,52px)}#item img{width:74px;height:74px}}
 @media (prefers-reduced-motion:reduce){.hoy>*,.copa div{animation:none}}
 
-/* Presentacion del estadio: solo el nombre, abajo a la izquierda */
 .presentando #zona,.presentando #base,.presentando #golpe,.presentando #vel,.presentando #ayuda,.presentando #marc,.presentando #fps,.presentando #bpausa{visibility:hidden!important}
 .presentando #aviso{top:auto;bottom:9%;left:6%;text-align:left;transform:none}.presentando #aviso strong{font-weight:800;font-style:italic;font-size:clamp(38px,8vw,84px);line-height:.95}.presentando #aviso span{font-size:clamp(18px,2.6vw,28px)}
 .presentando #aviso span::first-letter{text-transform:uppercase}
@@ -148,7 +132,6 @@ button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
 .ini nav>.modos{margin:0;gap:9px}.ini nav>.modos .pl{flex:1 1 0;min-width:0;text-align:left;padding:0 20px;min-height:84px;overflow:hidden}.ini nav>.modos span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.modos img{display:none}.ini nav{width:min(56%,600px)}
 @media (max-height:420px){.ini nav>.modos .pl{min-height:72px}}
 
-/* modo torneo */
 .ini nav>.modos .lima{flex:1.45 1 0}
 .juego small{margin-left:5px;font-size:13px;font-weight:600;color:var(--hielo);opacity:.85}
 .col h3[role=button]{cursor:pointer;min-height:36px;display:flex;align-items:center}
@@ -168,7 +151,6 @@ button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
 #menu.ini h1{top:18px;left:calc(26px + var(--s));filter:drop-shadow(0 6px 18px #020a1c8c)}.ini h1 img{display:block;width:clamp(230px,34vw,460px);height:auto}
 @media (max-height:420px){#menu.ini h1{top:12px}}
 
-/* en linea */
 .linea section{position:absolute;right:0;top:0;bottom:0;width:52%;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:12px calc(30px + var(--d)) 12px 34px;background:linear-gradient(90deg,#0a1f4dd9,#0a1f4df5);overflow:auto;scrollbar-width:none;animation:entra .3s var(--sale)}
 .linea h2{margin:0;font-size:clamp(32px,4.6vw,50px);line-height:.95;font-weight:800;font-style:italic;letter-spacing:-.01em}.linea p{margin:0;font-size:20px;line-height:1.2;font-weight:500;max-width:34em}
 .linea .lima{min-height:76px}.linea .fic{display:flex;gap:4px;margin:0 -12px}.linea .mal{color:var(--p);font-weight:700}

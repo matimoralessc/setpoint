@@ -1,6 +1,3 @@
-// GENERADO por herramientas/golpes.mjs. Adaptado de Tennis-MoCap, CC BY-SA 3.0 (este archivo queda con la misma licencia).
-// Pulgarin-Giraldo y otros, 2017, https://doi.org/10.1007/978-3-319-52277-7_38 - https://github.com/jdpulgarin/Tennis-MoCap
-/** t, cadera, hombros, baja, inclinacion, lado, mano xyz, mano libre xyz, pie derecho xz, pie izquierdo xz, codo derecho xyz, codo izquierdo xyz, hombro derecho xyz, hombro izquierdo xyz, peso xz. */
 export const REALES: Record<'drive' | 'reves2' | 'saque' | 'smash' | 'voleaD' | 'voleaR', number[][]> = {
   drive: [
     [-0.8, 87, 79.3, 0.167, -5.8, -12.7, 0.379, 1.11, 0.023, 0.402, 1.193, 0.09, -0.111, -0.118, 0.001, 0.037, 0.092, -0.121, -0.029, -0.092, -0.126, -0.042, -0.002, -0.032, -0.043, -0.003, 0.007, -0.001, -0.143, -0.093],

@@ -1,10 +1,8 @@
-// Arbitro: motor de reglas segun las Reglas del Tenis de la ITF (singles).
-// Solo recibe hechos en orden; nunca mira el dibujo. Funciones puras.
 import { ANCHO_SINGLES, LARGO_MEDIO, LINEA_SAQUE, RADIO_PELOTA } from './medidas';
 
 export type Lado = 0 | 1;
 export const otro = (l: Lado): Lado => (l ? 0 : 1);
-export interface Formato { games: number; sets: number } // games por set y sets para ganar
+export interface Formato { games: number; sets: number }
 
 export type Motivo =
   | 'Ace' | 'Winner' | 'Doble bote' | 'Fuera' | 'A la red' | 'Doble falta' | 'Volea antes de la red'
@@ -23,16 +21,13 @@ export type HechoJuego =
   | { tipo: 'cuerpo'; quien: Lado }
   | { tipo: 'jugadorRed'; quien: Lado };
 
-/** La pelota es buena si su huella toca la linea (la linea cuenta como dentro). */
 export const HUELLA = RADIO_PELOTA * 0.6;
 export const dentroSingles = (x: number, z: number) =>
   Math.abs(x) <= ANCHO_SINGLES + HUELLA && Math.abs(z) <= LARGO_MEDIO + HUELLA;
-/** Cuadro de saque: signoX es el lado correcto, dirZ el campo del que recibe. */
 export const dentroSaque = (x: number, z: number, signoX: number, dirZ: number) =>
   z * dirZ >= 0 && z * dirZ <= LINEA_SAQUE + HUELLA && x * signoX >= -0.025 - HUELLA && x * signoX <= ANCHO_SINGLES + HUELLA;
 
-/** Metros que faltaron (negativo) o sobraron (positivo) respecto de la linea mas cercana, con la misma regla de arriba. */
-export interface Margen { m: number; nx: number; nz: number } // n: hacia afuera de la linea que manda
+export interface Margen { m: number; nx: number; nz: number }
 const menor = (l: Margen[]) => l.reduce((a, b) => (b.m < a.m ? b : a));
 const signo = (x: number) => (x < 0 ? -1 : 1);
 export const lineaSingles = (x: number, z: number) => menor([{ m: ANCHO_SINGLES + HUELLA - Math.abs(x), nx: signo(x), nz: 0 }, { m: LARGO_MEDIO + HUELLA - Math.abs(z), nx: 0, nz: signo(z) }]);
@@ -40,17 +35,15 @@ export const lineaSaque = (x: number, z: number, signoX: number) => menor([{ m: 
 export const margenSingles = (x: number, z: number) => lineaSingles(x, z).m;
 export const margenSaque = (x: number, z: number, signoX: number) => lineaSaque(x, z, signoX).m;
 
-// ---------- Un punto ----------
 export interface Punto {
   sacador: Lado; segundo: boolean;
-  campo: [number, number]; // signo de z donde esta cada jugador
-  signoX: number;          // signo de x del cuadro donde debe caer el saque
+  campo: [number, number];
+  signoX: number;
   fase: 'espera' | 'saque' | 'juego' | 'fin';
   ultimo: Lado; botes: number; toques: number; red: boolean;
 }
 export const nuevoPunto = (sacador: Lado, segundo: boolean, campo0: number, derecha: boolean): Punto => {
   const campo: [number, number] = [campo0, -campo0];
-  // Desde la derecha del sacador (x del mismo signo que su campo) se cruza al otro signo.
   return { sacador, segundo, campo, signoX: campo[sacador] * (derecha ? -1 : 1), fase: 'espera', ultimo: sacador, botes: 0, toques: 0, red: false };
 };
 
@@ -75,7 +68,7 @@ export function juzgar(p: Punto, h: HechoJuego): Fallo {
     case 'cuerpo':
       if (p.fase === 'saque' && p.botes === 0 && h.quien !== p.sacador) {
         if (p.red) { p.fase = 'fin'; return { tipo: 'let' }; }
-        return fin(p.sacador, 'Tocó al jugador'); // el que recibe la toca antes del bote
+        return fin(p.sacador, 'Tocó al jugador');
       }
       return fin(otro(h.quien), 'Tocó al jugador');
     case 'golpe':
@@ -102,13 +95,12 @@ export function juzgar(p: Punto, h: HechoJuego): Fallo {
   }
 }
 
-// ---------- El marcador ----------
 export interface Marcador {
   formato: Formato;
   puntos: [number, number]; games: [number, number]; sets: [number, number];
   cerrados: { games: [number, number]; tb?: [number, number] }[];
   sacador: Lado; tiebreak: boolean; primeroTB: Lado;
-  campo0: 1 | -1; // campo del jugador 0: +1 cerca de la camara
+  campo0: 1 | -1;
   ganador?: Lado;
 }
 export const nuevoMarcador = (formato: Formato, sacador: Lado = 0): Marcador => ({
@@ -127,13 +119,13 @@ export function sumarPunto(m: Marcador, para: Lado): Suceso {
     if (a >= 7 && a - b >= 2) {
       const tb: [number, number] = [...m.puntos];
       m.games[para]++;
-      m.sacador = otro(m.primeroTB); // saca el que recibio primero en el tie-break
+      m.sacador = otro(m.primeroTB);
       e.cambioLado = true;
       cerrarSet(m, para, e, tb);
       return e;
     }
     const n = a + b;
-    if (n % 2 === 1) m.sacador = otro(m.sacador); // 1 saque y luego de a 2
+    if (n % 2 === 1) m.sacador = otro(m.sacador);
     if (n % 6 === 0) { m.campo0 = -m.campo0 as 1; e.cambioLado = true; }
     return e;
   }
@@ -149,14 +141,12 @@ export function sumarPunto(m: Marcador, para: Lado): Suceso {
 }
 
 function cerrarSet(m: Marcador, para: Lado, e: Suceso, tb?: [number, number]) {
-  // Con total impar se cambia ahora; con total par, tras el primer game del set siguiente.
   if ((m.games[0] + m.games[1]) % 2 === 1) { m.campo0 = -m.campo0 as 1; e.cambioLado = true; } else e.cambioLado = false;
   m.cerrados.push({ games: [...m.games], tb });
   m.sets[para]++; m.puntos = [0, 0]; m.games = [0, 0]; m.tiebreak = false; e.set = para; e.game = para;
   if (m.sets[para] >= m.formato.sets) { m.ganador = para; e.partido = para; }
 }
 
-/** El primer punto de cada game se saca desde la derecha. */
 export const sacaDesdeDerecha = (m: Marcador) => (m.puntos[0] + m.puntos[1]) % 2 === 0;
 
 const N = ['0', '15', '30', '40'];
@@ -166,17 +156,14 @@ export function textoPuntos(m: Marcador): [string, string] {
   if (a >= 3 && b >= 3) return a === b ? ['40', '40'] : a > b ? ['V', '40'] : ['40', 'V'];
   return [N[a], N[b]];
 }
-/** Lo que canta el juez: primero el puntaje del que saca. */
 export function cantar(m: Marcador): string {
   const s = m.sacador, [a, b] = [m.puntos[s], m.puntos[otro(s)]];
   if (m.tiebreak) return a === b ? `${a} iguales` : `${a} - ${b}`;
   if (a >= 3 && b >= 3) return a === b ? 'Iguales' : `Ventaja ${a > b ? 'saque' : 'resto'}`;
   return a === b ? `${N[a]} iguales` : `${N[a]} - ${N[b]}`;
 }
-/** Una llamada del juez: grabaciones `juez-<parte>` en orden, y el texto por si falta alguna. */
 export interface Llamada { partes: string[]; texto: string }
 const NV = ['love', 'fifteen', 'thirty', 'forty'], NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'], num = (n: number) => NUM[n] ?? `${n}`;
-/** Lo que canta el juez en voz alta, en ingles. Primero el puntaje del sacador; en el tie-break, primero el del que va ganando y su nombre (ITF, Duties and Procedures for Officials). */
 export function enVoz(m: Marcador, e: Suceso, quien: [{ id: string; nombre: string }, { id: string; nombre: string }]): Llamada {
   const di = (texto: string, partes: string[], l?: Lado): Llamada => (l === undefined ? { texto, partes } : { texto: `${texto}, ${quien[l].nombre}`, partes: [...partes, `nombre-${quien[l].id}`] });
   if (e.partido !== undefined) return di('Game, set and match', ['game-set-match'], e.partido);
@@ -187,7 +174,6 @@ export function enVoz(m: Marcador, e: Suceso, quien: [{ id: string; nombre: stri
   if (a >= 3 && b >= 3) return a === b ? di('Deuce', ['deuce']) : di('Advantage', ['advantage'], va);
   return a === b ? di(`${NV[a]} all`, [`${NV[a]}-all`]) : di(`${NV[a]}, ${NV[b]}`, [`${NV[a]}-${NV[b]}`]);
 }
-/** Punto importante, para avisar en pantalla. */
 export function importante(m: Marcador): string | undefined {
   for (const l of [m.sacador, otro(m.sacador)] as Lado[]) {
     const c: Marcador = structuredClone(m), e = sumarPunto(c, l);

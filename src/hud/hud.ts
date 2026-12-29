@@ -1,5 +1,3 @@
-// Controles, marcador y medidor: objetos 3D con luz propia, dibujados encima de la cancha con la misma camara plana (1 unidad = 1 px).
-// Los toques los siguen recibiendo elementos invisibles del documento (#golpe, #zona, #bpausa): aqui solo se dibuja.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Gesto } from '../juego/partido';
@@ -22,23 +20,17 @@ export class Hud {
     const sol = new THREE.DirectionalLight('#fff4e2', 2.1); sol.position.set(-120, 260, 300); const borde = new THREE.DirectionalLight('#bcd8ff', 0.6); borde.position.set(260, -80, 90);
     this.escena.add(sol, borde, this.boton.grupo, this.palanca.grupo, this.pausa.grupo, this.tablero.grupo, this.med.grupo, this.botones.grupo, this.cortina.grupo); this.cam.position.z = 0;
   }
-  /** Colores que dependen de quien juega y donde. */
   vestir(marco: string, sup: string) { this.boton.vestir(marco); this.palanca.vestir(marco); this.cortina.vestir(sup); }
-  /** Color de la sede: la franja del marcador. */
   sede(acento: string) { this.tablero.vestir(acento); }
-  /** Pasa el logo de lado a lado. Tapa todo a los TAPA segundos. */
   pasar(detalle = '') { this.cortina.pasar(detalle); }
-  /** Cuanto aire le queda a cada uno, de 0 a 1. */
   aliento(a: number, b: number) { this.tablero.aliento(a, b); }
   marcador(filas: Fila[], aviso = '') { this.tablero.poner(filas, aviso); }
   nota(texto: string, tipo: string) { this.med.nota(texto, tipo); }
   medir(m?: { f: number; a: number; b: number; p: number }, x = 0, y = 0, lado = 1) { this.med.poner(m, Math.min(0.86, Math.max(0.14, x)) * this.W, (1 - Math.min(0.8, Math.max(0.46, y))) * this.H, lado); }
   get ocupado() { return this.med.ocupado; }
-  /** Medir el documento cuesta: se hace solo al cambiar de pantalla o de tamano, y cada medio segundo por si acaso. */
   private sitio: Partial<Record<string, [number, number, number]>> = {}; private esquina = [0, 0]; private clave = ''; private tM = 0;
   private medirSitios() { for (const id of ['golpe', 'base', 'bpausa', 'marc']) this.sitio[id] = this.centro(id); const q = this.el('marc').getBoundingClientRect(); this.esquina = [q.left, this.H - q.top]; }
   private centro(id: string): [number, number, number] | undefined { const b = this.el(id).getBoundingClientRect(); return b.width ? [b.left + b.width / 2, this.H - b.top - b.height / 2, b.width] : undefined; }
-  /** Calidad rapida: los controles y el marcador se guardan como una imagen y solo se vuelven a dibujar cuando algo cambia. */
   rapido = false; private calco = new Calco(); private vivos: THREE.Object3D[] = [this.med.grupo, this.botones.grupo, this.cortina.grupo]; private quietos: THREE.Object3D[] = [this.boton.grupo, this.palanca.grupo, this.pausa.grupo, this.tablero.grupo];
   private capa() {
     const r = this.r, ver = this.vivos.map((o) => o.visible); this.vivos.forEach((o) => { o.visible = false; }); this.calco.actualizar(r, this.escena, this.cam); this.vivos.forEach((o, i) => { o.visible = ver[i]; });

@@ -1,24 +1,20 @@
 import * as THREE from 'three';
 
 export const AMARILLO = '#d9f032', CREMA = '#f4f3ec', NOCHE = '#0c1713';
-/** Aro torneado: perfil redondeado que gira alrededor de z. */
 export function aro(r0: number, r1: number, alto: number, seg = 96) {
   const p: THREE.Vector2[] = [], m = (r0 + r1) / 2, a = (r1 - r0) / 2; for (let i = 0; i <= 20; i++) { const u = (i / 20) * Math.PI, e = 0.42; p.push(new THREE.Vector2(m + a * Math.sign(Math.cos(u)) * Math.abs(Math.cos(u)) ** e, alto * Math.sin(u) ** e)); }
   return new THREE.LatheGeometry(p, seg).rotateX(Math.PI / 2);
 }
 export const plano = (w: number, h: number, mat: THREE.Material) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-/** Lienzo que se usa como textura, al triple de resolucion. */
 export function lienzo(w: number, h: number, k = 3) {
   const c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const x = c.getContext('2d')!; x.scale(k, k);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return { c, x, t };
 }
 export const letra = (px: number, peso = 700) => `${peso} ${px}px "Barlow Condensed", sans-serif`;
-/** Sombra suave de contacto, para que las piezas se apoyen en la pantalla. */
 export function sombra(r: number, fuerza = 0.5) {
   const { x, t } = lienzo(64, 64, 1), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, `rgba(0,0,0,${fuerza})`); g.addColorStop(0.6, `rgba(0,0,0,${fuerza * 0.75})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return plano(r * 2, r * 2, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
 }
-/** Fieltro de pelota: costura de verdad, grano y pelusa en el borde. */
 export function fieltro(pelusa = 1) {
   const m = new THREE.MeshStandardMaterial({ color: '#cfe42c', roughness: 1, metalness: 0, envMapIntensity: 0.7 });
   m.onBeforeCompile = (s) => {

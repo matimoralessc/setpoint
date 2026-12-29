@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 
-// Texturas generadas al cargar. Las fotos de los pisos estan en src/cancha/pisos.
 export function azar(semilla: number) {
   let s = semilla >>> 0;
   return () => {
@@ -11,7 +10,6 @@ export function azar(semilla: number) {
   };
 }
 
-/** Ruido de valor que se repite sin costura: n pixeles, f celdas por lado. */
 function sumarRuido(out: Float32Array, n: number, f: number, amp: number, semilla: number) {
   const r = azar(semilla);
   const g = Float32Array.from({ length: f * f }, () => r() * 2 - 1);
@@ -45,7 +43,6 @@ function alturas(g: CanvasRenderingContext2D) {
   return o;
 }
 
-/** Empaqueta alturas: RG = pendiente, B = altura, A = 255. */
 function empaquetar(a: Float32Array, w: number, h: number, fuerza: number, repetir: boolean) {
   const d = new Uint8Array(w * h * 4);
   const c = (v: number) => Math.max(0, Math.min(255, Math.round(v * 127.5 + 127.5)));
@@ -89,13 +86,11 @@ export function ruidoGrande() {
   return t;
 }
 
-/** Huellas, deslizadas y barrido de la arcilla sobre toda la cancha (22 x 38 m). */
 export function marcasArcilla() {
   const W = 1024, H = 2048, e = W / 22;
   const g = lienzo(W, H);
   const r = azar(99);
   const X = (x: number) => (x + 11) * e, Z = (z: number) => (z + 19) * e;
-  // Barrido con la malla: vueltas largas y muy suaves.
   for (let i = 0; i < 46; i++) {
     const k = i * 0.24;
     g.strokeStyle = i % 2 ? 'rgba(150,150,150,.16)' : 'rgba(104,104,104,.16)';

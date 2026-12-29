@@ -1,7 +1,4 @@
 import * as THREE from 'three';
-// Version de pocos triangulos de una malla, para lo que se ve chico: el rival al fondo y las sombras. Los puntos que caen en el mismo
-// cubito, del mismo lado y de la misma prenda se juntan en uno. Usa los mismos datos de la malla entera (huesos, colores, zonas), solo cambia que puntos se unen.
-// Para la sombra basta la silueta: ahi se juntan aunque sean de prendas distintas.
 export function resumir(g: THREE.BufferGeometry, celda: number, silueta = false) {
   const p = g.attributes.position, n = p.count, nor = silueta ? undefined : g.attributes.normal, de = new Int32Array(n), vistos = new Map<string, number>(), ix = g.index, zo = silueta ? undefined : g.attributes.zona, uv = silueta ? undefined : g.attributes.uv;
   for (let i = 0; i < n; i++) {

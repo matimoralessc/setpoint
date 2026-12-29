@@ -1,14 +1,10 @@
-// Busca cuanto empujar cada rasgo de la cabeza humana para que sus 468 puntos caigan donde los tiene cada jugador.
-// Sirve igual para las caras medidas en lamina (`puntos`) y para las que solo tienen medidas sueltas.
 import * as THREE from 'three';
 import datos from './cabeza.json';
 import { medidas, molde, NORMAL, type Cara } from './cara';
 import { marcas, puntos, rasgo, rasgos, type Pesos } from './cabeza';
 
-/** Rasgos que mueven la forma de la cara. Lo que no se ve en 468 puntos (orejas, nuca, cuello) se decide aparte. */
 const FUERA = /^(ear|head-scale-(vert|depth)|neck|head-back|head-trans|head-angle|head-age|mayor|gordo|flaco|fuerte|africano|asiatico|eyebrows)|epicanthus|eyefold|bag|philtrum|dimples|laugh/;
-let N: string[], A: Float64Array, G: Float64Array, F: number; const K = 468, LIBRES = 4; // tamano y lugar no cuestan
-/** Cara promedio (lo medido) y cuanto se marca lo que aparta a cada uno. El fondo que da la foto de frente es poco confiable: solo se usa la diferencia. */
+let N: string[], A: Float64Array, G: Float64Array, F: number; const K = 468, LIBRES = 4;
 let MEDIA: Float64Array, COMUN: Float64Array; const MARCA = 1.25;
 const PESO = new Float64Array(K * 3);
 function preparar() {
@@ -20,13 +16,12 @@ function preparar() {
   G = new Float64Array(F * F); for (let f = 0; f < K * 3; f++) { const p = PESO[f]; for (let a = 0; a < F; a++) { const x = A[f * F + a] * p; if (x) for (let b = a; b < F; b++) G[a * F + b] += x * A[f * F + b]; } } for (let a = 0; a < F; a++) for (let b = 0; b < a; b++) G[a * F + b] = G[b * F + a];
 }
 const S0 = 0.116; let BASE_Z: Float64Array;
-export interface Calce { pesos: Pesos; /** Metros por decimetro de la base, y corrimiento. */ s: number; x: number; y: number; z: number; error: number }
+export interface Calce { pesos: Pesos; s: number; x: number; y: number; z: number; error: number }
 const FRENO = 0.035, TOPE = 1.1;
 export function calzar(c: Cara): Calce {
   if (!A) preparar(); const T = new Float64Array(K * 3), v = new THREE.Vector3(), M = c.puntos?.length ? null : molde(c);
   for (let k = 0; k < K; k++) { v.fromArray(datos.puntos, k * 3); if (M) M.mover(v); else for (let e = 0; e < 3; e++) v.setComponent(e, v.getComponent(e) + c.puntos![k * 3 + e] / 1e4); v.toArray(T, k * 3);
     for (let e = 0; e < 3; e++) { const f = k * 3 + e, d = (T[f] - (M ? COMUN : MEDIA)[f]) * MARCA; T[f] = e === 2 ? BASE_Z[k] + d : MEDIA[f] + d; } }
-  // la incognita del tamano multiplica a la base; los rasgos quedan escalados por el tamano tipico
   const b = new Float64Array(F), w = new Float64Array(F); for (let f = 0; f < K * 3; f++) for (let a = 0; a < F; a++) b[a] += A[f * F + a] * PESO[f] * (T[f] / S0); w[0] = 1; w[2] = 1.7245 / S0;
   for (let n = 0; n < 260; n++) for (let a = 0; a < F; a++) { const g = G[a * F + a] + (a < LIBRES ? 0 : FRENO); if (g < 1e-9) continue; let r = b[a]; for (let q = 0; q < F; q++) if (q !== a && w[q]) r -= G[a * F + q] * w[q]; w[a] = a < LIBRES ? r / g : Math.min(TOPE, Math.max(0, r / g)); }
   let e = 0; for (let f = 0; f < K * 3; f++) { let r = -T[f] / S0; for (let a = 0; a < F; a++) r += A[f * F + a] * w[a]; if (f % 3 < 2) e += (r * S0) ** 2; }

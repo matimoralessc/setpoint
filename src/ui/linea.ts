@@ -1,5 +1,4 @@
-// Pantalla para jugar contra otra persona: crear una sala, enviar el link o entrar con un codigo.
-export interface EstadoLinea { /** Sala creada: se espera al otro. */ codigo?: string; /** Vino por un link. */ invita?: string; entrando?: boolean; problema?: string }
+export interface EstadoLinea { codigo?: string; invita?: string; entrando?: boolean; problema?: string }
 interface Con { volver(): void; crear(): void; entrar(c: string): void; quien(): void }
 const direccion = (c: string) => `${location.origin}/?sala=${c}`;
 export const limpia = (c: string) => c.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);

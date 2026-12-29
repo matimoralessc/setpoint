@@ -1,4 +1,19 @@
-Banderas de flag-icons 7.10.0 (https://github.com/lipis/flag-icons), pasadas a webp de 128 x 96. El nombre es el codigo de pais de jugadores.ts. Las 23 agregadas para el modo Torneo son de la misma version.
+Material de terceros incluido en SetPoint
+
+src/figura/golpesReales.ts
+  Adaptado de Tennis-MoCap (Pulgarin-Giraldo y otros, 2017), https://github.com/jdpulgarin/Tennis-MoCap
+  Licencia CC BY-SA 3.0. El archivo adaptado mantiene la misma licencia.
+
+src/figura/cabeza.bin, src/figura/texturas
+  MakeHuman / MPFB2, CC0 1.0
+
+src/cancha/pisos
+  Grass005, ambientCG (Lennart Demes), CC0 1.0
+  Red Sand, Poly Haven (Rohit Seervi), CC0 1.0
+  Rubberized Track, Poly Haven (Charlotte Baglioni), CC0 1.0
+
+src/ui/banderas
+  flag-icons 7.10.0, https://github.com/lipis/flag-icons
 
 The MIT License (MIT)
 

@@ -1,5 +1,3 @@
-// Colores y nombre pintado de cada cancha dura. Mirados en fotos de cada estadio (diciembre de 2026) y aproximados a ojo.
-// `letra` va en el suelo, detras de las dos lineas de fondo. El dibujo de las letras es propio.
 export interface Sede { dentro: string; fuera: string; muro: string; acento: string; letra?: string }
 const s = (dentro: string, fuera: string, muro: string, acento: string, letra?: string): Sede => ({ dentro, fuera, muro, acento, letra });
 export const COMUN: Record<string, Sede> = {

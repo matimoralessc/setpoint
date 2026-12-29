@@ -1,6 +1,4 @@
 import * as THREE from 'three';
-// Sombra de lo que se mueve: la misma malla aplastada contra el suelo segun el sol.
-// Cuesta un dibujo mas y evita recalcular el mapa de sombras del estadio.
 const u = { uSol: { value: new THREE.Vector3(0, 1, 0) }, uF: { value: 0.42 } };
 const mat = new THREE.MeshBasicMaterial({ color: '#000', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 0, stencilZPass: THREE.IncrementStencilOp, fog: false, side: THREE.DoubleSide });
 mat.onBeforeCompile = (s) => {

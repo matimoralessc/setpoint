@@ -8,7 +8,6 @@ import cP from './pisos/pasto-color.webp?url'; import dP from './pisos/pasto-dat
 import cD from './pisos/dura-color.webp?url'; import dD from './pisos/dura-datos.webp?url';
 
 const LETRA_W = 1024, LETRA_H = 128;
-/** Nombre de la sede en blanco, ancho e inclinado, para pintarlo en el suelo. */
 function rotulo(s: string) {
   const c = document.createElement('canvas'); c.width = LETRA_W; c.height = LETRA_H; const x = c.getContext('2d')!, t = new THREE.CanvasTexture(c); t.anisotropy = 16;
   const pinta = () => { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#000'; x.fillRect(0, 0, LETRA_W, LETRA_H); x.font = 'italic 800 118px "Barlow Condensed", sans-serif'; (x as unknown as { letterSpacing: string }).letterSpacing = '7px'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff';
@@ -17,13 +16,10 @@ function rotulo(s: string) {
 }
 
 export const INDICE: Record<Superficie, number> = { arcilla: 0, pasto: 1, dura: 2 };
-// Fotos CC0 de cada piso (ver pisos/LICENCIAS.md). Mientras llegan, el suelo sale liso.
 const PISO: Record<Superficie, [string, string]> = { arcilla: [cA, dA], pasto: [cP, dP], dura: [cD, dD] };
 const liso = (r: number, g: number, b: number) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.needsUpdate = true; return t; };
 export const MURO_X = 10.5, MURO_Z = 18.5, MURO_R = 4;
 
-// Lineas como rectangulos [x0, x1, z0, z1] en el cuarto positivo (hay simetria).
-// Se miden hasta el borde exterior, como pide la ITF.
 const L = 0.05;
 export const LINEAS: [number, number, number, number][] = [
   [-1, M.ANCHO_DOBLES, M.LARGO_MEDIO - 0.1, M.LARGO_MEDIO],
@@ -35,8 +31,8 @@ export const LINEAS: [number, number, number, number][] = [
 ];
 const f = (n: number) => n.toFixed(4);
 
-export const GLSL_RED = /* glsl */ `
-float tren(float x, float paso, float ancho, float w){ // rejilla filtrada segun el tamano del pixel
+export const GLSL_RED = `
+float tren(float x, float paso, float ancho, float w){
   float a = x - w*.5, b = x + w*.5;
   float ia = floor(a/paso)*ancho + min(mod(a,paso), ancho);
   float ib = floor(b/paso)*ancho + min(mod(b,paso), ancho);
@@ -128,7 +124,7 @@ if (uSup == 0) {
   vec2 q = vec2(p.x/4.6, (abs(p.y)-12.35)/1.05);
   float des = exp(-dot(q,q)) * 1.25 + exp(-(p.x*p.x*1.5 + pow(abs(p.y)-6.6,2.)*.5)) * .22;
   des = smoothstep(.42, .95, des*(.45 + r2.r*.95) + (grano-.5)*.5);
-  des = max(des, .16*smoothstep(.62, .95, r1.b*.5 + r2.b*.5)); // zonas algo mas secas, grandes y sin orden
+  des = max(des, .16*smoothstep(.62, .95, r1.b*.5 + r2.b*.5));
   col = mix(col, vec3(.40,.29,.135), des*.8);
   col *= mix(vec3(al), foto, .6); gInc *= .7; gRug = .55 + dat.b*.4; gBrillo = .08;
   col = mix(col, vec3(.86,.88,.82)*(.6+al*.4), lin*(.96-des*.35));
@@ -140,7 +136,7 @@ if (uSup == 0) {
   col = mix(col, col*1.22+.006, exp(-dot(q,q))*r2.r);
   gInc *= .5; gRug = .42 + r2.g*.12 + dat.b*.2; gBrillo = .22;
   col = mix(col, vec3(.84), lin*.97);
-  // En los dos fondos, derecho para quien mira. Letra alta, como las marcas de las calles: la camara la ve muy de lado.
+
   float sz = cameraPosition.z < 0. ? -1. : 1., dz = p.y*sz; vec2 LT = vec2(10.4, 2.1), lu = vec2(p.x*sz/LT.x + .5, .5 - (dz - sign(dz)*15.)/LT.y), lx = dFdx(p.xy)*sz/LT, ly = dFdy(p.xy)*sz/LT;
   float le = textureGrad(uLetra, lu, vec2(lx.x, -lx.y), vec2(ly.x, -ly.y)).r * step(abs(lu.x-.5), .5) * step(abs(lu.y-.5), .5) * uHayLetra;
   col = mix(col, vec3(.82)*(.8+al*.2), le*.94);

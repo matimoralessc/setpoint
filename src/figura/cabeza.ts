@@ -1,5 +1,3 @@
-// La cabeza de cada jugador: una cabeza humana base con mas de doscientos rasgos que se empujan hacia un lado u otro.
-// La arma herramientas/cabeza.mjs desde MakeHuman (CC0). Aqui solo se mezcla; las medidas de cada cara las calcula `calzar.ts`.
 import * as THREE from 'three';
 import url from './cabeza.bin?url';
 
@@ -10,18 +8,15 @@ export type Pesos = Record<string, number>;
 let meta: Meta, bytes: ArrayBuffer, base: Float32Array;
 const vista = ([t, o, n]: Tira) => (t === 'I2' ? new Int16Array(bytes, o, n) : t === 'U2' ? new Uint16Array(bytes, o, n) : new Float32Array(bytes, o, n));
 
-export function abrir(b: ArrayBuffer) { // [largo][json][datos]
+export function abrir(b: ArrayBuffer) {
   const n = new DataView(b).getUint32(0, true); meta = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); bytes = b.slice(4 + n); base = Float32Array.from(vista(meta.pos), (x) => x / meta.q);
 }
 export async function cargarCabeza() { const r = await fetch(url); abrir(await new Response(r.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
 export const lista = () => !!meta, rasgos = () => Object.keys(meta.rasgos), pelos = () => Object.keys(meta.pelos), puntos = () => base;
-/** Los puntos que mueve un rasgo y cuanto, en decimetros. */
 export function rasgo(n: string) { const [i, d] = meta.rasgos[n]; return { i: vista(i), d: vista(d), q: meta.q }; }
-/** Los 468 puntos de la cara: tres puntos de la malla y cuanto pesa cada uno. */
 export const marcas = () => ({ i: vista(meta.marcas[0]), w: vista(meta.marcas[1]) });
 export function mezclar(p: Pesos) { const P = base.slice(); for (const [n, w] of Object.entries(p)) { if (!w || !meta.rasgos[n]) continue; const { i, d, q } = rasgo(n), k = w / q; for (let j = 0; j < i.length; j++) { const a = i[j] * 3; P[a] += d[j * 3] * k; P[a + 1] += d[j * 3 + 1] * k; P[a + 2] += d[j * 3 + 2] * k; } } return P; }
 
-/** Una parte ya puesta sobre la cabeza `P`. Los puntos repetidos por la textura comparten la normal: no se ven costuras. */
 export function parte(n: string, P: Float32Array) {
   const p = meta.pelos[n] ?? meta.partes[n as 'cabeza'], v = vista(p.v), uv = vista(p.uv), idx = vista(p.idx); let S = P;
   if (p.ref) { const r = vista(p.ref), w = vista(p.w!), m = r.length / 3, e = p.esc!, k = [e.x, e.y, e.z].map(([a, b, d], c) => Math.abs(P[a * 3 + c] - P[b * 3 + c]) / d); S = new Float32Array(m * 3); for (let i = 0; i < m; i++) for (let c = 0; c < 3; c++) S[i * 3 + c] = P[r[i * 3] * 3 + c] * w[i * 6] + P[r[i * 3 + 1] * 3 + c] * w[i * 6 + 1] + P[r[i * 3 + 2] * 3 + c] * w[i * 6 + 2] + w[i * 6 + 3 + c] * k[c]; }

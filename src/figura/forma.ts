@@ -1,5 +1,3 @@
-// Estira la cabeza comun para que 468 puntos de la cara caigan donde estan en la lamina de cada jugador.
-// Entre punto y punto la piel sigue suave (funciones de base radial). Los puntos los escribe herramientas/cara.mjs.
 import * as THREE from 'three';
 import datos from './cabeza.json';
 
@@ -7,7 +5,6 @@ const A = datos.anclas, C: number[][] = [...datos.usa.map((i) => datos.puntos.sl
 for (let i = 0; i < A.length; i += 4) C.push(A.slice(i, i + 3));
 const M = C.length, T = M + 4, SUAVE = 0.0006;
 let lu: Float64Array | undefined, orden: Int32Array;
-/** El sistema es el mismo para todos: se factoriza una sola vez. */
 function factorizar() {
   const a = new Float64Array(T * T); orden = new Int32Array(T);
   for (let i = 0; i < M; i++) { for (let j = 0; j < M; j++) a[i * T + j] = Math.hypot(C[i][0] - C[j][0], C[i][1] - C[j][1], C[i][2] - C[j][2]) - (i === j ? SUAVE : 0); for (let k = 0; k < 4; k++) a[i * T + M + k] = a[(M + k) * T + i] = k ? C[i][k - 1] : 1; }
@@ -26,7 +23,6 @@ function resolver(b: Float64Array) {
   return x;
 }
 const plano = Float64Array.from(C.flat());
-/** `p`: cuanto se corre cada uno de los 468 puntos, en decimas de milimetro (x, y, z). */
 export function forma(p: number[]) {
   const ancho = (i: number) => (datos.puntos[i * 3] + p[i * 3] / 1e4) / datos.puntos[i * 3], craneo = 1 + ((ancho(127) + ancho(356) + ancho(162) + ancho(389)) / 4 - 1) * 0.9;
   const w = [0, 1, 2].map((e) => { const b = new Float64Array(T); datos.usa.forEach((i, n) => (b[n] = p[i * 3 + e] / 1e4)); for (let i = 0; i < A.length; i += 4) b[NC + i / 4] = A[i + 3] && e === 0 ? A[i] * (craneo - 1) : 0; return resolver(b); });

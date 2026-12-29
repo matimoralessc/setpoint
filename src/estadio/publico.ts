@@ -2,8 +2,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { azar } from '../escena/texturas';
 
-// La gente de las tribunas. Todo se mueve en la tarjeta grafica: cada persona sigue la pelota con la cabeza, aplaude y se para.
-// Una misma persona se arma en cuatro poses con los mismos puntos: sentada, aplaudiendo, de pie aplaudiendo y de pie con los brazos arriba.
 type P3 = [number, number, number];
 const PIEL = 0, ROPA = 1, PELO = 2, PANTALON = 3;
 const v = (p: P3) => new THREE.Vector3(...p);
@@ -11,7 +9,6 @@ function tubo(a: P3, b: P3, r0: number, r1: number) {
   const A = v(a), B = v(b), d = B.clone().sub(A), g = new THREE.CylinderGeometry(r1, r0, d.length(), 3, 1, true);
   return g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
 }
-/** Mira hacia -z, que es hacia la cancha. */
 function persona(pie: boolean, brazos: 'falda' | 'pecho' | 'arriba') {
   const y = pie ? 0.42 : 0, z = pie ? -0.2 : 0, g: THREE.BufferGeometry[] = [];
   const poner = (q: THREE.BufferGeometry, parte: number, cabeza = 0, mano = 0) => {
@@ -30,7 +27,6 @@ function persona(pie: boolean, brazos: 'falda' | 'pecho' | 'arriba') {
   }
   return mergeGeometries(g.map((q) => (q.index ? q.toNonIndexed() : q)));
 }
-/** La misma persona en 14 triangulos, para los celulares modestos: pecho y muslos doblados, cara y pelo. */
 function simple() {
   const T: [number, P3[]][] = [[ROPA, [[-0.21, 0.92, 0.03], [0, 0.95, -0.09], [-0.16, 0.42, 0.03], [0, 0.42, -0.13]]], [ROPA, [[0, 0.95, -0.09], [0.21, 0.92, 0.03], [0, 0.42, -0.13], [0.16, 0.42, 0.03]]],
     [PANTALON, [[-0.18, 0.5, -0.05], [0.18, 0.5, -0.05], [-0.18, 0.5, -0.42], [0.18, 0.5, -0.42]]], [PANTALON, [[-0.18, 0.5, -0.42], [0.18, 0.5, -0.42], [-0.16, 0.05, -0.4], [0.16, 0.05, -0.4]]],
@@ -38,7 +34,6 @@ function simple() {
   const p: number[] = [], t: number[] = []; for (const [parte, [a, b, c, d]] of T) for (const q of [a, b, c, c, b, d]) { p.push(...q); t.push(parte, 0, 0); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('tipo', new THREE.Float32BufferAttribute(t, 3)); g.computeVertexNormals(); return g;
 }
-// Nada de amarillo ni verde claro: la pelota tiene que verse siempre.
 const ROPAS = ['#d9d7d0', '#c9ccd2', '#e2ddd2', '#8fa3bd', '#5d7596', '#33425e', '#2a2d35', '#4a4d55', '#a2584f', '#7d3440', '#c48f7a', '#b7a184', '#6f5a4b', '#8b7f9c', '#4f6f73'];
 const PIELES = ['#e0b192', '#d09b78', '#c08a66', '#a06d4b', '#7a4f37', '#e6bfa4'];
 const PELOS = ['#1c1512', '#2c2019', '#4a3323', '#6e5033', '#1f1815', '#3a291d', '#54392a', '#241b17', '#7b5a3a', '#46301f', '#a5835a', '#8b8783', '#d6cbb2', '#27364f', '#c8c9c9'];
@@ -63,7 +58,7 @@ export class Publico {
         transformed.x += tipo.z * 0.085 * (0.5 + 0.5 * sin(uT * (15.0 + 5.0 * suerte.z) + fase)) * max(palma, alza) * (1.0 - festejo);
         transformed.y += (abs(sin(uT * 5.5 + fase)) * 0.07 * festejo) + 0.006 * sin(uT * 1.7 + fase) * step(0.5, position.y);
         transformed.x += 0.018 * sin(uT * (0.35 + 0.3 * suerte.z) + fase) * smoothstep(0.4, 1.1, position.y);
-        if (tipo.y > 0.5) { // la cabeza sigue la pelota
+        if (tipo.y > 0.5) {
           vec3 d = transpose(mat3(instanceMatrix)) * (uBola - instanceMatrix[3].xyz); float a = clamp(atan(-d.x, -d.z), -1.15, 1.15) * (0.75 + 0.25 * suerte.z), ca = cos(a), sa = sin(a), z0 = -0.2 * alza;
           vec3 q = transformed - vec3(0.0, 0.0, z0); transformed = vec3(q.x * ca + q.z * sa, q.y, -q.x * sa + q.z * ca + z0);
         }
@@ -82,7 +77,6 @@ export class Publico {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTono;').replace('#include <color_fragment>', 'diffuseColor.rgb *= vTono;');
     }; matS.customProgramCacheKey = () => 'publico-simple';
     const sectores: { im: THREE.InstancedMesh; g: THREE.BufferGeometry }[] = [];
-    // Por sectores: los que quedan detras de la camara no se dibujan.
     const N = 12, sec: THREE.Matrix4[][] = Array.from({ length: N }, () => []), r = azar(77), c = new THREE.Color(), giro = new THREE.Matrix4();
     for (const m of sillas) sec[Math.floor(((Math.atan2(m.elements[14], m.elements[12]) / (Math.PI * 2) + 1) % 1) * N) % N].push(m);
     for (const l of sec) {
@@ -97,18 +91,14 @@ export class Publico {
       im.computeBoundingSphere(); im.boundingSphere!.radius += 1.2; im.receiveShadow = true; this.grupo.add(im);
       sectores.push({ im, g });
     }
-    // La gente simple va toda junta: un solo dibujo en vez de uno por sector.
     const total = sectores.reduce((n, q) => n + q.im.count, 0), junta = new THREE.BufferGeometry(), matriz = new Float32Array(total * 16); for (const k in chica.attributes) junta.setAttribute(k, chica.attributes[k]);
     for (const k of ['cRopa', 'cPiel', 'cPelo', 'cPant', 'suerte']) { const t = k === 'suerte' ? 4 : 3, v = new Float32Array(total * t); let o = 0; for (const { g } of sectores) { v.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } junta.setAttribute(k, new THREE.InstancedBufferAttribute(v, t)); }
     let o = 0; for (const { im } of sectores) { matriz.set(im.instanceMatrix.array.subarray(0, im.count * 16), o); o += im.count * 16; }
     const todos = new THREE.InstancedMesh(junta, matS, total); todos.instanceMatrix.array.set(matriz); todos.frustumCulled = false; todos.visible = false; this.grupo.add(todos);
     this.simple = (si) => { todos.visible = si; for (const { im } of sectores) im.visible = !si; };
   }
-  /** Gente de pocos triangulos, para los celulares modestos. */
   simple: (si: boolean) => void;
-  /** Que parte de los asientos esta ocupada, 0 a 1. */
   llenar(x: number) { this.u.uLleno.value = x; this.grupo.visible = x > 0; }
-  /** Parte del publico que aplaude y que se para, y por cuantos segundos. */
   aplaudir(palmas: number, seg: number, pie = 0) { this.palmas = palmas; this.tP = seg; this.pie = pie; this.tE = pie ? seg * 0.8 : 0; }
   callar() { this.tP = this.tE = 0; }
   avanzar(dt: number, bola: THREE.Vector3) {

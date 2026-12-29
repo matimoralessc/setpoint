@@ -1,6 +1,3 @@
-// Funcion de Railway (Bun): recibe el juego construido, lo guarda en el volumen y lo sirve.
-// Subir exige CLAVE_SUBIR; jugar exige CLAVE_JUEGO, que queda en una cookie. Las dos se revisan aca. Con ABIERTO=si cualquiera con la direccion puede jugar.
-// Tambien junta a dos celulares en una sala: solo pasa mensajes de uno al otro, no sabe nada de tenis.
 import { timingSafeEqual, createHash, randomInt } from "node:crypto";
 const { CLAVE_SUBIR = "", CLAVE_JUEGO = "", ABIERTO = "", CARPETA = "/data" } = Bun.env, DIR = `${CARPETA}/setpoint.json`;
 const h = (s: string) => createHash("sha256").update(s).digest(), igual = (a: string, b: string) => b.length > 5 && timingSafeEqual(h(a), h(b));
@@ -11,14 +8,12 @@ try { montar(await Bun.file(DIR).json()); } catch { console.log("Aun no hay jueg
 const base = { "x-robots-tag": "noindex", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" };
 const puerta = (mal: boolean) => new Response(`<!doctype html><html lang="es"><meta name="viewport" content="width=device-width"><title>SetPoint</title><style>body{margin:0;height:100vh;display:grid;place-items:center;background:#0b1f17;color:#f4f3ec;font:20px system-ui}input,button{font:inherit;padding:12px;border:0}button{background:#d9f032}</style><form method="post" action="/entrar"><p>${mal ? "Esa clave no es." : "Escribe la clave para jugar."}</p><input name="clave" aria-label="Clave" autocomplete="off"> <button>Entrar</button></form></html>`, { status: 401, headers: { ...base, "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 const entrar = () => new Response(null, { status: 303, headers: { ...base, location: "/", "cache-control": "no-store", "set-cookie": `sp=${CLAVE_JUEGO}; Path=/; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax` } });
-// ---------- Salas ----------
 type Dato = { c: string; yo: string; lado: 0 | 1; n: number; t: number };
 type Sala = { yo: [string, string]; ws: [Bun.ServerWebSocket<Dato> | undefined, Bun.ServerWebSocket<Dato> | undefined]; t: number };
-const salas = new Map<string, Sala>(), LETRAS = "ABCDEFGHJKLMNPQRTUVWXY", MAX = 300, VACIA = 180e3; // sin I, O, S ni Z: se confunden con numeros
+const salas = new Map<string, Sala>(), LETRAS = "ABCDEFGHJKLMNPQRTUVWXY", MAX = 300, VACIA = 180e3;
 const codigo = () => { let c = ""; do c = Array.from({ length: 4 }, () => LETRAS[randomInt(LETRAS.length)]).join(""); while (salas.has(c)); return c; };
 setInterval(() => { for (const [c, s] of salas) if (!s.ws[0] && !s.ws[1] && Date.now() - s.t > VACIA) salas.delete(c); }, 30e3);
 const abierto = (q: Request) => ABIERTO === "si" || igual(/(?:^|;\s*)sp=([^;]+)/.exec(q.headers.get("cookie") ?? "")?.[1] ?? "", CLAVE_JUEGO);
-/** Quien entra: crea una sala nueva, vuelve a la suya o toma el lugar libre. */
 function lugar(c: string, yo: string): Dato | string {
   if (!/^[\w-]{12,40}$/.test(yo)) return "mal"; const d = { yo, n: 0, t: 0 };
   if (c === "nueva") { if (salas.size >= MAX) return "lleno"; c = codigo(); salas.set(c, { yo: [yo, ""], ws: [undefined, undefined], t: Date.now() }); return { ...d, c, lado: 0 }; }
@@ -37,9 +32,9 @@ Bun.serve<Dato | { error: string }>({
     }
     if (u.pathname === "/entrar" && q.method === "POST") { const c = String((await q.formData()).get("clave") ?? "").trim(); if (igual(c, CLAVE_JUEGO)) return entrar(); await Bun.sleep(400); return puerta(true); }
     if (u.searchParams.has("k")) { if (igual(u.searchParams.get("k")!, CLAVE_JUEGO)) return entrar(); await Bun.sleep(400); return puerta(true); }
-    if (u.pathname === "/sala") { // solo desde esta misma pagina
+    if (u.pathname === "/sala") {
       const o = q.headers.get("origin"); if (!abierto(q) || !o || new URL(o).host !== (q.headers.get("x-forwarded-host") ?? q.headers.get("host"))) return new Response("No", { status: 403 });
-      const d = lugar(u.searchParams.get("c") ?? "", u.searchParams.get("yo") ?? ""); if (d === "noexiste") await Bun.sleep(300); // que no salga gratis adivinar codigos
+      const d = lugar(u.searchParams.get("c") ?? "", u.searchParams.get("yo") ?? ""); if (d === "noexiste") await Bun.sleep(300);
       return srv.upgrade(q, { data: typeof d === "string" ? { error: d } : d }) ? undefined : new Response("No", { status: 400 });
     }
     if (!abierto(q)) return puerta(false);
@@ -48,7 +43,6 @@ Bun.serve<Dato | { error: string }>({
     if (/gzip/.test(q.headers.get("accept-encoding") ?? "")) return new Response(f.gz, { headers: { ...cab, "content-encoding": "gzip" } });
     return new Response(Bun.gunzipSync(f.gz), { headers: cab });
   },
-  // Lo que dice el servidor empieza con "!"; el resto es de un celular para el otro y pasa tal cual.
   websocket: {
     maxPayloadLength: 4096, idleTimeout: 30, backpressureLimit: 256 * 1024,
     open(ws) {

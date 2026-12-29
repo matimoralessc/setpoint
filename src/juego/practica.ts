@@ -1,5 +1,3 @@
-// Practica: una maquina tira pelotas del golpe elegido. Usa la misma fisica y los mismos
-// golpes del partido; solo cambia quien manda la pelota y como se cuenta.
 import * as A from '../sim/arbitro';
 import type { Lado } from '../sim/arbitro';
 import { LARGO_MEDIO } from '../sim/medidas';
@@ -11,7 +9,6 @@ import { resolver, type Pedido } from './tiro';
 
 export type Ejercicio = 'drive' | 'reves' | 'topspin' | 'cortado' | 'dejada' | 'globo' | 'volea' | 'smash' | 'saque';
 export const EJERCICIOS: [Ejercicio, string][] = [['drive', 'Drive'], ['reves', 'Revés'], ['topspin', 'Topspin'], ['cortado', 'Slice'], ['dejada', 'Dejada'], ['globo', 'Globo'], ['volea', 'Volea'], ['smash', 'Smash'], ['saque', 'Saque']];
-/** Como se hace cada golpe con un solo boton. */
 export const COMO: Record<Ejercicio, string> = {
   drive: 'Mantén la pelota cuando pasa la red y suelta en verde', reves: 'Mantén la pelota cuando pasa la red y suelta en verde',
   topspin: 'Desliza la pelota a la derecha y suelta en verde', cortado: 'Desliza la pelota a la izquierda y suelta en verde', dejada: 'Desliza la pelota hacia abajo y suelta en verde', globo: 'Desliza la pelota hacia arriba y suelta en verde',
@@ -40,12 +37,12 @@ export class Practica extends Partido {
   protected override lugares() {
     if (!this.ejercicio || !this.conMaquina) return super.lugares();
     const z = this.ejercicio === 'volea' ? 3.7 : this.ejercicio === 'smash' ? 4.6 : this.ejercicio === 'dejada' ? 9.6 : LARGO_MEDIO + 0.9;
-    return [{ x: 0, z }, { x: 9.6, z: -17 }]; // el segundo cuerpo no se usa: queda lejos y no se dibuja
+    return [{ x: 0, z }, { x: 9.6, z: -17 }];
   }
   protected override prepararPunto(colocar = false) {
-    if (!this.ejercicio) { super.prepararPunto(colocar); return; } // llamada del constructor base
+    if (!this.ejercicio) { super.prepararPunto(colocar); return; }
     this.marcador.sacador = this.conMaquina ? 1 : 0;
-    this.marcador.puntos = [this.saques % 2, 0]; // alterna el lado del saque
+    this.marcador.puntos = [this.saques % 2, 0];
     this.segundo = false; this.red = false;
     super.prepararPunto(colocar);
     this.espera = 0.8;
@@ -65,7 +62,6 @@ export class Practica extends Partido {
     const f = this.j[0].f, v = RAPIDEZ[this.aj.nivel] * this.aj.rapidez, volea = this.ejercicio === 'volea';
     if (this.ejercicio === 'smash') { this.lanzar({ x: (this.azar() - 0.5) * 2.4, z: 7.2 + this.azar() * 0.8, rapidez: 12, efecto: -20, margen: 0.3, elev: 0.98 }); return; }
     const corta = this.ejercicio === 'dejada' ? 2.2 : 0, mixto = this.ejercicio === 'topspin' || this.ejercicio === 'cortado' || this.ejercicio === 'globo' || this.ejercicio === 'dejada';
-    // El lado sale del mismo punto de contacto del golpe, asi un zurdo recibe al reves.
     const g: NombreGolpe = this.ejercicio === 'reves' ? (f.reves === 1 ? 'reves1' : 'reves2') : 'drive';
     const lado = volea || mixto ? (this.azar() < 0.5 ? -1 : 1) : Math.sign(contactoMundo(f, g, -1).x);
     const x = lado * (volea ? 0.5 + this.azar() * 1.6 : 0.7 + this.azar() * 1.1), z = volea ? 7.4 : 7.8 - corta + this.azar() * 1.4;
@@ -75,7 +71,7 @@ export class Practica extends Partido {
     const r = resolver(MAQUINA, q);
     this.fase = 'juego'; this.tFase = this.t; this.golpes = 1; this.j[0].irA = undefined;
     this.pegar(1, { ...MAQUINA }, r, q.efecto, 0, 0, 0.5, 1, false);
-    this.j[0].salto = this.t - 0.05; // el split step acompana la salida de la pelota
+    this.j[0].salto = this.t - 0.05;
   }
   protected override opciones(j: Jugador, alta: boolean, aire: boolean): NombreGolpe[] {
     const o = super.opciones(j, alta, aire);
@@ -86,10 +82,9 @@ export class Practica extends Partido {
   protected override decidir(l: Lado, baja: boolean, sube: boolean) { if (l === 0) super.decidir(l, baja, sube); }
   protected override mover(l: Lado, dt: number) { if (l === 0) super.mover(l, dt); }
 
-  private hecho = ''; // para cuando la pelota da el bote, el jugador ya termino el gesto
+  private hecho = '';
   protected override pegar(...a: Parameters<Partido['pegar']>) { if (a[0] === 0) this.hecho = this.j[0].golpe ?? ''; super.pegar(...a); }
 
-  /** En vez del umpire del partido: solo importa si el tiro propio entro. */
   protected override avisar(h: A.HechoJuego) {
     if (this.fase !== 'juego' && this.fase !== 'saque') return;
     if (h.tipo === 'red') { if (this.ultimo === 0) this.red = true; return; }
@@ -103,7 +98,6 @@ export class Practica extends Partido {
     if (ok && this.red) { this.cerrar(undefined, 'Let'); return; }
     this.cerrar(ok, ok ? 'Adentro' : 'Fuera', h);
   }
-  /** El golpe entro, pero no era el que se practica o no quedo donde sirve. */
   private falta(z: number) {
     const g = this.hecho, e = this.ejercicio;
     if (e === 'cortado') return g.startsWith('cortado') ? '' : 'Desliza a la izquierda';

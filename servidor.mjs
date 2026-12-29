@@ -1,4 +1,3 @@
-// Sirve el juego ya construido. Escucha en PORT (Railway) o 4173. Sin dependencias.
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize } from 'node:path';

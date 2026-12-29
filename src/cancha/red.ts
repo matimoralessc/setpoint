@@ -23,7 +23,7 @@ export function vara(a: number[], b: number[], r: number, c: THREE.ColorRepresen
 
 export class Red {
   readonly grupo = new THREE.Group();
-  private golpe = { value: new THREE.Vector4(0, 0, 0, 0) }; // x, y, fuerza, tiempo
+  private golpe = { value: new THREE.Vector4(0, 0, 0, 0) };
 
   constructor() {
     const NX = 96, NY = 8, pos: number[] = [], idx: number[] = [];
@@ -64,7 +64,7 @@ diffuseColor.a = max(max(malla(vQ, w), ba), bl);`);
       partes.push(pintar(new THREE.SphereGeometry(0.055, 20, 8, 0, 7, 0, Math.PI / 2).scale(1, 0.6, 1).translate(x, RED_POSTE + 0.02, 0), V));
       partes.push(cajita(0.24, 0.02, 0.2, x, 0.01, 0, V));
     }
-    const mx = POSTE_X + 0.11; // manivela
+    const mx = POSTE_X + 0.11;
     partes.push(vara([mx, 0.8, 0], [mx + 0.04, 0.8, 0], 0.045, '#9a9c9e', 16));
     partes.push(vara([mx + 0.045, 0.8, 0], [mx + 0.05, 0.62, 0.03], 0.012, '#b4b6b8'));
     partes.push(vara([mx + 0.05, 0.62, 0.03], [mx + 0.16, 0.62, 0.03], 0.018, '#191919'));
@@ -73,7 +73,6 @@ diffuseColor.a = max(max(malla(vQ, w), ba), bl);`);
     this.grupo.add(fijo);
     this.lado.castShadow = this.lado.receiveShadow = true; this.grupo.add(this.lado); this.vestir(sillaDe('dura'));
   }
-  /** Silla, juez y bancas del torneo. */
   private lado = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 })); private puesta = '';
   vestir(s: Silla) { const k = JSON.stringify(s); if (k === this.puesta) return; this.puesta = k; this.lado.geometry.dispose(); this.lado.geometry = crearSilla(s); }
   golpear(x: number, y: number, f: number) { this.golpe.value.set(x, y, f, 0); }

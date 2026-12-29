@@ -1,12 +1,10 @@
-// Resuelve con que velocidad sale la pelota para caer en un punto, usando la misma
-// fisica del juego. No hay trayectorias inventadas: la ayuda solo elige el lanzamiento.
 import { alturaRed, RADIO_PELOTA } from '../sim/medidas';
 import { avanzar, CD, G, K, PASO, type Pelota, type Superficie, type Vec } from '../sim/pelota';
 
 export interface Pedido { x: number; z: number; rapidez: number; efecto: number; margen: number; elev?: number }
 export interface Salida { vel: Vec; giro: Vec }
 
-const H = PASO * 2; // paso doble y sin objetos: se resuelve en el instante del golpe
+const H = PASO * 2;
 function vuelo(p: Vec, s: Salida) {
   let { x, y, z } = p, { x: vx, y: vy, z: vz } = s.vel, alto = Infinity;
   const { x: wx, z: wz } = s.giro, W = Math.hypot(wx, wz);
@@ -25,9 +23,7 @@ export function lanzar(dir: { x: number; z: number }, rapidez: number, elev: num
   const c = Math.cos(elev) * rapidez, y = curva?.lado ?? 0, r = curva?.riel ?? 0;
   return { vel: { x: dir.x * c, y: Math.sin(elev) * rapidez, z: dir.z * c }, giro: { x: efecto * dir.z + r * dir.x, y, z: -efecto * dir.x + r * dir.z } };
 }
-/** Efecto de costado, en rad/s. lado: positivo curva hacia la izquierda del que pega. riel: positivo salta hacia su derecha al picar. */
 export interface Curva { lado: number; riel: number }
-/** Como resolver, pero para una pelota que se curva: corrige la punteria hasta que pica donde se pidio. */
 export function resolverCurva(p: Vec, q: Pedido, curva: Curva, sup: Superficie) {
   let { x, z } = q, margen = q.margen, r = resolver(p, q);
   for (let k = 0; k < 5; k++) {
@@ -38,7 +34,6 @@ export function resolverCurva(p: Vec, q: Pedido, curva: Curva, sup: Superficie) 
   }
   return r;
 }
-/** Dejada: la parabola mas baja que pasa la red con ese margen y pica en el punto pedido, este donde este el que pega. */
 export function resolverDejada(p: Vec, q: Pedido) {
   const D = Math.hypot(q.x - p.x, q.z - p.z) || 1, dir = { x: (q.x - p.x) / D, z: (q.z - p.z) / D }; let mejor = { dir, rapidez: 14, elev: 0.5 };
   for (let e = 0.12; e < 1; e += 0.04) {
@@ -47,7 +42,6 @@ export function resolverDejada(p: Vec, q: Pedido) {
   }
   return mejor;
 }
-/** Devuelve direccion, rapidez y elevacion que llevan la pelota de p a (x, z) por sobre la red. */
 export function resolver(p: Vec, q: Pedido) {
   const dx = q.x - p.x, dz = q.z - p.z, D = Math.hypot(dx, dz) || 1, dir = { x: dx / D, z: dz / D };
   const prueba = (v: number, e: number) => vuelo(p, lanzar(dir, v, e, q.efecto));

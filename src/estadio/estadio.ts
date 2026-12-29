@@ -6,12 +6,10 @@ import { azar } from '../escena/texturas';
 import { Marcas } from './marcas';
 import { Publico } from './publico';
 
-// El estadio nace de un solo contorno (rectangulo redondeado) desplazado hacia afuera.
 interface Punto { x: number; z: number; nx: number; nz: number; s: number }
 const HX = MURO_X - MURO_R, HZ = MURO_Z - MURO_R;
 const ESQ: [number, number, number][] = [[HX, HZ, 0], [-HX, HZ, 1], [-HX, -HZ, 2], [HX, -HZ, 3]];
 
-/** Contorno cerrado a distancia d del muro. */
 function contorno(d: number, curva = 12, recta = 1): Punto[] {
   const R = MURO_R + d, o: Punto[] = [];
   let s = 0;
@@ -32,7 +30,6 @@ function contorno(d: number, curva = 12, recta = 1): Punto[] {
   return o;
 }
 
-/** Barre un perfil (d, y) por el contorno. Caras planas, un color por tramo. */
 function barrer(perfil: [number, number][], colores: THREE.ColorRepresentation[]) {
   const b = contorno(0), pos: number[] = [], nor: number[] = [], col: number[] = [];
   const c = new THREE.Color();
@@ -78,7 +75,6 @@ export class Estadio {
   constructor() {
     const mate = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     const H = '#7d8881', H2 = '#66736c';
-    // El muro va aparte: cambia de color con cada sede.
     const frente = new THREE.Mesh(barrer([[0, 0], [0, 0.12], [0, ALTO_MURO], [0.12, ALTO_MURO]], ['#b4b4b4', '#d2d2d2', '#ffffff']), (this.muro = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); frente.castShadow = frente.receiveShadow = true; this.grupo.add(frente);
     const perfil: [number, number][] = [[0.12, ALTO_MURO], [0.12, ALTO_MURO - 0.35], [D0, ALTO_MURO - 0.35]];
     const cols: string[] = [H2, H];
@@ -91,7 +87,6 @@ export class Estadio {
     cuerpo.castShadow = cuerpo.receiveShadow = true;
     this.grupo.add(cuerpo, new Marcas().malla);
 
-    // Asientos vacios y pasillos.
     const g1 = new THREE.PlaneGeometry(0.44, 0.4).rotateX(-Math.PI / 2).translate(0, 0.43, 0.05);
     const g2 = new THREE.PlaneGeometry(0.44, 0.42).rotateX(0.16).rotateY(Math.PI).translate(0, 0.62, 0.27);
     const asiento = mergeGeometries([g1, g2]);
@@ -139,17 +134,15 @@ export class Estadio {
     for (let i = 0; i < mats.length; i++) this.asientos.setColorAt(i, cc.setScalar(0.82 + r() * 0.36));
     instanciar(new THREE.BoxGeometry(1.0, ALZA / 2, 0.4).translate(0, ALZA / 4, 0.42), new THREE.MeshLambertMaterial({ color: '#8b948d' }), escal).receiveShadow = true;
 
-    // Baranda del borde.
     const bar: THREE.BufferGeometry[] = [], cb = contorno(0.06, 8, 6);
     for (let i = 0; i + 1 < cb.length; i++) {
       const p = cb[i], q = cb[i + 1];
-      if (Math.abs(p.z) > MURO_Z - 0.5 && Math.abs(q.z) > MURO_Z - 0.5) continue; // sin baranda tras el fondo: la camara mira por ahi
+      if (Math.abs(p.z) > MURO_Z - 0.5 && Math.abs(q.z) > MURO_Z - 0.5) continue;
       for (const y of [0.35, 0.75]) bar.push(vara([p.x, ALTO_MURO + y, p.z], [q.x, ALTO_MURO + y, q.z], 0.022, '#aeb6b2', 5));
       bar.push(vara([p.x, ALTO_MURO, p.z], [p.x, ALTO_MURO + 0.75, p.z], 0.022, '#aeb6b2', 5));
     }
     this.grupo.add(new THREE.Mesh(mergeGeometries(bar), mate));
 
-    // Techo de membrana con arcos entre columnas.
     const dCol = D_FIN + 1.6, base = contorno(dCol, 14, 14), total = base[base.length - 1].s;
     const vanos = 16, paso = total / vanos, D_A = D_FIN + 5, D_B = 5.6;
     const altoTecho = (s: number, u: number) => {
@@ -172,7 +165,6 @@ export class Estadio {
     const techo = new THREE.Mesh(gt, this.techo);
     this.membrana = techo;
     this.grupo.add(techo);
-    // Borde interior y columnas en Y.
     const fierro: THREE.BufferGeometry[] = [], borde: THREE.Vector3[] = [];
     for (let i = 0; i < pb.length; i++) borde.push(new THREE.Vector3().fromArray(tp, (i * (NU + 1) + NU) * 3));
     fierro.push(pintar(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(borde.slice(0, -1), true), 220, 0.16, 6, true), '#c9ccc8'));
@@ -215,7 +207,6 @@ export class Estadio {
     this.halos = new THREE.Points(gh, new THREE.PointsMaterial({ size: 9, map: new THREE.CanvasTexture(c2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     this.grupo.add(this.halos);
 
-    // Pantallas sin texto en las esquinas del fondo.
     this.pantallas = new THREE.MeshBasicMaterial({ vertexColors: true });
     for (const l of [-1, 1]) {
       const g = new THREE.PlaneGeometry(5.6, 3.1), c = new Float32Array(12);
@@ -227,7 +218,6 @@ export class Estadio {
       s.add(marco); this.grupo.add(s);
     }
 
-    // Exterior: explanada y arboles.
     const piso = new THREE.Mesh(new THREE.RingGeometry(20, 260, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#6d7a4c' }));
     piso.position.y = -0.05;
     const plaza = new THREE.Mesh(new THREE.RingGeometry(20, 58, 64).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#b3aa98' }));
@@ -257,7 +247,6 @@ export class Estadio {
     const lleno = arbol(1), ralo = arbol(0); this.arboles = instanciar(lleno, new THREE.MeshLambertMaterial({ vertexColors: true }), arb); this.arbolDe = (si) => (si ? ralo : lleno);
   }
 
-  /** Lo de afuera de la cancha con pocos triangulos y sin sombras encima, para los celulares modestos. */
   simple(si: boolean) { this.publico.simple(si); this.arboles.geometry = this.arbolDe(si); this.asientos.receiveShadow = !si; }
 
   poner(sup: keyof typeof ASIENTO, noche: boolean, calido: boolean, muro = '#2f6e55') {
@@ -265,7 +254,6 @@ export class Estadio {
     (this.asientos.material as THREE.MeshLambertMaterial).color.set(ASIENTO[sup]);
     this.luces.color.set(noche ? '#ffffff' : '#8f9698');
     this.halos.visible = noche;
-    // Al atardecer el techo taparia toda la cancha: el sol entra por debajo.
     this.membrana.castShadow = this.fierros.castShadow = !calido;
     (this.arboles.material as THREE.MeshLambertMaterial).color.set(noche ? '#26302c' : '#ffffff');
     this.techo.emissive.set(noche ? '#c9b79a' : calido ? '#c98a5c' : '#cfd6d8');

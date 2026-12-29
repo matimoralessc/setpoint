@@ -3,9 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { MURO_R, MURO_X, MURO_Z } from '../cancha/suelo';
 import foto from './fotos/marcas.webp';
 
-// Los patrocinadores de los muros: marcas inventadas, de la lamina que hizo Matias. Una sola malla y un solo dibujo.
 const ORVELIS = 0, ZYNQO = 1, VELTRAX = 2, NEVORA = 3, BRISALTO = 4, KORVANTA = 5, PROP = 512 / 218;
-/** Al fondo van claras y suaves: detras del rival nada puede confundirse con la pelota. */
 const FONDO = '#b9cfc4';
 
 export class Marcas {

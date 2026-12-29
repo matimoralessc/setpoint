@@ -3,7 +3,6 @@ import { AMARILLO, CREMA, letra, lienzo, plano } from './piezas';
 
 const T = 150, ANCHO = 190;
 const COLOR: Record<string, string> = { perfecto: '#5cb8ff', justo: AMARILLO, bien: CREMA, temprano: '#ffb45c', tarde: '#ffb45c', lejos: '#ffb45c', nada: CREMA };
-/** Medidor de tiempo: un arco de luz al lado del jugador. Una pelotita sube y hay que soltar cuando entra en el tramo verde. */
 export class Medidor {
   grupo = new THREE.Group(); private u = { uF: { value: 0 }, uA: { value: 0.6 }, uB: { value: 0.8 }, uV: { value: 0 }, uL: { value: 1 }, uY: { value: 0 }, uP: { value: 9 }, uC: { value: 0.7 }, uZ: { value: 0 } }; private si = false; private lado = 1; private tN = 0; private dur = 0.85; private l = lienzo(ANCHO, 30); private txt: THREE.Mesh; private ant = false;
   constructor() {
@@ -14,12 +13,12 @@ float seg(float a, float b, vec2 p, float g){ float an = clamp(atan(p.y, p.x), m
 float li(float d){ return clamp(.5 - d, 0., 1.); }
 void main(){
   vec2 p = vec2(vP.x*uL, vP.y); vec4 c = vec4(0.); float d = seg(0., 1., p, 7.5), radio = length(p) - R;
-  c = vec4(0., 0., 0., .34*smoothstep(9., -2., d));                                   // sombra
+  c = vec4(0., 0., 0., .34*smoothstep(9., -2., d));
   float cu = li(d); vec3 vid = mix(vec3(.03,.07,.055), vec3(.12,.19,.16), smoothstep(-7., 7., radio + p.y*.05)); c = mix(c, vec4(vid, .86), cu);
-  c.rgb += cu*.55*smoothstep(1.1, 0., abs(d + 1.1))*smoothstep(-40., 50., p.y + p.x*.3);  // filo de luz del vidrio
+  c.rgb += cu*.55*smoothstep(1.1, 0., abs(d + 1.1))*smoothstep(-40., 50., p.y + p.x*.3);
   float z = seg(uA, uB, p, 5.), bz = li(z); vec3 ver = mix(vec3(.05,.62,.3), vec3(.35,1.,.6), .5 + .5*smoothstep(-5., 5., radio)); ver += uY*.35;
   c = mix(c, vec4(ver, 1.), bz); c.rgb += vec3(.1,.9,.45)*exp(-max(z,0.)*.28)*.35*(1.-bz)*(1. + uY); c.a = max(c.a, exp(-max(z,0.)*.3)*.35);
-  float k = seg(uC - .012, uC + .012, p, 5.5), bk = li(k); c = mix(c, vec4(vec3(.16,.5,1.) + .3*smoothstep(-5., 5., radio), 1.), bk); c.rgb += vec3(.1,.4,1.)*exp(-max(k,0.)*.35)*.5*(1.-bk);  // el punto azul: golpe perfecto
+  float k = seg(uC - .012, uC + .012, p, 5.5), bk = li(k); c = mix(c, vec4(vec3(.16,.5,1.) + .3*smoothstep(-5., 5., radio), 1.), bk); c.rgb += vec3(.1,.4,1.)*exp(-max(k,0.)*.35)*.5*(1.-bk);
   float f = seg(0., max(uF, .001), p, 2.1), an = (atan(p.y, p.x) + M)/(2.*M); c = mix(c, vec4(mix(vec3(.6,.72,.66), vec3(1.), smoothstep(uF - .5, uF, an)), 1.), li(f)*smoothstep(-.02, .06, uF)*(1. - bz*.35));
   vec2 q = R*vec2(cos(mix(-M, M, uF)), sin(mix(-M, M, uF))); vec2 e = (p - q)/7.2; float b = length(p - q) - 7.2; vec3 lu = mix(vec3(.96), vec3(.85,.95,.2), 1.); float som = clamp(.62 + .5*dot(normalize(vec3(e, sqrt(max(0., 1. - dot(e,e))))), normalize(vec3(-.4,.7,.7))), 0., 1.15); float co = abs(e.y*.8 + .55*e.x*e.x - .35);
   c.rgb += vec3(.8,.95,.25)*exp(-max(b,0.)*.22)*(.25 + .55*uY); c.a = max(c.a, exp(-max(b,0.)*.25)*(.25 + .5*uY)); c = mix(c, vec4(mix(vec3(.97), lu, smoothstep(.05,.16,co))*som, 1.), li(b));

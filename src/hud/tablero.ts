@@ -1,4 +1,3 @@
-// Marcador como grafica de television: una sola pieza, dibujada de una vez y a toda la nitidez de la pantalla. Diseno propio.
 import * as THREE from 'three';
 import { AMARILLO, letra, plano } from './piezas';
 
@@ -11,7 +10,7 @@ const suave = (u: number) => 1 - (1 - u) ** 3, AIRE = (v: number) => (v > 0.6 ? 
 export class Tablero {
   grupo = new THREE.Group(); private c = document.createElement('canvas'); private x = this.c.getContext('2d')!; private t = new THREE.CanvasTexture(this.c); private k = 0;
   private filas: Fila[] = []; private aviso = ''; private va = ''; private uAviso = 0; private acento = '#2f7fe0'; private aire: number[] = []; private sucio = true; private nom = 0; private fotos = new Map<string, HTMLImageElement>();
-  /** Numeros que estan cambiando: lo que decia y cuanto falta. */ private giros = new Map<string, { de: string; u: number }>(); private brillo = [0, 0];
+  private giros = new Map<string, { de: string; u: number }>(); private brillo = [0, 0];
   constructor() {
     this.t.colorSpace = THREE.SRGBColorSpace; this.t.minFilter = THREE.LinearFilter; this.t.generateMipmaps = false;
     const m = plano(W, H, new THREE.MeshBasicMaterial({ map: this.t, transparent: true, premultipliedAlpha: true, toneMapped: false, depthWrite: false })); m.position.set(W / 2 - MARGEN, -H / 2 + MARGEN, 0); this.grupo.add(m);
@@ -32,14 +31,13 @@ export class Tablero {
     this.brillo.forEach((b, i) => { if (b > 0) { this.brillo[i] = Math.max(0, b - dt / 0.9); this.sucio = true; } });
     if (this.sucio) { this.sucio = false; this.pintar(); }
   }
-  /** Placa inclinada, como las del menu. */
   private placa(x0: number, y: number, w: number, h: number, color: string) { const x = this.x, c = (CORTE * h) / (FILA * 2); x.beginPath(); x.moveTo(x0 + c, y); x.lineTo(x0 + w + c, y); x.lineTo(x0 + w, y + h); x.lineTo(x0, y + h); x.closePath(); x.fillStyle = color; x.fill(); }
   private pintar() {
     const k = Math.min(4, Math.max(2, devicePixelRatio || 1)), x = this.x; if (k !== this.k) { this.k = k; this.c.width = W * k; this.c.height = H * k; this.t.dispose(); }
     x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H); const F = this.filas; if (!F.length) { this.t.needsUpdate = true; return; }
     x.textBaseline = 'alphabetic'; const X = MARGEN, Y = MARGEN, conFoto = F.some((f) => f.foto), izq = FRANJA + (conFoto ? 34 : 10); if (!this.nom) { x.font = letra(19); this.nom = Math.ceil(Math.max(64, ...F.map((f) => x.measureText(f.nombre).width))) + 20; }
     const cols = Math.max(...F.map((f) => f.celdas.length)), anc = Array.from({ length: cols }, (_, j) => Math.max(...F.map((f) => (f.celdas[j] ? ancho(f.celdas[j]) : 0)))), nums = anc.reduce((a, b) => a + b, 0), total = izq + this.nom + nums, alto = F.length * FILA, corr = (y: number, h: number) => (CORTE * (alto - y - h / 2)) / (FILA * 2);
-    if (this.uAviso > 0) { // rotulo de punto de quiebre, de set o de partido: baja desde atras
+    if (this.uAviso > 0) {
       x.save(); x.beginPath(); x.rect(0, Y + alto, W, 40); x.clip(); x.font = letra(15, 700); const w = x.measureText(this.va).width + 20, y = Y + alto - 21 + 21 * suave(this.uAviso); this.placa(X - 3, y, w, 21, this.acento); x.fillStyle = '#fff'; x.fillText(this.va, X + 9, y + 15.5); x.restore(); }
     x.save(); x.shadowColor = 'rgba(0,8,26,.55)'; x.shadowBlur = 7 * k; x.shadowOffsetY = 2 * k; this.placa(X, Y, total, alto, NOCHE); x.restore();
     x.save(); { const c = (CORTE * alto) / (FILA * 2); x.beginPath(); x.moveTo(X + c, Y); x.lineTo(X + total + c, Y); x.lineTo(X + total, Y + alto); x.lineTo(X, Y + alto); x.closePath(); x.clip(); }

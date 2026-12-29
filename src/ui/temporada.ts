@@ -1,4 +1,3 @@
-// La temporada: el calendario por semanas, el cuadro del torneo, el ranking y la entrega de la copa.
 import { NOMBRE_ATR, type Atributos } from '../juego/atributos';
 import { CORTE, costo, mejorar, TOPE, type Menor } from '../juego/carrera';
 import { CALENDARIO, CATEGORIA, clasifica, empezar, entra, inscritos, marca, mundo, guardarTemporada, miPartida, nombreRonda, pasar, PUNTOS, puesto, ranking, resultado, SLAMS, torneo, type Partida, type Temporada, type Torneo } from '../juego/tour';
@@ -11,10 +10,8 @@ const mil = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '.'), cuantos =
 const tinte = (id: string) => `--c1:${COLOR[id][0]};--c2:${COLOR[id][1]}`, img = (id: string) => `<img alt="" data-em="${id}" src="${EMBLEMA[id] ?? NADA}">`, corto = (x: Torneo) => x.nombre.replace('Abierto de ', '');
 interface Con { bandera(id: string): string; cara(id: string): string; volver(): void; jugar(): void; nueva(): void; barrer(f: () => void): void }
 type Hoja = 'anio' | 'cuadro' | 'rk' | 'yo' | 'todos';
-/** Que se esta mirando; vuelve solo a lo importante cuando la temporada avanza. */
 let hoja: Hoja = 'anio', ve = '', de = '', celebrada = '', cuadro = 0;
 
-/** Mantiene un dibujo del estudio andando mientras su lienzo siga en la pagina. */
 function animar(caja: HTMLElement, pinta: (t: number, w: number, h: number) => void) {
   const l = estudio().lienzo; caja.prepend(l); const ini = performance.now(), yo = ++cuadro, w = l.clientWidth, h = l.clientHeight;
   void retratar().then(() => { if (yo !== cuadro) return; const t0 = Math.max(ini, performance.now() - 50); const sigue = (t: number) => { if (yo !== cuadro || !l.isConnected || !caja.contains(l)) return; if (l.clientWidth) pinta(Math.max(0, t - t0) / 1000, l.clientWidth || w, l.clientHeight || h); requestAnimationFrame(sigue); }; requestAnimationFrame(sigue); });
@@ -24,7 +21,7 @@ function animar(caja: HTMLElement, pinta: (t: number, w: number, h: number) => v
 export function pintarTemporada(m: HTMLElement, e: Temporada, con: Con) {
   const otra = () => pintarTemporada(m, e, con), hacer = (f: () => void) => () => { f(); guardarTemporada(e); otra(); };
   const to = torneo(e), mia = miPartida(e), c = e.cuadro, clave = `${e.s ? 's' : ''}${e.ano}${to.id}${c?.length ?? 0}${e.listo ?? ''}`; if (de !== clave) { de = clave; ve = to.id; hoja = c ? 'cuadro' : 'anio'; }
-  if (e.c && !c && !entra(e, e.menor)) e.menor = entra(e, 'challenger') ? 'challenger' : 'futuro'; // lo mejor a lo que alcanzo
+  if (e.c && !c && !entra(e, e.menor)) e.menor = entra(e, 'challenger') ? 'challenger' : 'futuro';
   const gane = !!e.listo && c!.at(-1)![0].g === e.yo;
   const boton = e.s ? (mia ? `Jugar con ${apellido(mia.a === e.yo ? mia.b : mia.a)}` : 'Otro torneo') : e.listo ? (e.n + 1 < CALENDARIO.length ? 'Seguir' : 'Empezar otro año') : mia ? `Jugar con ${apellido(mia.a === e.yo ? mia.b : mia.a)}` : clasifica(e) ? 'Entrar' : 'Ver quién gana';
   m.className = 'gira'; const T: [Hoja, string][] = e.s ? [['cuadro', 'Cuadro'], ['todos', 'Los 128']] : [['anio', 'Calendario'], ...(c ? [['cuadro', 'Cuadro'] as [Hoja, string]] : []), ['rk', 'Ranking'], ...(e.c ? [['yo', e.c.xp ? `Mejorar, ${e.c.xp}` : 'Mejorar'] as [Hoja, string]] : [])];
@@ -38,13 +35,11 @@ export function pintarTemporada(m: HTMLElement, e: Temporada, con: Con) {
   if (gane && celebrada !== clave) copa(m, e, () => { celebrada = clave; otra(); });
 }
 
-/** Los golpes de tu jugador: cada partido da puntos para subirlos. */
 function mejoras(caja: HTMLElement, e: Temporada, otra: () => void) {
   const c = e.c!; caja.innerHTML = `<div class="mejora"><p><b>${c.xp}</b>${c.xp === 1 ? 'punto' : 'puntos'} para repartir. Cada partido te da más, sobre todo si ganas.</p><div>${(Object.keys(NOMBRE_ATR) as (keyof Atributos)[]).map((k) => { const n = c.notas[k], p = costo(n), no = n >= TOPE || c.xp < p; return `<button data-k="${k}"${no ? ' disabled' : ''} aria-label="Subir ${NOMBRE_ATR[k]}, va en ${n}, cuesta ${p}"><span>${NOMBRE_ATR[k]}</span><b>${n}</b><em>${n >= TOPE ? 'Al tope' : `Sube por ${p}`}</em><div class="barra"><i style="width:${n}%"></i></div></button>`; }).join('')}</div></div>`;
   caja.querySelectorAll<HTMLElement>('[data-k]').forEach((b) => (b.onclick = () => { if (mejorar(c, b.dataset.k as keyof Atributos)) { guardarTemporada(e); otra(); } }));
 }
 
-/** Todos los que juegan, en orden, y hasta donde van. */
 function todos(caja: HTMLElement, e: Temporada, con: Con) {
   const fuera = new Set(e.cuadro!.flat().filter((p) => p.g).map((p) => (p.g === p.a ? p.b : p.a))), quedan = 128 - fuera.size;
   caja.innerHTML = `<div class="lista"><p>${quedan === 1 ? 'Queda el campeón' : `Quedan ${quedan} de 128`}. WC: invitado. Q: viene de la clasificación. PR: ranking protegido.</p><ol>${inscritos(e.yo).map((id) => `<li class="${id === e.yo ? 'yo' : ''}${fuera.has(id) ? ' x' : ''}"><i>${marca(id)}</i><img alt="" src="${con.bandera(id)}"><span>${ficha(id).nombre}</span></li>`).join('')}</ol></div>`;
@@ -80,7 +75,6 @@ function llave(caja: HTMLElement, e: Temporada, con: Con) {
   const caj = caja.querySelector<HTMLElement>('.cuadro')!, mios = caj.querySelectorAll<HTMLElement>('.mio'), u = e.listo ? caj.querySelector<HTMLElement>('.gano')! : mios[mios.length - 1];
   const centrar = (q: HTMLElement, suave = false) => { const a = q.getBoundingClientRect(), b = caj.getBoundingClientRect(); caj.scrollTo({ left: caj.scrollLeft + a.left - b.left - b.width / 2 + a.width / 2, top: caj.scrollTop + a.top - b.top - b.height / 2 + a.height / 2, behavior: suave ? 'smooth' : 'auto' }); };
   if (u) centrar(u);
-  // Tocar el nombre de una ronda lleva a mi lado del cuadro en esa ronda.
   const sitio = Math.max(0, c[0].findIndex((p) => p.a === e.yo || p.b === e.yo));
   caj.querySelectorAll<HTMLElement>('[data-r]').forEach((b) => { const va = () => { const k = +b.dataset.r!; centrar(caj.querySelectorAll('.col')[k].querySelectorAll<HTMLElement>('.cruce')[sitio >> k], !matchMedia('(prefers-reduced-motion: reduce)').matches); }; b.onclick = va; b.onkeydown = (v) => { if (v.key === 'Enter' || v.key === ' ') { v.preventDefault(); va(); } }; });
 }
@@ -98,7 +92,6 @@ function copa(m: HTMLElement, e: Temporada, sigue: () => void) {
   const l = animar(d, (t, w, h) => estudio().premio(to, w, h, t)); l.onpointerdown = l.onpointermove = null; d.querySelector('button')!.onclick = () => { cuadro++; estudio().finPremio(to); sigue(); };
 }
 
-/** Antes del sorteo: que Grand Slam, con quien y a cuantos sets. */
 export function elegirTorneo(m: HTMLElement, slam: string, fichas: string, con: { volver(): void; slam(id: string): void; armar(): void }) {
   m.className = 'gira torneo'; m.innerHTML = `<header><button id="gvol" class="vol">Volver</button><h2>Elige tu Grand Slam</h2></header><main><div class="slams" role="group" aria-label="Torneo">${SLAMS.map((id) => { const x = CALENDARIO.find((q) => q.id === id)!; return `<button data-id="${id}" aria-pressed="${id === slam}" style="${tinte(id)}">${img(id)}<b>${corto(x)}</b><span>${PISO[x.sup]}</span></button>`; }).join('')}</div><div class="barra-b">${fichas}<button id="armar" class="pl lima"><strong>Sortear</strong></button></div></main>`;
   void retratar(); m.querySelector<HTMLElement>('#gvol')!.onclick = con.volver; m.querySelector<HTMLElement>('#armar')!.onclick = con.armar;

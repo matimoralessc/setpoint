@@ -1,6 +1,3 @@
-// Botones del menu, la pausa y la practica. En el documento cada boton es invisible y recibe el dedo;
-// aqui se dibuja su pieza: una tablilla gruesa que se hunde al apretarla y gira al cambiar de texto, como las fichas del marcador.
-// Para sumar uno: data-b3="nombre unico" y data-t="ficha | boton | oscuro | pri | opcion | tabla". El tamano de letra sale del CSS.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { AMARILLO, CREMA, fieltro, letra, lienzo, plano, sombra } from './piezas';
@@ -39,7 +36,6 @@ class Pieza {
     }
     t.needsUpdate = true;
   }
-  /** En que parte de la pieza esta el dedo (-1 a 1), para que se incline hacia alla. */
   dedo(x: number, y: number) { this.dx = THREE.MathUtils.clamp((x - this.d.x) / (this.d.w / 2), -1, 1); this.dy = THREE.MathUtils.clamp((y - this.d.y) / (this.d.h / 2), -1, 1); }
   tic(dt: number, abajo: boolean) {
     if (this.d.tipo === 'tabla') return; this.p += ((abajo ? 1 : 0) - this.p) * (1 - Math.exp(-(abajo ? 40 : 14) * dt)); const p = this.p, c = this.cuerpo; let v = 0;
@@ -59,7 +55,6 @@ export class Botonera {
     addEventListener('scroll', ensuciar, { capture: true, passive: true }); void Promise.all([500, 600, 700].map((p) => document.fonts.load(letra(20, p)))).then(() => { this.vaciar(); });
     const suelta = () => { this.abajo = ''; };
     addEventListener('pointerdown', (e) => { const b = (e.target as Element).closest?.('button'), q = b?.matches('[data-b3]') ? b : b?.querySelector('[data-b3]'); this.abajo = q?.getAttribute('data-b3') ?? ''; this.toque = [e.clientX, innerHeight - e.clientY]; this.piezas.get(this.abajo)?.dedo(this.toque[0], this.toque[1]); }, true);
-    // Un toque muy corto tambien se alcanza a ver hundido.
     addEventListener('pointerup', () => setTimeout(suelta, 70), true); addEventListener('pointercancel', suelta, true); addEventListener('blur', suelta);
   }
   private vaciar() { for (const p of this.piezas.values()) p.tirar(); this.piezas.clear(); this.sucio = true; }
@@ -73,7 +68,6 @@ export class Botonera {
     });
     for (const [k, p] of this.piezas) if (!van.has(k)) { p.tirar(); this.piezas.delete(k); }
   }
-  /** Devuelve si hay algo que dibujar. */
   tic(dt: number, W: number, H: number, cambio: boolean) {
     if (this.sucio || cambio || (this.tM -= dt) < 0) { this.sucio = false; this.tM = 0.5; this.leer(W, H); }
     for (const [k, p] of this.piezas) p.tic(dt, k === this.abajo); return this.piezas.size > 0 ;

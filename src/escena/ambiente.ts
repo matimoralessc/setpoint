@@ -43,11 +43,10 @@ void main(){
     s.mapSize.set(4096, 4096);
     const c = s.camera; c.left = c.bottom = -32; c.right = c.top = 32; c.near = 1; c.far = 140;
     s.bias = -0.0004; s.normalBias = 0.03; s.radius = 3;
-    s.autoUpdate = false; // nada del estadio se mueve: la sombra se calcula una vez
+    s.autoUpdate = false;
     escena.add(cielo, this.sol, this.sol.target, this.hemi);
   }
 
-  /** Mapa de sombras del estadio mas chico, para los celulares modestos. */
   simple(si: boolean) { const s = this.sol.shadow, n = si ? 2048 : 4096; if (s.mapSize.x === n) return; s.mapSize.set(n, n); s.map?.dispose(); s.map = null; s.needsUpdate = true; }
 
   poner(luz: Luz) {

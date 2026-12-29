@@ -1,5 +1,4 @@
 import type { Ficha } from './jugadores';
-/** Ropa y raqueta que se eligen. Las marcas son inventadas. */
 export interface Marco { fuerza: number; error: number; efecto: number; volea: number }
 export const ROPA: { id: string; nombre: string; c?: { camiseta: string; camiseta2: string; short: string; toque: string } }[] = [
   { id: 'propia', nombre: 'La suya' },

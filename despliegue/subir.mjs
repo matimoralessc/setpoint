@@ -1,4 +1,3 @@
-// Sube dist/ a Railway: node despliegue/subir.mjs https://direccion
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';

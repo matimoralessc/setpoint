@@ -1,4 +1,3 @@
-// Carga el personaje y los ciclos de paso (jugador.glb, hecho por herramientas/hornear.mjs desde Mixamo).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';

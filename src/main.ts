@@ -47,19 +47,15 @@ const ui = new UI(__VERSION__), $ = (id: string) => document.getElementById(id)!
 ui.haySonido = son.hay; son.activo = ui.o.sonido; addEventListener('pointerdown', () => son.despertar(), { capture: true }); addEventListener('keydown', () => son.despertar(), { capture: true });
 const mandos = new Mandos($('zona'), $('golpe')), hud = (ui.hud = new Hud(r));
 
-// ---------- Escena ----------
 let puesto = '', enGira = false;
-/** Mientras el presentador habla: a quien mira la camara (-1 el estadio, 0 el rival, 1 tu). */
 let presenta: { foco: number; t: number; parte: () => void } | undefined;
 const TORNEO: Record<string, string> = { australia: 'australian-open', santiago: 'chile-open', indianwells: 'indian-wells', miami: 'miami', montecarlo: 'montecarlo', madrid: 'madrid', roma: 'roma', rolandgarros: 'roland-garros', wimbledon: 'wimbledon', canada: 'canada', cincinnati: 'cincinnati', usopen: 'us-open', shanghai: 'shanghai', paris: 'paris', finales: 'atp-finals' };
 const VOCES = ['hombre-americano', 'hombre-australiano', 'mujer-americana', 'mujer-britanica']; let voces = VOCES.slice(0, 2);
-/** Con que se juega: lo elegido en el menu o, en la temporada, lo que manda el torneo. Las semifinales y finales en dura son de noche. */
 const elegido = () => {
   const e = ui.gira, p = enGira && e ? miPartida(e) : undefined; if (!e || !p) return ui.o; const to = torneo(e);
-  return { ...ui.o, nivel: e.menor === 'futuro' ? (ui.o.nivel === 'dificil' ? ('medio' as const) : ('facil' as const)) : ui.o.nivel, // los futuros van un escalon mas abajo
+  return { ...ui.o, nivel: e.menor === 'futuro' ? (ui.o.nivel === 'dificil' ? ('medio' as const) : ('facil' as const)) : ui.o.nivel,
     yo: e.yo, rival: p.a === e.yo ? p.b : p.a, sup: to.sup, formato: `${e.games}x${e.sets}`, rapidez: ui.o.rapidez * (to.vel ?? 1), luz: ui.o.luz === 'auto' && to.sup === 'dura' && e.cuadro!.at(-1)!.length > 2 ? ('dia' as const) : ui.o.luz };
 };
-/** Torneo grande que se juega o se mira: de ahi salen los colores y el nombre pintado. Los torneos chicos van en cancha comun. */
 const lugar = () => { const e = ui.gira; return e && !e.menor && (enGira || ui.sitio === 'temporada') ? torneo(e).id : undefined; };
 function ponerCancha(o: Pick<typeof ui.o, 'sup' | 'luz'> = elegido()) {
   const l: Luz = o.luz === 'auto' ? ({ arcilla: 'atardecer', pasto: 'dia', dura: 'noche' } as Record<Superficie, Luz>)[o.sup] : o.luz;
@@ -68,8 +64,6 @@ function ponerCancha(o: Pick<typeof ui.o, 'sup' | 'luz'> = elegido()) {
   r.toneMappingExposure = luz.exposicion; ponerSombra(luz.dirSol, l === 'noche' ? 0.34 : 0.4);
 }
 let figs: Figura[] = [], sombras: THREE.Mesh[][] = [[], []], quienes: string[] = [];
-/** Arma los dos jugadores. El que no cambio se deja como esta: asi elegir es rapido. */
-/** Tu jugador con la ropa y la raqueta elegidas y, en la carrera, con tus notas de hoy. */
 const mia = (id: string) => { const c = enGira ? ui.gira?.c : undefined, f = ficha(id); return equipar(c ? fichaDeCarrera(f, c) : f, ui.o.ropa, ui.o.raqueta); };
 const traje = (x: Ficha) => `${x.id} ${x.camiseta}${x.short}${x.raqueta}`;
 function ponerFiguras(...fs: [Ficha, Ficha]) {
@@ -81,26 +75,21 @@ function ponerFiguras(...fs: [Ficha, Ficha]) {
     if (rapido) sombraSimple(i, true);
   });
 }
-// ---------- Calidad rapida ----------
-/** Todo lo que se ve chico va con pocos triangulos: publico, arboles, sombras y el jugador del fondo. La cancha, la red y tu jugador quedan iguales. */
 let rapido = false;
 const corta = (m: THREE.Mesh) => (m.userData.corta ??= resumir(m.geometry, 0.032)) as THREE.BufferGeometry;
 function sencilla(f: Figura, si: boolean) { if (!!f.grupo.userData.sencilla === si) return; f.grupo.userData.sencilla = si; for (const m of f.mallas) { const e = (m.userData.entera ??= m.geometry) as THREE.BufferGeometry; m.geometry = si ? corta(m) : e; } }
 function sombraSimple(i: number, si: boolean) {
-  const f = figs[i]; sencilla(f, false); // [0] es la raqueta; el resto va en el orden de las mallas
+  const f = figs[i]; sencilla(f, false);
   sombras[i].slice(1).forEach((s, k) => { const m = f.mallas[k], e = (s.userData.entera ??= s.geometry) as THREE.BufferGeometry; s.geometry = si ? ((s.userData.corta ??= resumir(e, 0.034, true)) as THREE.BufferGeometry) : e; s.visible = !si || (m.geometry.index?.count ?? m.geometry.attributes.position.count) > 1800; });
 }
 function aligerar(si: boolean) { if (rapido === si) return; rapido = si; hud.rapido = si; estadio.simple(si); luz.simple(si); figs.forEach((_, i) => sombraSimple(i, si)); }
 
-// ---------- Partido ----------
 let p!: Partido, practica: Practica | undefined, demo = true, corriendo = true, acum = 0, animo: Orden['animo'][] = [undefined, undefined], tAnimo = 0;
 function rivalVisible() { const m = !!practica?.conMaquina; maquina.visible = m; figs[1].grupo.visible = !practica; }
-/** Una final se juega a estadio lleno; una primera ronda chica, no. Practicando no hay nadie. */
 function lleno() {
   const e = enGira ? ui.gira : undefined, n = e?.cuadro?.at(-1)?.length ?? 0, gr = e ? { slam: 0.12, mil: 0.06, quinientos: 0, doscientos: -0.1, finales: 0.12, challenger: -0.3, futuro: -0.44 }[torneo(e).cat] : 0;
   estadio.publico.llenar(!ui.o.publico || practica ? 0 : e ? Math.min(0.97, (n === 1 ? 0.97 : n === 2 ? 0.82 : n === 4 ? 0.66 : 0.5) + gr) : rivalidad(ui.o.yo, ui.o.rival) ? 0.97 : 0.85); estadio.publico.callar();
 }
-/** Partido contra otra persona. `enc` existe desde que se crea la sala; `duelo`, mientras hay partido armado. */
 let enc: Encuentro | undefined, duelo: { t: Trato; el: Quien } | undefined;
 const ritmo = () => duelo?.t.ritmo ?? ui.o.ritmo;
 function nuevo(esDemo: boolean) {
@@ -125,7 +114,6 @@ const empezarPartido = (detalle = '') => {
   nuevo(false); ui.mostrar('juego'); corriendo = true; mandos.soltar(); pantalla(); son.despertar(); voces = [...VOCES].sort(() => Math.random() - 0.5).slice(0, 2);
   const parte = () => { const du = rivalidad(p.j[0].f.id, p.j[1].f.id); if (du?.texto && p.marcador.puntos[0] + p.marcador.puntos[1] === 0) ui.aviso(du.titulo, du.texto, 2.6); else ui.aviso(`${p.j[p.sacador].f.nombre} saca`, detalle, detalle ? 2.4 : 1.6); if (ui.o.juez) son.decir({ partes: ['time'], texto: 'Time' }, 1500); };
   if (!ui.o.presenta || !ui.o.sonido) { parte(); return; }
-  // Presentacion: torneo (si hay), rival y despues tu. Un toque la salta.
   const e = enGira ? ui.gira : undefined, yo = p.j[0].f, el = p.j[1].f, tor = e && !e.menor ? TORNEO[torneo(e).id] : undefined, ronda = e && { 1: 'final', 2: 'semifinal', 4: 'cuartos' }[e.cuadro!.at(-1)!.length], mio = p;
   const frases = [['intro-please-welcome', `jugador-${el.id}`], ['and-his-opponent', `jugador-${yo.id}`]]; if (tor) frases.unshift(['intro-welcome-to', `torneo-${tor}`, ...(ronda ? [`ronda-${ronda}`] : [])]);
   const duelo = rivalidad(yo.id, el.id); const x: typeof presenta = (presenta = { foco: -1, t: 0, parte }); document.body.classList.add('presentando');
@@ -141,7 +129,6 @@ ui.alSalir = () => { if (enc) { enc.salir(); enc = undefined; } const g = enGira
 const pausar = () => { if (demo) return; if (duelo) { if (p.fase === 'fin' || !corriendo) return; ui.pausa('Pausa'); corriendo = false; son.callar(); enc?.pausa(true); return; } if (presenta) { finPresenta(true); return; } if (repe.activa) { terminarRepe(); return; } if (corriendo) { corriendo = false; son.callar(); ui.pausa(practica ? 'Práctica en pausa' : 'Pausa', false, !!practica, enGira); } else if (p.fase !== 'fin') ui.alSeguir(); };
 ui.alPausar = mandos.alPausar = pausar;
 
-// ---------- En linea ----------
 const PROBLEMA = { noexiste: 'Esa sala ya no existe. Pide un código nuevo.', llena: 'Esa sala ya tiene dos jugadores.', lleno: 'Hay demasiadas salas abiertas. Prueba en un rato.', mal: 'No se pudo entrar. Recarga la página.', sinred: 'No hay conexión. Revisa tu internet y prueba de nuevo.', version: 'Uno de los dos tiene una versión vieja. Recarguen la página.' };
 const nombreDe = () => (duelo ? ficha(duelo.el.id).nombre : 'La otra persona');
 ui.alDejarSala = () => { enc?.salir(); enc = undefined; };
@@ -166,16 +153,13 @@ ui.alSala = (c) => {
 document.addEventListener('visibilitychange', () => { if (document.hidden && corriendo) { if (repe.activa) terminarRepe(); pausar(); } });
 let despierta: WakeLockSentinel | undefined;
 async function pantalla() {
-  try { if (matchMedia('(pointer: coarse)').matches && !document.fullscreenElement) { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await (screen.orientation as unknown as { lock(o: string): Promise<void> }).lock('landscape'); } } catch { /* el navegador puede negarse: se juega igual */ }
-  try { if (!despierta || despierta.released) despierta = await navigator.wakeLock?.request('screen'); } catch { /* opcional */ }
+  try { if (matchMedia('(pointer: coarse)').matches && !document.fullscreenElement) { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await (screen.orientation as unknown as { lock(o: string): Promise<void> }).lock('landscape'); } } catch { }
+  try { if (!despierta || despierta.released) despierta = await navigator.wakeLock?.request('screen'); } catch { }
 }
 
-// ---------- Repeticion y ojo de halcon ----------
 let pidio: 0 | 1 | undefined; const conJueces = () => p.jueces && p.revisa && !practica;
-/** Lo que hace cada uno entre puntos, con su reloj propio. */
 let fiesta: ({ n: string; t: number } | undefined)[] = [undefined, undefined], tRito = 0;
 let primero: Bote | undefined, recien = false, sinRepe = 9, pend: { tipo: 'punto' | 'ojo'; t: number; hasta: number; bote?: Bote; margen: number; mal?: boolean } | undefined, ultimaRepe: typeof pend, dichoFallo = false, sonoMarca = false, tomaNueva = false, tGolpe = 0, porDecir: (() => void) | undefined;
-/** Se revisa solo lo que de verdad se jugo en la linea; los puntos largos o importantes se repiten de vez en cuando. */
 function evaluar(motivo: string, esPunto: boolean) {
   sinRepe++; ultimaRepe = pend = undefined; const b = primero;
   if (b) { b.linea = b.saque ? lineaSaque(b.x, b.z, p.punto.signoX) : lineaSingles(b.x, b.z); b.sup = p.sup; } const m = b?.linea?.m ?? 9, linea = ['Fuera', 'Falta', 'Doble falta', 'Winner', 'Ace'].includes(motivo);
@@ -189,13 +173,11 @@ function empezarRepe(q: NonNullable<typeof pend>) {
   const barro = pidio !== undefined && p.sup === 'arcilla'; pend = undefined; if (!repe.empezar(q.tipo, q.hasta, q.bote, barro)) { cerrar(); return; } ultimaRepe = q; sinRepe = 0; dichoFallo = sonoMarca = false; tomaNueva = true;
   figs.forEach((f) => { f.reiniciar(); f.grupo.visible = q.tipo === 'punto'; }); bola.cortar(); ui.repeticion(q.tipo); if (barro) $('rtit').textContent = 'El juez baja a mirar la marca'; if (q.tipo === 'ojo') { bola.grupo.visible = false; if (!barro) son.ojo('vuela'); }
 }
-/** Lo que quedo esperando la revision: marcador, aviso y puntaje. */
 function cerrar() { const f = porDecir; porDecir = undefined; f?.(); }
 function terminarRepe() { repe.parar(); bola.grupo.visible = true; p.cortarPausa(porDecir ? 1.9 : 0.5); cerrar(); ui.repeticion(); figs.forEach((f) => { f.reiniciar(); f.grupo.visible = true; }); rivalVisible(); bola.cortar(); camLista = false; mandos.soltar(); acum = 0; }
 ui.alRepetir = () => { if (corriendo && ultimaRepe && !repe.activa) empezarRepe(ultimaRepe); };
 ui.alSaltar = () => { if (repe.activa) terminarRepe(); };
 ui.alStats = () => ui.tablaStats(tabla(p.stats), [p.j[0].f.nombre, p.j[1].f.nombre]);
-/** Alguien reclama: se detiene todo, se muestra la pelota y recien ahi se corrige. */
 function reclamar(l: 0 | 1) {
   const m = p.marca; if (!m || !conJueces() || repe.activa || !p.puedePedir(l)) return; pidio = l; pend = undefined; son.callar(); ui.challenge();
   const barro = p.sup === 'arcilla', n = p.j[l].f.nombre; ui.aviso(l ? n : barro ? 'Pides ver la marca' : 'Pides challenge', l ? (barro ? 'Pide ver la marca' : 'Pide challenge') : '', 1.2); if (ui.o.publico) son.tocar('publico-ooh', 0.35);
@@ -203,15 +185,12 @@ function reclamar(l: 0 | 1) {
   setTimeout(() => { if (pidio === l && corriendo) empezarRepe({ tipo: 'ojo', t: p.t, hasta: p.t, bote: { x: m.x, z: m.z, t: m.t, t0: m.t0, saque: m.saque, linea: m.linea, sup: p.sup }, margen: m.linea.m }); else if (pidio === l) { pidio = undefined; cerrar(); } }, 900);
 }
 let revisado = false; ui.alChallenge = () => reclamar(0); ui.alRomper = () => p.romper(0);
-/** Llamada de linea, apenas ocurre. */
 const LLAMADA: Record<string, string> = { Fuera: 'out', Falta: 'fault', 'Falta, a la red': 'fault', 'Doble falta': 'double-fault' }, TEXTO: Record<string, string> = { out: 'Out', fault: 'Fault', 'double-fault': 'Double fault', correction: 'Correction' };
 const llamar = (partes: string[], demora = 0) => son.decir({ partes, texto: partes.map((x) => TEXTO[x] ?? x).join('. ') }, demora);
-/** Out, fault y net los grita el juez de linea de ese lado; el de silla solo agrega "double fault" y corrige. */
 function linea(que: string) {
   const b = primero, z = b ? b.z : p.pelota.pos.z, cerca = z * p.campo(0) > 0, n = `linea-${voces[cerca ? 0 : 1]}-${que === 'double-fault' ? 'fault' : que}`; if (!son.tiene(n)) { llamar([que]); return; }
   son.callar(); son.tocar(n, cerca ? 0.95 : 0.7, ((b?.x ?? 0) * p.campo(0)) / 7); if (que === 'double-fault') llamar([que], 700);
 }
-/** Lo que hace el publico al terminar un punto. */
 function reaccion(motivo: string, fin: boolean, clave: boolean) {
   const g0 = p.golpes, bien = motivo === 'Winner' || motivo === 'Ace'; if (fin) estadio.publico.aplaudir(1, 9, 0.9); else estadio.publico.aplaudir(bien || g0 > 8 ? 0.85 : 0.35, bien || g0 > 8 ? 3.2 : 1.8, g0 > 9 || (bien && (clave || g0 > 5)) ? 0.45 : 0);
   if (!ui.o.publico) return; const g = p.golpes, bueno = motivo === 'Winner' || motivo === 'Ace';
@@ -219,7 +198,6 @@ function reaccion(motivo: string, fin: boolean, clave: boolean) {
   if (motivo === 'Tocó al jugador') son.tocar('publico-risas', 0.4); else if (bueno || g > 8) son.tocar([g > 9 || (bueno && g > 5) ? 'aplauso-largo' : 'aplauso-corto', 'aplauso'], g > 9 ? 0.8 : 0.6); else if (Math.random() < 0.5) son.tocar(['aplauso-corto', 'aplauso'], 0.28);
   if (Math.random() < (clave ? 0.6 : bueno || g > 8 ? 0.3 : 0.1)) { const m = p.marcador; setTimeout(() => { if (corriendo && p.marcador === m && !repe.activa) son.alguno('grito-', 0.35 + Math.random() * 0.25, Math.random() * 1.6 - 0.8); }, 1300 + Math.random() * 900); }
 }
-/** El juez de linea se equivoca de vez en cuando, y solo si la pelota pico pegada a la linea. El ojo de halcon siempre revisa esas. */
 const seEquivoca = (m: number) => Math.random() < 0.5 * Math.exp(-Math.abs(m) / 0.018);
 function cobrar(s: Extract<(typeof p.sucesos)[number], { tipo: 'fallo' }>) {
   const f = s.fallo, m = p.marcador, dice = LLAMADA[s.texto], ojo = pend?.tipo === 'ojo' ? pend : undefined, nombres = [p.j[0].f.nombre, p.j[1].f.nombre] as [string, string], ids = [p.j[0].f.id, p.j[1].f.id] as [string, string];
@@ -235,7 +213,6 @@ function cobrar(s: Extract<(typeof p.sucesos)[number], { tipo: 'fallo' }>) {
 }
 
 let tAzul = -9; const vibrar = (v: number | number[]) => { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(v); };
-/** Quejido segun el esfuerzo, y sorpresa del publico cuando alguien salva una pelota imposible. */
 function efectos(s: Extract<(typeof p.sucesos)[number], { tipo: 'golpe' }>) {
   const x = (s.pos.x * p.campo(0)) / 9, azar = Math.random(), v = s.quien ? 0.28 : 0.42;
   if (ui.o.quejidos && !practica) { const apuro = 1 - s.calidad, f = s.saque ? 0.75 : s.fuerza; if (f > 0.85 ? azar < 0.55 : f > 0.6 || apuro > 0.45 ? azar < 0.35 : azar < 0.06) son.tocar([f > 0.85 ? 'quejido-fuerte' : f > 0.6 || apuro > 0.45 ? 'quejido-medio' : 'quejido-suave'], v * (0.7 + 0.3 * f), x, s.quien ? 0.94 : 1); }
@@ -263,7 +240,7 @@ function sucesos() {
     else if (s.tipo === 'practica' && practica) { if (s.x !== undefined) bola.senalar(s.x, s.z!); ui.cuenta(practica); ui.aviso(s.texto, practica.cuenta.racha > 2 ? `${practica.cuenta.racha} seguidas` : '', 0.95); }
     else if (s.tipo === 'cambio') { figs.forEach((f) => f.reiniciar()); camLista = false; bola.cortar(); if (s.consejo) ui.aviso('Tu equipo', s.consejo, 4.2); }
     else if (s.tipo === 'fin') { if (demo) nuevo(true); else { corriendo = false; const m = p.marcador, gane = m.ganador === 0, e = enGira ? ui.gira : undefined; ui.pausa(`${gane ? 'Ganaste' : 'Ganó ' + p.j[1].f.nombre}: ${m.cerrados.map((c) => c.games.join('-')).join(', ')}`, true, false, !!e);
-      if (e && ui.o.presenta && e.cuadro!.at(-1)!.length === 1) void son.presentar([['your-champion', `jugador-${p.j[gane ? 0 : 1].f.id}`]], () => {}, () => !corriendo, true); // campeon del torneo
+      if (e && ui.o.presenta && e.cuadro!.at(-1)!.length === 1) void son.presentar([['your-champion', `jugador-${p.j[gane ? 0 : 1].f.id}`]], () => {}, () => !corriendo, true);
       if (e) { anotar(e, gane, m.cerrados.map((c) => (gane ? c.games : [...c.games].reverse()).join('-')).join(', ')); guardarTemporada(e); } } }
   }
 }
@@ -273,14 +250,13 @@ function notaEnPantalla(nota: Nota, lejos: boolean, arma?: Arma) {
   ui.tiempo(nota, lejos, arma);
 }
 
-// ---------- Camara ----------
 const CAM = { tv: [7.6, 11.6, 36, 0.72], cerca: [3.1, 5.6, 48, 0.86], alta: [11.5, 12.5, 40, 0.25] };
 const RADG = Math.PI / 180; let fovS = 36;
 const CERCA0 = cam.near, vCam = new THREE.Vector3(), dCam = new THREE.Vector3(); let camLista = false; const cp = new THREE.Vector3(), cm = new THREE.Vector3(), tp = new THREE.Vector3(), tm = new THREE.Vector3();
 let libre: ((c: THREE.PerspectiveCamera) => void) | undefined;
 function camara(dt: number) {
   const j = p.j[0], c = p.campo(0);
-  if (presenta) { // el estadio desde arriba, o el jugador de cuerpo entero con un acercamiento lento
+  if (presenta) {
     const q = presenta.foco < 0 ? undefined : p.j[presenta.foco ? 0 : 1], u = Math.min(1, presenta.t / 5), s = q ? p.campo(presenta.foco ? 0 : 1) : c;
     if (q) { cam.position.set(q.x + 1.5 - 0.7 * u, 1.35, q.z - s * (4.6 - 0.8 * u)); cam.lookAt(q.x + 0.8 * s, 1.08, q.z); cam.fov = 32; } else { cam.position.set(-13 + 5 * u, 8.5, c * 19); cam.lookAt(0, 0.5, -c * 2); cam.fov = 46; }
     cam.near = CERCA0; cam.updateProjectionMatrix(); return;
@@ -289,47 +265,40 @@ function camara(dt: number) {
     const [y, atras, fov, seg] = CAM[ui.o.camara]; cam.fov = fov;
     const z = ui.o.camara === 'cerca' ? Math.max(9, Math.abs(j.z)) + atras : 12.2 + atras;
     tp.set(j.x * seg, y, c * z); tm.set(j.x * seg * 0.8 + p.pelota.pos.x * 0.06, ui.o.camara === 'cerca' ? 1.1 : 0.9, c * (ui.o.camara === 'cerca' ? -2 : 3.7));
-    // Al irse al fondo o a un costado la camara retrocede, sube y abre lo justo para que quepan los pies y la cancha del rival.
-    if (ui.o.camara === 'cerca') { const fondo = Math.max(0, Math.abs(j.z) - 12.4); tp.y += fondo * 0.22; tm.z += c * Math.min(13, fondo * 3.1); } // al fondo sube e inclina para que quepan los pies
+    if (ui.o.camara === 'cerca') { const fondo = Math.max(0, Math.abs(j.z) - 12.4); tp.y += fondo * 0.22; tm.z += c * Math.min(13, fondo * 3.1); }
     else {
       const fondo = Math.max(0, Math.abs(j.z) - 12.4); tp.z += c * fondo * 0.45; tp.y += fondo * 0.32; tp.x += Math.sign(j.x) * Math.max(0, Math.abs(j.x) - 4.5) * 0.25;
-      // Pegado al muro del fondo, la camara se acerca y mira mas desde arriba para que el muro no tape las piernas.
       const pie = Math.abs(j.z) + 0.15; tp.z = c * Math.min(Math.abs(tp.z), pie + Math.max(1.6, (tp.y * (MURO_Z - pie)) / 3));
       const baja = Math.atan2(tp.y, Math.abs(tp.z) - Math.abs(j.z) - 0.35), lejos = Math.atan2(tp.y - 2.2, Math.abs(tp.z) + 12.6);
       cam.fov = THREE.MathUtils.clamp((baja - lejos + 0.12) / RADG, fov, 64);
-      const normal = Math.atan2(tp.y - tm.y, Math.abs(tp.z) - Math.abs(tm.z)), pide = baja + 0.045 - (cam.fov * RADG) / 2; // inclina solo si los pies quedarian fuera
+      const normal = Math.atan2(tp.y - tm.y, Math.abs(tp.z) - Math.abs(tm.z)), pide = baja + 0.045 - (cam.fov * RADG) / 2;
       if (pide > normal) tm.z = tp.z - (c * (tp.y - tm.y)) / Math.tan(pide);
     }
     fovS += (cam.fov - fovS) * (camLista ? 1 - Math.exp(-5 * dt) : 1); cam.fov = fovS;
   }
   if (!camLista) { cp.copy(tp); cm.copy(tm); camLista = true; } else { const k = 1 - Math.exp(-4.5 * dt); cp.lerp(tp, k); cm.lerp(tm, k); }
   cam.position.copy(cp); cam.lookAt(cm); cam.near = CERCA0;
-  // Camara cercana detras del muro: lo que hay entre ella y el jugador (muro y primeras filas) se recorta y no se dibuja.
   if (!demo && !libre && ui.o.camara === 'cerca' && Math.abs(cp.z) > MURO_Z - 0.2) { const hondo = (y: number, z: number) => vCam.set(cp.x, y, c * z).sub(cp).dot(dCam); cam.getWorldDirection(dCam); cam.near = Math.max(CERCA0, Math.min(hondo(0.2, MURO_Z - 0.04), hondo(1.9, Math.abs(j.z) + 0.45))); }
   libre?.(cam); cam.updateProjectionMatrix();
 }
 
-// ---------- Vitrina: los jugadores en la cancha mientras se eligen ----------
 const FOV_V = 24, TAN_V = Math.tan((FOV_V * RADG) / 2), Z_V = 6, X_V = [-0.72, 0.72], GOLPE_DE: Partial<Record<Arma, NombreGolpe>> = { driveCruzado: 'drive', driveInvertido: 'drive', definir: 'drive', saque: 'saque', dejada: 'dejadaD', red: 'voleaD', cortado: 'cortado' };
 const vit = { t: [-9, -9], pega: [undefined, undefined] as (NombreGolpe | undefined)[], giro: [0, 0], suelto: [9, 9], cara: 0, listo: false, sol: 1 }, vp = new THREE.Vector3(), va = new THREE.Vector3(), vb = new THREE.Vector3();
-/** Entra o sale de la vitrina: al salir, cada figura vuelve al origen porque el partido la mueve por dentro. */
 function enVitrina(si: boolean) { sencilla(figs[1], false); figs.forEach((f) => { f.grupo.position.set(0, 0, 0); f.grupo.rotation.set(0, 0, 0); f.grupo.visible = true; }); bola.grupo.visible = !si; r.toneMappingExposure = luz.exposicion * (si ? brillo() : 1); vit.t = [-9, -9]; vit.pega = [undefined, undefined]; vit.giro = [0, 0]; vit.listo = false; if (si) maquina.visible = false; }
 function mostrarElegidos() { const antes = [...quienes]; ponerCancha(); r.toneMappingExposure = luz.exposicion * brillo(); ponerFiguras(mia(ui.o.yo), ficha(ui.o.rival)); [0, 1].forEach((i) => { if (antes[i] !== quienes[i]) { vit.t[i] = -9; vit.pega[i] = undefined; vit.giro[i] = 0; } }); }
-/** De noche las caras se ven poco: en la vitrina se aclara la foto. */
 const brillo = () => (puesto.endsWith('noche') ? 2 : 1.4);
 const mirado = () => (ui.vista === 'rival' ? 1 : 0);
 ui.alTocar = () => { const i = mirado(), f = ficha(quienes[i].split(' ')[0]); if (vit.pega[i]) return; const a = f.armas[0]; vit.pega[i] = a === 'revesParalelo' ? (f.reves === 1 ? 'reves1' : 'reves2') : GOLPE_DE[a] ?? 'drive'; vit.t[i] = vit.pega[i] === 'saque' ? -T_SAQUE : -0.8; ui.primerPlano(false); };
 ui.alGirar = (px) => { const i = mirado(); vit.giro[i] += px * 0.011; vit.suelto[i] = 0; };
 function vitrina(dt: number) {
-  const v = ui.vista, asp = cam.aspect, S = luz.dirSol.z < 0 ? -1 : 1; if (S !== vit.sol) { vit.sol = S; vit.listo = false; } // se paran de cara al sol
-  // Cuanto mide de alto lo que se ve: el jugador entero sobre la barra de abajo, o la cara.
+  const v = ui.vista, asp = cam.aspect, S = luz.dirSol.z < 0 ? -1 : 1; if (S !== vit.sol) { vit.sol = S; vit.listo = false; }
   const barra = (v === 'duo' ? 80 : innerHeight <= 400 ? 80 : 96) / innerHeight, util = 1 - barra;
   figs.forEach((f, i) => {
     f.grupo.visible = v === 'duo' || i === mirado(); vit.suelto[i] += dt; if (vit.suelto[i] > 4 && !vit.pega[i]) { vit.giro[i] = Math.atan2(Math.sin(vit.giro[i]), Math.cos(vit.giro[i])) * Math.exp(-3 * dt); }
     if (vit.pega[i] && (vit.t[i] += dt * 0.85) > 1.05) vit.pega[i] = undefined;
     const base = v === 'duo' ? (i ? -0.22 : 0.22) : ui.cerca ? 0.32 : 0.2, a = base + vit.giro[i]; f.grupo.position.set(X_V[i] * S, 0, Z_V * S); f.grupo.rotation.y = a + (S < 0 ? Math.PI : 0); f.grupo.updateMatrixWorld();
     if (!f.grupo.visible) return;
-    va.copy(cam.position); f.grupo.worldToLocal(va); const de = Math.abs(Math.atan2(va.x, va.z)); if (de > 1.1) va.set(0, 1.6, 6); // de espaldas no tuerce el cuello
+    va.copy(cam.position); f.grupo.worldToLocal(va); const de = Math.abs(Math.atan2(va.x, va.z)); if (de > 1.1) va.set(0, 1.6, 6);
     const g = vit.pega[i];
     f.actualizar({ x: 0, z: 0, vx: 0, vz: 0, frente: 1, golpe: g, t: g ? vit.t[i] : 0, mira: { x: va.x, y: va.y, z: va.z }, animo: g ? undefined : 'relajo', salto: 99 }, Math.max(dt, 0.0005));
   });
@@ -341,19 +310,15 @@ function vitrina(dt: number) {
   cam.position.lerp(vp, k); vit.listo = true; vb.copy(cam.position); vb.z = 0; cam.lookAt(vb); cam.fov = FOV_V; cam.near = CERCA0; cam.updateProjectionMatrix(); red.avanzar(dt);
 }
 
-// ---------- Nitidez automatica ----------
 let pr = Math.min(devicePixelRatio, 2), media = 16, cuadros = 0, tFps = 0, peor = 0, ligero = false, alta = false, lento = 0, antesQ = '';
 function medir() { r.setPixelRatio(pr); r.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
-/** Tarjetas graficas de celulares modestos: parten en calidad rapida sin tener que sufrir primero. Las demas llegan solas si se quedan cortas. */
 const MODESTA = /Adreno \(TM\) ([345]\d\d|6[01]\d)|Mali-(4\d\d|T\d+|G31|G5[127])\b|PowerVR (Rogue|SGX)/i, GUARDA = 'setpoint-rapido';
 const grafica = () => { const g = r.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); };
-let autoRapido = MODESTA.test(grafica()); try { autoRapido ||= localStorage.getItem(GUARDA) === 'si'; } catch { /* sin permiso para guardar */ }
+let autoRapido = MODESTA.test(grafica()); try { autoRapido ||= localStorage.getItem(GUARDA) === 'si'; } catch { }
 function nitidez(reinicia = false) {
   const q = ui.o.calidad, max = Math.min(devicePixelRatio, 2); let n = pr;
-  if (q !== antesQ) { if (antesQ && q === 'auto') { autoRapido = MODESTA.test(grafica()); try { localStorage.removeItem(GUARDA); } catch { /* igual */ } } antesQ = q; lento = 0; reinicia = true; }
-  // En automatica: primero se van los efectos, despues baja la nitidez y, si aun no alcanza (o va muy lento), pasa a rapida. Cuenta solo jugando,
-  // y se acuerda para la proxima solo si el celular nunca paso de 80: uno bueno que se calento un rato no queda marcado.
-  if (!reinicia && q === 'auto' && !rapido && !import.meta.env.DEV) { lento = demo ? 0 : media > 28 || (media > 20 && ligero && pr <= 1) ? lento + 1 : 0; if (lento >= 5) { autoRapido = true; if (!alta) try { localStorage.setItem(GUARDA, 'si'); } catch { /* igual */ } } }
+  if (q !== antesQ) { if (antesQ && q === 'auto') { autoRapido = MODESTA.test(grafica()); try { localStorage.removeItem(GUARDA); } catch { } } antesQ = q; lento = 0; reinicia = true; }
+  if (!reinicia && q === 'auto' && !rapido && !import.meta.env.DEV) { lento = demo ? 0 : media > 28 || (media > 20 && ligero && pr <= 1) ? lento + 1 : 0; if (lento >= 5) { autoRapido = true; if (!alta) try { localStorage.setItem(GUARDA, 'si'); } catch { } } }
   aligerar(q === 'rapida' || (q === 'auto' && autoRapido));
   if (rapido) { if (reinicia || n > 1) { n = Math.min(1, max); media = 14; } else if (media > 17.6 && !import.meta.env.DEV) { n = Math.max(0.7, pr - 0.1); media = 14; } }
   else if (q === 'alta') n = max; else if (q === 'baja') n = Math.min(1, max); else if (reinicia) n = max;
@@ -364,7 +329,6 @@ function nitidez(reinicia = false) {
 nitidez(true);
 addEventListener('resize', medir); medir();
 
-// ---------- Cuadro ----------
 const pos = new THREE.Vector3(), dif = new THREE.Vector3(), mira = { x: 0, y: 1, z: 0 };
 let enMano = true;
 const ordenes: [Orden, Orden] = [undefined!, undefined!];
@@ -392,12 +356,12 @@ function dibujar(dt: number, dts: number) {
   });
   if (p.enLaMano) {
     const f = figs[p.sacador], m = f.manoLibre; if (f.pico && !demo) son.tocar([`bote-${p.sup}`, 'bote'], p.sacador ? 0.12 : 0.3);
-    if (p.fase === 'saque' && faseAnt === 'previo') traida.copy(bolaAnt).sub(m); else traida.multiplyScalar(Math.exp(-10 * dts)); if (p.fase !== 'saque') traida.set(0, 0, 0); // si aprieta con la pelota abajo, sube a la mano
+    if (p.fase === 'saque' && faseAnt === 'previo') traida.copy(bolaAnt).sub(m); else traida.multiplyScalar(Math.exp(-10 * dts)); if (p.fase !== 'saque') traida.set(0, 0, 0);
     pos.copy(m).add(traida); bolaAnt.copy(pos); enMano = true; bola.cortar(); }
   else { if (enMano) { dif.copy(figs[p.sacador].manoLibre).sub(pos); enMano = false; } dif.multiplyScalar(Math.exp(-9 * dts)); if (p.fase !== 'saque') dif.set(0, 0, 0); pos.add(dif); }
   const rapB = p.enLaMano ? 0 : Math.hypot(b.vel.x, b.vel.z);
   bola.actualizar(pos, b.giro, cam, dts, rapB); estadio.publico.avanzar(dts, pos);
-  if (!demo && !practica && !duelo && dts > 0) { // se graba desde el saque hasta un poco despues del fallo
+  if (!demo && !practica && !duelo && dts > 0) {
     if (p.fase === 'saque' && faseAnt !== 'saque') { repe.limpiar(); ultimaRepe = undefined; ui.puedeRepetir(false); }
     if (p.fase === 'saque' || p.fase === 'juego' || (p.fase === 'pausa' && p.t - p.tFase < 1)) repe.guardar(p.t + resto, pos, b.giro, rapB, p.enLaMano, ordenes);
     if (pend && p.t >= pend.t) empezarRepe(pend);
@@ -408,7 +372,6 @@ function dibujar(dt: number, dts: number) {
   faseAnt = p.fase;
   if (repe.activa) return; red.avanzar(dts); camara(dt);
 }
-/** El rito completo solo antes de un punto grande o al empezar un game; si no, va directo a botar. */
 const rito = (i: number) => (p.segundo || demo || practica ? 0 : (p.marcador.puntos[0] + p.marcador.puntos[1] === 0 || p.tension > 0.5) ? duraRito(p.j[i].f.id) : 0);
 function gestoDe(i: number, dts: number, saca: boolean): Orden['gesto'] {
   const q = fiesta[i]; if (saca && tRito < rito(i)) return { n: RITO[p.j[i].f.id], t: tRito }; if (!q) return; if (p.fase !== 'pausa' && p.fase !== 'fin') { fiesta[i] = undefined; figs[i].raqueta.romper(false); return; }
@@ -426,14 +389,12 @@ function pistas() {
   ui.rabia(!p.j[0].auto && pidio === undefined && p.puedeRomper(0) && p.jueces); const vi = p.viento; ui.condicion(p.reloj, vi && { v: Math.round(Math.hypot(vi.x, vi.z) * 3.6), giro: Math.atan2(vi.x * p.campo(0), -vi.z * p.campo(0)) });
   bola.guiar(ui.o.ayuda !== 'baja' && p.fase === 'juego' && !j.auto ? p.botePara(0) : undefined);
 }
-/** Detras de la temporada se ve el estadio con el piso del torneo que toca, y la camara lo recorre lento. */
 let tSede = 0;
 function sede(dt: number) {
   const e = ui.gira; if (!e) return; const n = puesto; ponerCancha({ sup: torneo(e).sup, luz: 'auto' }); if (n !== puesto) lleno();
   figs.forEach((f) => { f.grupo.visible = false; }); maquina.visible = false; bola.grupo.visible = false; vit.listo = false; tSede += dt; const a = Math.sin(tSede * 0.05) * 0.7;
   cam.position.set(Math.sin(a) * 17, 6.5, Math.cos(a) * 21); cam.lookAt(0, 1.5, -3); cam.fov = 46; cam.near = CERCA0; cam.updateProjectionMatrix(); red.avanzar(dt);
 }
-/** Enfoque y luz de cada momento: en el menu y en la presentacion el fondo se va de foco; en pausa, toda la cancha. */
 function lente(dt: number) {
   const f = cine.foco, quieta = !demo && !corriendo; cine.activo = ui.o.calidad !== 'baja' && !ligero && !rapido; cine.velo = quieta ? 0.55 : demo && ui.sitio === 'temporada' ? 0.3 : 0;
   if (quieta || (demo && ui.sitio === 'temporada')) { f.d = -1; f.rango = 0.5; f.fuerza = 1; }
@@ -454,15 +415,13 @@ function cuadro(ahora: number) {
     dts = dt * ritmo(); Object.assign(p.mando, m); acum += Math.min(dts, 0.05);
     while (acum >= PASO) { acum -= PASO; p.paso(); if (p.sucesos.length) sucesos(); if (!corriendo) break; }
   }
-  // La cortina con el logo tapa la pantalla justo cuando los jugadores vuelven a su lugar.
   if (corriendo && !presenta && !practica && !repe.activa && p.recoloca && !pend && !pasando && p.faltaPausa / ritmo() < TAPA + 0.03) { pasando = true; hud.pasar(p.cambiaLado ? 'Cambio de lado' : ''); } if (!p.recoloca) pasando = false;
   hud.aliento(p.j[0].aliento, p.j[1].aliento); mandos.ver.saque = p.sacador === 0 && (p.fase === 'previo' || p.fase === 'saque');
   if (!repe.activa) ui.tic(dt); dibujar(dt, dts); if (!presenta) pistas(); lente(dt); if (!presenta) hud.dibujar(mandos.ver, dt);
 }
 await cargarModelo().catch((e) => { document.getElementById('velo')!.textContent = 'No se pudo cargar el juego. Revisa la conexión y recarga la página.'; throw e; });
 document.getElementById('cargando')?.remove();
-nuevo(true); await portada.lista.catch(() => {}); vitrina(0); cine.dibujar(escena, cam); // la primera vez se arman los colores y sombras aqui, no al entrar a la cancha
+nuevo(true); await portada.lista.catch(() => {}); vitrina(0); cine.dibujar(escena, cam);
 addEventListener('pointerup', () => void pantalla(), { once: true });
 { const c = limpia(new URLSearchParams(location.search).get('sala') ?? ''); if (c.length === 4) { history.replaceState(null, '', '/'); ui.linea({ invita: c }); } }
 requestAnimationFrame((t) => { ant = t; requestAnimationFrame(cuadro); });
-if (import.meta.env.DEV) void import('./bot').then((b) => b.poner()), void import('./hoja').then((b) => b.poner()), Object.assign(window, { sp: { publico: estadio.publico, parar() { corriendo = false; }, seguir() { corriendo = true; }, camLibre(f?: (c: THREE.PerspectiveCamera) => void) { libre = f; }, get p() { return p; }, ui, mandos, hud, r, cam, enc: () => enc, figs: () => figs, repe, cine, revisar: empezarRepe, son, dibujar(dt: number, dts = 0) { dibujar(dt, dts); r.render(escena, cam); } } });

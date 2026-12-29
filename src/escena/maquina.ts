@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAQUINA } from '../juego/practica';
 import { sombraDe } from './sombra';
-/** Maquina lanzapelotas: caja con tolva, ruedas y boca. Hecha en codigo, una sola malla. */
 export function crearMaquina() {
   const p: THREE.BufferGeometry[] = [], a = (g: THREE.BufferGeometry, c: string, x: number, y: number, z: number, rx = 0, rz = 0) => {
     g = g.index ? g.toNonIndexed() : g; g.rotateX(rx); g.rotateZ(rz); g.translate(x, y, z);

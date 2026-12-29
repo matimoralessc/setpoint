@@ -23,11 +23,11 @@ import { pintarLinea, type EstadoLinea } from './linea';
 
 export type Camara = 'tv' | 'cerca' | 'alta';
 export interface Opciones { yo: string; rival: string; sup: Superficie; luz: Luz | 'auto'; nivel: Nivel; formato: string; ayuda: Ayuda; camara: Camara; ritmo: number; rapidez: number; carrera: number; calidad: string; fps: boolean; ejercicio: Ejercicio; repe: string; revision: string; viento: string; ropa: string; raqueta: string; tam: string; medidor: boolean; sonido: boolean; quejidos: boolean; presenta: boolean; juez: boolean; publico: boolean }
-const BASE: Opciones = { yo: 'matias', rival: 'alcaraz', sup: 'arcilla', luz: 'auto', nivel: 'medio', formato: '4x1', ayuda: 'media', camara: 'tv', ritmo: 0.9, rapidez: 1, carrera: 1, calidad: 'auto', fps: true, ejercicio: 'drive', repe: 'auto', revision: 'pedir', viento: 'no', ropa: 'propia', raqueta: 'propia', tam: 'medio', medidor: true, sonido: true, quejidos: true, presenta: true, juez: true, publico: true };
+const BASE: Opciones = { yo: 'matias', rival: 'jugador1', sup: 'arcilla', luz: 'auto', nivel: 'medio', formato: '4x1', ayuda: 'media', camara: 'tv', ritmo: 0.9, rapidez: 1, carrera: 1, calidad: 'auto', fps: true, ejercicio: 'drive', repe: 'auto', revision: 'pedir', viento: 'no', ropa: 'propia', raqueta: 'propia', tam: 'medio', medidor: true, sonido: true, quejidos: true, presenta: true, juez: true, publico: true };
 export const formato = (o: Opciones): Formato => { const [g, s] = o.formato.split('x').map(Number); return { games: g, sets: s }; };
 const LL = 'setpoint-opciones';
 export function cargar(): Opciones { try { const g = JSON.parse(localStorage.getItem(LL) ?? '{}'); const o = { ...BASE }; for (const k in BASE) if (typeof g[k] === typeof (BASE as never)[k]) (o as Record<string, unknown>)[k] = g[k]; return o; } catch { return { ...BASE }; } }
-const guardar = (o: Opciones) => { try { localStorage.setItem(LL, JSON.stringify(o)); } catch { /* sin memoria: se usa igual */ } };
+const guardar = (o: Opciones) => { try { localStorage.setItem(LL, JSON.stringify(o)); } catch { } };
 
 type Op = [clave: keyof Opciones, titulo: string, ops: [string | number | boolean, string][]];
 const MENU: Op[] = [
@@ -37,7 +37,6 @@ const MENU: Op[] = [
   ['formato', 'Partido', [['4x1', 'Set corto'], ['6x1', 'Un set'], ['6x2', 'Mejor de 3']]],
 ];
 const SI: Op[2] = [[true, 'Sí'], [false, 'No']];
-/** Configuracion, por secciones. Es la misma desde la portada y desde la pausa. */
 const AJUSTES: [string, Op[]][] = [
   ['Juego', [
     ['nivel', 'Rival', [['facil', 'Fácil'], ['medio', 'Medio'], ['dificil', 'Difícil']]],
@@ -68,16 +67,14 @@ const pct = (x: number) => `${(x * 100).toFixed(x < 0.2 ? 1 : 0).replace('.', ',
 
 export const PAIS: Record<string, string> = { CHI: 'Chile', ESP: 'España', ITA: 'Italia', SRB: 'Serbia', GER: 'Alemania', RUS: 'Rusia', USA: 'Estados Unidos', GRE: 'Grecia', SUI: 'Suiza', BRA: 'Brasil', AUS: 'Australia', ARG: 'Argentina', GBR: 'Reino Unido', NOR: 'Noruega', AUT: 'Austria', BEL: 'Bélgica', BIH: 'Bosnia y Herzegovina', BUL: 'Bulgaria', CAN: 'Canadá', CHN: 'China', CRO: 'Croacia', CZE: 'Chequia', DEN: 'Dinamarca', FIN: 'Finlandia', FRA: 'Francia', GEO: 'Georgia', HKG: 'Hong Kong', HUN: 'Hungría', JPN: 'Japón', KAZ: 'Kazajistán', MON: 'Mónaco', NED: 'Países Bajos', PAR: 'Paraguay', PER: 'Perú', POL: 'Polonia', POR: 'Portugal', RSA: 'Sudáfrica', SVK: 'Eslovaquia' };
 
-/** Fotos de la tira: salen del mismo modelo que juega (ver src/figura/caras/LEEME.md). */
 const FOTOS = import.meta.glob('./caras/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 
-/** Banderas de flag-icons (MIT, ver banderas/LEEME.md). */
 const BANDERAS = import.meta.glob('./banderas/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 
 export class UI {
   o = cargar();
   alJugar = () => {}; alCambiar = () => {}; alSeguir = () => {}; alSalir = () => {}; alPausar = () => {}; alPracticar = () => {}; alGira = () => {}; alEjercicio = () => {}; alRepetir = () => {}; alSaltar = () => {}; alChallenge = () => {}; alRomper = () => {}; alStats = (): string => ''; alTocar = () => {}; alSala = (_c: string) => {}; alDejarSala = () => {}; alRevancha = () => {}; alGirar = (_px: number) => {}; haySonido = false;
-  /** Dibuja marcador, medidor y controles. El texto de #marc queda para lectores de pantalla. */ hud?: Hud;
+  hud?: Hud;
   private tA = 0; private tV = 0; private ant = '-';
   constructor(version: string) {
     $('ui').innerHTML = `<div id="zona"></div><div id="base"></div>
@@ -90,43 +87,34 @@ export class UI {
     this.inicio();
   }
   private version: string;
-  /** Una opcion por ficha: cada toque pasa a la siguiente. */
   private fichas(lista: Op[]) { return lista.map(([k, t, ops]) => { const n = Math.max(0, ops.findIndex((x) => x[0] === this.o[k])); return `<button class="giro" data-k="${k}" aria-label="${t}: ${ops[n][1]}. Toca para cambiar"><span>${t}</span><b>${ops[n][1]}</b><i>${ops.map((_, q) => `<u class="${q === n ? 'on' : ''}"></u>`).join('')}</i></button>`; }).join(''); }
   private atar(raiz: HTMLElement, lista: Op[], tras: () => void) {
     raiz.querySelectorAll<HTMLElement>('.giro').forEach((b) => (b.onclick = () => { const [k, , ops] = lista.find((x) => x[0] === b.dataset.k)!, n = ops.findIndex((x) => x[0] === this.o[k]); (this.o as unknown as Record<string, unknown>)[k] = ops[(n + 1) % ops.length][0]; guardar(this.o); this.medida(); this.alCambiar(); tras(); (raiz.querySelector(`.giro[data-k="${k}"]`) as HTMLElement).focus({ preventScroll: true }); }));
   }
-  /** Que se esta mirando en el menu: los dos jugadores, o uno de cerca para cambiarlo. */
   vista: 'duo' | 'yo' | 'rival' = 'duo';
-  /** Se ve la cara de cerca (true) o el cuerpo entero. */
   cerca = false; private espera = 0;
   primerPlano(si: boolean) { this.cerca = si; clearTimeout(this.espera); const b = document.getElementById('plano'); if (b) b.textContent = si ? 'Ver cuerpo' : 'Ver cara'; }
-  /** Al elegir: primero la cara, y a los dos segundos el cuerpo entero. */
   private presentar() { this.primerPlano(true); this.espera = window.setTimeout(() => this.primerPlano(false), 2400); }
-  /** Tamano de la pelota de golpe y del joystick. */
   private medida() { document.body.style.setProperty('--k', `${{ chico: 0.66, medio: 0.82, grande: 1 }[this.o.tam] ?? 0.82}`); }
-  /** En que pantalla del menu esta: main.ts decide con esto que se ve detras. */
   sitio: 'inicio' | 'partido' | 'temporada' = 'inicio';
   alPortada = () => {};
-  /** Cambio de pantalla: tres franjas cruzan como un golpe, tapan todo, y recien ahi cambia lo de atras. */
   private pasando = false;
   barrer(cambia: () => void, atras = false) {
     if (this.pasando) return false; const p = $('paso'), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches; this.pasando = true; p.className = 'on';
     const f = [...p.children] as HTMLElement[], d = atras ? -1 : 1, x = (n: number) => ({ transform: `translateX(${n * d}%) skewX(-12deg)` });
-    const mueve = (a: number, b: number, dur: number, e: string) => Promise.race([new Promise((ok) => setTimeout(ok, dur + 500)), Promise.all((b ? [...f].reverse() : f).map((k, i) => (quieto ? k.animate([{ opacity: a ? 0 : 1, transform: 'none' }, { opacity: b ? 0 : 1, transform: 'none' }], { duration: 120, fill: 'forwards' }) : k.animate([x(a), x(b)], { duration: dur, delay: i * 55, easing: e, fill: 'both' })).finished))]); // con tope: si la pantalla no esta dibujando, la animacion no termina nunca
+    const mueve = (a: number, b: number, dur: number, e: string) => Promise.race([new Promise((ok) => setTimeout(ok, dur + 500)), Promise.all((b ? [...f].reverse() : f).map((k, i) => (quieto ? k.animate([{ opacity: a ? 0 : 1, transform: 'none' }, { opacity: b ? 0 : 1, transform: 'none' }], { duration: 120, fill: 'forwards' }) : k.animate([x(a), x(b)], { duration: dur, delay: i * 55, easing: e, fill: 'both' })).finished))]);
     void mueve(-125, 0, 260, 'cubic-bezier(.5,0,.2,1)').then(async () => { try { cambia(); } finally { await new Promise((ok) => setTimeout(ok, 90)); await mueve(0, 125, 300, 'cubic-bezier(.6,0,.3,1)'); f.forEach((k) => k.getAnimations().forEach((a) => a.cancel())); p.className = ''; this.pasando = false; } });
     return true;
   }
-  /** Portada: los modos de juego sobre la foto. */
   inicio() {
     this.sitio = 'inicio'; this.vista = 'duo'; this.gira = undefined; const m = $('menu'), e = cargarTemporada(), ca = cargarTemporada(true), suelto = cargarTorneo(); this.mostrar('menu'); m.className = 'ini'; this.alPortada();
     const rival = e && miPartida(e), sigue = e ? rival ? `Te toca ${partir(ficha(rival.a === e.yo ? rival.b : rival.a).nombre)[1]}` : `Año ${e.ano}, semana ${torneo(e).sem}` : 'El circuito completo';
     m.innerHTML = `<h1><img src="${LOGO}" alt="SetPoint" width="1200" height="248"></h1><nav><div class="modos"><button id="ijug" class="pl lima"><strong>Partido rápido</strong><span>${partir(ficha(this.o.yo).nombre)[1]} contra ${partir(ficha(this.o.rival).nombre)[1]}</span></button><button id="itor" class="pl azul"><strong>Torneo</strong><span>${suelto ? `${torneo(suelto).nombre.replace('Abierto de ', '')}, ${nombreRonda(suelto.cuadro!.at(-1)!.length).toLowerCase()}` : 'Un Grand Slam de 128'}</span></button></div><div class="modos"><button id="item" class="pl azul"><strong>Temporada</strong><span>${sigue}</span>${e ? `<img alt="" data-em="${torneo(e).id}" src="${EMBLEMA[torneo(e).id] ?? NADA}">` : ''}</button><button id="icar" class="pl azul"><strong>Carrera</strong><span>${ca ? `Vas ${mundo(ca)} del mundo` : 'De los futuros al número uno'}</span></button></div><div><button id="ilin" class="pl">En línea</button><button id="ipra" class="pl">Práctica</button><button id="ijus" class="pl">Jugadores</button><button id="icon" class="pl">Configuración</button></div></nav>`;
-    setTimeout(() => void retratar(), 900); // los emblemas se arman mientras se mira la portada
+    setTimeout(() => void retratar(), 900);
     const va = (id: string, f: () => void) => ($(id).onclick = () => this.barrer(f));
     va('ijug', () => { this.sitio = 'partido'; this.vista = 'duo'; this.alCambiar(); this.menu(); }); va('item', () => this.temporada()); va('icar', () => this.temporada(true)); va('itor', () => this.torneo()); va('ilin', () => this.linea()); va('ipra', () => this.alPracticar());
     va('ijus', () => { this.sitio = 'partido'; this.mirando = true; this.vuelve = () => this.inicio(); this.alCambiar(); this.ver('yo'); }); $('icon').onclick = () => this.config();
   }
-  /** Jugar contra otra persona. `invita`: codigo que venia en el link. */
   linea(e: EstadoLinea = {}) {
     this.sitio = 'partido'; this.vista = 'yo'; this.mostrar('menu'); this.primerPlano(false); this.alCambiar(); const L = MENU.filter(([k]) => k !== 'nivel'), f = ficha(this.o.yo);
     pintarLinea($('menu'), e, `${f.nombre}`, this.fichas(L), {
@@ -134,13 +122,10 @@ export class UI {
       quien: () => { this.mirando = true; this.vuelve = () => this.linea(e.invita ? { invita: e.invita } : {}); this.ver('yo'); } });
     this.atar($('menu'), L, () => this.linea());
   }
-  /** Hay partido contra otra persona: cambian los botones de la pausa. */ red = false;
-  /** Panel mientras se espera al otro. Solo se puede salir. */
+  red = false;
   espera2(titulo: string, detalle: string) { const p = $('pausa'); this.mostrar('pausa'); p.className = 'final'; p.innerHTML = `<h2 class="corto">${titulo}</h2><p class="det">${detalle}</p><div><button id="bsal" class="vol">Salir del partido</button></div>`; $('bsal').onclick = () => this.barrer(() => this.alSalir(), true); }
-  /** Llego a los jugadores desde la portada: al terminar vuelve a ella. */
   private mirando = false; private vuelve = () => {};
   private slam = 'australia';
-  /** Modo torneo: un Grand Slam de 128 con el jugador que quieras. Si hay uno a medias, sigue ese. */
   torneo() {
     const e = cargarTorneo(), m = $('menu'), f = formato(this.o); this.sitio = 'temporada'; this.mostrar('menu');
     if (e) { this.gira = e; this.pintarGira(e, () => { borrarTorneo(); this.torneo(); }); return; }
@@ -157,9 +142,7 @@ export class UI {
   private seccion = 0;
   private filas(l: Op[]) { return l.map(([k, t, ops]) => `<div class="fila" role="group" aria-label="${t}"><span>${t}</span><div>${ops.map(([v, n], i) => `<button data-k="${k}" data-i="${i}" aria-pressed="${v === this.o[k]}">${n}</button>`).join('')}</div></div>`).join(''); }
   private secciones(practica: boolean) { return AJUSTES.filter(([t]) => (t !== 'Sonido' || this.haySonido) && (t !== 'Juego' || !this.red)).map(([t, l]): [string, Op[]] => [t, this.red ? l.filter((x) => x[0] !== 'repe') : practica ? l.filter((x) => x[0] !== 'repe').map((x) => (x[0] === 'nivel' ? MAQ : x)) : l]); }
-  /** Tabla de numeros del partido, con una barra que se inclina hacia el que va mejor. */
   tablaStats(filas: ReturnType<typeof tabla>, n: [string, string]) { return `<div class="stats"><div class="cab"><b>${partir(n[0])[1]}</b><span></span><b>${partir(n[1])[1]}</b></div>${filas.map((f) => { const s = f.n[0] + f.n[1], a = s ? (f.n[0] / s) * 100 : 50; return `<div><b>${f.v[0]}</b><span>${f.t}<i><u style="width:${a}%"></u></i></span><b>${f.v[1]}</b></div>`; }).join('')}</div>`; }
-  /** Arma la hoja de ajustes en un elemento: secciones a la izquierda, opciones a la derecha. */
   private hoja(raiz: HTMLElement, clase: string, arriba: string, abajo: string, practica = false) {
     const s = this.secciones(practica); this.seccion = Math.min(this.seccion, s.length - 1); raiz.className = clase;
     raiz.innerHTML = `<aside>${arriba}<div role="tablist">${s.map(([t], i) => `<button role="tab" data-s="${i}">${t}</button>`).join('')}</div>${abajo}</aside><section role="tabpanel"></section>`;
@@ -182,26 +165,23 @@ export class UI {
     $('jugar').onclick = () => this.barrer(() => this.alJugar()); $('dvol').onclick = () => this.barrer(() => this.inicio(), true);
   }
   gira?: Temporada;
-  /** Pantalla de la temporada: el torneo que toca, el ranking y el calendario. La lleva el jugador elegido al empezarla. */
   temporada(carrera = false) {
     let e = (this.gira = cargarTemporada(carrera)); if (!e) { const f = formato(this.o); e = this.gira = carrera ? crearCarrera(f.games, f.sets) : crear(this.o.yo, f.games, f.sets); guardarTemporada(e); }
     this.sitio = 'temporada'; this.mostrar('menu'); this.pintarGira(e, () => { borrarTemporada(carrera); this.temporada(carrera); });
   }
   private ver(v: 'duo' | 'yo' | 'rival') { this.vista = v; this.primerPlano(false); this.menu(); }
-  /** Pantalla de un jugador: a la izquierda el modelo (lo dibuja main.ts), a la derecha sus datos, abajo todos. */
   private elegir(k: 'yo' | 'rival') {
     const m = $('menu'), otro = k === 'yo' ? 'rival' : 'yo'; m.className = 'uno';
     m.innerHTML = `<div id="toma" aria-hidden="true"></div><button id="listo" class="pl lima"><strong>Listo</strong></button><p class="rot">${k === 'yo' ? 'Elige tu jugador' : 'Elige a tu rival'}</p><button id="plano" class="pl">Ver cuerpo</button>${k === 'yo' ? '<button id="equipo" class="pl">Ropa y raqueta</button>' : ''}<div id="datos"></div><div id="tira">${JUGADORES.map((f) => `<button data-id="${f.id}" aria-label="${f.nombre}"${f.id === this.o[otro] && !this.mirando ? ' disabled' : ''}><img alt="" src="${FOTOS[`./caras/${f.id}.webp`] ?? ''}"><span>${partir(f.nombre)[1]}</span></button>`).join('')}</div>`;
     const marcar = (suave: boolean) => { this.datos(k); m.querySelectorAll<HTMLElement>('#tira button').forEach((b) => { const si = b.dataset.id === this.o[k]; b.classList.toggle('on', si); b.setAttribute('aria-pressed', `${si}`); if (si) b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: suave ? 'smooth' : 'auto' }); }); };
     m.querySelectorAll<HTMLElement>('#tira button').forEach((b) => (b.onclick = () => { if (this.o[k] === b.dataset.id) { this.alTocar(); return; } if (b.dataset.id === this.o[otro]) this.o[otro] = this.o[k]; this.o[k] = b.dataset.id!; guardar(this.o); this.alCambiar(); marcar(true); this.presentar(); }));
     $('listo').onclick = () => { if (this.mirando) { this.mirando = false; this.barrer(() => this.vuelve(), true); } else this.ver('duo'); }; $('plano').onclick = () => this.primerPlano(!this.cerca); this.vistiendo = false; if ($('equipo')) $('equipo').onclick = () => { this.vistiendo = !this.vistiendo; $('equipo').textContent = this.vistiendo ? 'Ver sus datos' : 'Ropa y raqueta'; if (this.vistiendo && this.cerca) this.primerPlano(false); this.datos(k); }; marcar(false); this.presentar();
-    const t = $('toma'); let x = 0, mov = 0; // arrastrar da la vuelta; un toque lo hace pegar
+    const t = $('toma'); let x = 0, mov = 0;
     t.onpointerdown = (e) => { t.setPointerCapture(e.pointerId); x = e.clientX; mov = 0; };
     t.onpointermove = (e) => { if (!t.hasPointerCapture(e.pointerId)) return; const d = e.clientX - x; x = e.clientX; mov += Math.abs(d); this.alGirar(d); };
     t.onpointerup = () => { if (mov < 8) this.alTocar(); };
   }
   private vistiendo = false;
-  /** Ropa y raqueta del jugador que llevas; se ve al tiro en el modelo. */
   private equipo() {
     const o = this.o, d = $('datos'); d.innerHTML = `<h2>Ropa y raqueta</h2><div class="ropa" role="group" aria-label="Ropa">${ROPA.map((x) => `<button data-r="${x.id}" aria-pressed="${x.id === o.ropa}"><i style="${x.c ? `--a:${x.c.camiseta};--z:${x.c.short}` : '--a:#ffffff33;--z:#ffffff1a'}"></i>${x.nombre}</button>`).join('')}</div><div class="raqs" role="group" aria-label="Raqueta">${RAQUETA.map((x) => `<button data-q="${x.id}" aria-pressed="${x.id === o.raqueta}" style="--a:${x.color ?? '#a9c6ff'}"><i></i><b>${x.nombre}</b><span>${x.texto}</span></button>`).join('')}</div>`;
     d.querySelectorAll<HTMLElement>('button').forEach((b) => (b.onclick = () => { if (b.dataset.r) o.ropa = b.dataset.r; else o.raqueta = b.dataset.q!; guardar(o); this.alCambiar(); const y = d.scrollTop; this.equipo(); d.scrollTop = y; }));
@@ -224,7 +204,6 @@ ${ps ? `<div class="pis">${(['Arcilla', 'Dura', 'Pasto'] as const).map((t, i) =>
     if ($('bstat')) $('bstat').onclick = () => { p.className = 'final numeros'; p.innerHTML = `<h2>Estadísticas</h2><div><button id="bvol" class="vol">Volver</button></div>${this.alStats()}`; $('bvol').onclick = () => this.pausa(titulo, fin, practica, gira); };
     $('bseg').onclick = () => (fin && this.red ? this.alRevancha() : fin ? this.barrer(() => (gira ? this.alSalir() : this.alJugar())) : this.alSeguir()); if ($('bsal')) $('bsal').onclick = () => this.barrer(() => this.alSalir(), true);
   }
-  /** Botones para cambiar de golpe y la cuenta de la practica. */
   cuenta(p: Practica) {
     const c = p.cuenta, e = $('ejer');
 $('marc').textContent = `Adentro ${c.adentro} de ${c.tiros}. A tiempo ${c.justos}`;
@@ -235,16 +214,13 @@ $('marc').textContent = `Adentro ${c.adentro} de ${c.tiros}. A tiempo ${c.justos
   tiempo(n: Nota, lejos: boolean, arma?: Arma) {
     this.hud?.nota(n === 'nada' ? (lejos ? 'Muy lejos' : NOTA.nada) : lejos ? (n === 'tarde' ? 'Tarde y lejos' : `${NOTA[n]}, pero lejos`) : arma && (n === 'justo' || n === 'perfecto') ? `${NOTA[n]}, ${ARMA[arma].toLowerCase()}` : NOTA[n], lejos && (n === 'justo' || n === 'bien') ? 'lejos' : n);
   }
-  /** Pantalla de repeticion: esconde los controles y, en el ojo de halcon, muestra el fallo. */
   repeticion(tipo?: 'punto' | 'ojo') {
     $('repe').classList.toggle('oculto', !tipo); if (tipo) this.challenge(); $('ui').classList.toggle('viendo', !!tipo); $('rtit').textContent = tipo === 'ojo' ? 'Ojo de halcón' : 'Repetición'; $('ojo').className = '';
     if (tipo) $('brepe').classList.add('oculto');
   }
   fallo(margen: number, marca = false) { const o = $('ojo'); if (marca) { $('rtit').textContent = 'El juez mira la marca'; o.children[0].textContent = margen >= 0 ? 'Buena' : 'Mala'; o.children[1].textContent = ''; o.className = margen >= 0 ? 'on si' : 'on'; return; } const d = `${Math.max(0.1, Math.abs(margen) * 100).toFixed(1).replace('.', ',')} cm`; o.children[0].textContent = margen >= 0 ? 'IN' : 'OUT'; o.children[1].textContent = d; o.className = margen >= 0 ? 'on si' : 'on'; }
-  /** Boton para reclamar. `n`: cuantos quedan, o sin numero en arcilla, donde se pide mirar la marca. */
   challenge(n?: number, marca = false) { const b = $('bchal'), k = n === undefined ? '' : marca ? 'Ver la marca' : 'Challenge'; if (b.dataset.k !== k + n) { b.dataset.k = k + n; b.children[0].textContent = k; b.children[1].textContent = n === undefined || marca ? '' : `Te ${n === 1 ? 'queda 1' : `quedan ${n}`}`; } b.classList.toggle('oculto', !k); $('ui').classList.toggle('reclama', !!k); }
   rabia(si: boolean) { $('brompe').classList.toggle('oculto', !si); }
-  /** Debajo del marcador: reloj de saque o viento. `giro`: hacia donde sopla en la pantalla, en radianes. */
   condicion(reloj?: number, viento?: { v: number; giro: number }) { const c = $('cond'), r = reloj !== undefined && reloj < 15 ? Math.ceil(reloj) : 0, k = r ? `r${r}` : viento ? `v${viento.v}${viento.giro.toFixed(1)}` : ''; if (c.dataset.k === k) return; c.dataset.k = k; c.className = r ? (r <= 5 ? 'on ya' : 'on') : viento ? 'on' : ''; c.innerHTML = r ? `<b>${r}</b><span>para sacar</span>` : viento ? `<i style="transform:rotate(${viento.giro}rad)"></i><b>${viento.v}</b><span>km/h</span>` : ''; }
   puedeRepetir(si: boolean) { $('brepe').classList.toggle('oculto', !si); }
   mostrar(q: 'menu' | 'pausa' | 'juego' | 'practica') {

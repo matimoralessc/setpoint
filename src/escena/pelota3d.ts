@@ -5,7 +5,6 @@ import type { Superficie } from '../sim/pelota';
 const N = 16, MARCAS = 140, POLVO = 120;
 const TINTA: Record<Superficie, string> = { arcilla: '#7e2f12', pasto: '#4a4a1c', dura: '#0c1f4c' };
 
-/** Pelota, estela, sombra vertical, marcas de bote y polvo de arcilla. */
 export class Pelota3D {
   readonly grupo = new THREE.Group();
   private bola: THREE.Mesh; private mancha: THREE.Mesh; private estela: THREE.Mesh; private pts: THREE.Vector3[] = []; private uE = { uC: { value: new THREE.Color(0.93, 1, 0.45) }, uF: { value: 0.5 } };
@@ -19,7 +18,7 @@ export class Pelota3D {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;').replace('#include <color_fragment>', `
 float a = atan(vO.z, vO.x), c = vO.y - .44*cos(2.*a)*1.0; diffuseColor.rgb = mix(vec3(.93), diffuseColor.rgb, smoothstep(.05, .1, abs(c)));`);
     };
-    this.bola = new THREE.Mesh(new THREE.SphereGeometry(RADIO_PELOTA * 1.5, 20, 14), m); // un poco mas grande para verla en el celular
+    this.bola = new THREE.Mesh(new THREE.SphereGeometry(RADIO_PELOTA * 1.5, 20, 14), m);
     const disco = (r0: number, r1: number, c: string, o: number, orden: number) => {
       const q = new THREE.Mesh(r0 ? new THREE.RingGeometry(r0, r1, 40) : new THREE.CircleGeometry(r1, 24), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
       q.geometry.rotateX(-Math.PI / 2); q.position.y = 0.018; q.renderOrder = orden; q.frustumCulled = false; return q;
@@ -32,7 +31,7 @@ float a = atan(vO.z, vO.x), c = vO.y - .44*cos(2.*a)*1.0; diffuseColor.rgb = mix
     this.estela.frustumCulled = false; this.estela.renderOrder = 4;
     this.marcas = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), MARCAS);
     this.marcas.geometry.setAttribute('nace', this.nace);
-    (this.marcas.material as THREE.Material).onBeforeCompile = (s) => { // la huella queda unos segundos y se borra de a poco
+    (this.marcas.material as THREE.Material).onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.uM);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float nace; uniform float uT, uDura; varying float vM; varying vec2 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvM = 1. - smoothstep(uDura*.6, uDura, uT - nace); vQ = position.xz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vM; varying vec2 vQ;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vM * mix(1., smoothstep(1., .55, length(vQ)), .6);');
@@ -47,7 +46,6 @@ float a = atan(vO.z, vO.x), c = vO.y - .44*cos(2.*a)*1.0; diffuseColor.rgb = mix
   poner(sup: Superficie) { this.sup = sup; (this.marcas.material as THREE.MeshBasicMaterial).color.set(TINTA[sup]); (this.marcas.material as THREE.MeshBasicMaterial).opacity = sup === 'arcilla' ? 0.8 : 0.3; this.uM.uDura.value = sup === 'arcilla' ? 10 : 2.5; this.uP.value.set(sup === 'arcilla' ? '#e08a5c' : sup === 'pasto' ? '#c9cfa0' : '#b9c6dd'); this.limpiar(); }
   limpiar() { this.d.scale.setScalar(0); this.d.updateMatrix(); for (let i = 0; i < MARCAS; i++) this.marcas.setMatrixAt(i, this.d.matrix); this.marcas.instanceMatrix.needsUpdate = true; this.cortar(); }
   cortar() { this.pts.length = 0; }
-  /** El color de la estela cuenta el efecto: naranja con mucho topspin, celeste cortada, clara si va plana. */
   private tenir(w: { x: number; z: number }) {
     const a = this.pts[0], b = this.pts[2]; if (!b) return; const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz); if (d < 1e-4) return; const ef = (w.x * dz - w.z * dx) / d;
     const top = THREE.MathUtils.smoothstep(ef, 330, 430), cor = THREE.MathUtils.smoothstep(-ef, 50, 150), c = this.uE.uC.value; c.setRGB(0.93, 1, 0.45).lerp(NARANJA, top).lerp(CELESTE, cor); this.uE.uF.value = 0.5 + 0.35 * Math.max(top, cor);
@@ -58,18 +56,16 @@ float a = atan(vO.z, vO.x), c = vO.y - .44*cos(2.*a)*1.0; diffuseColor.rgb = mix
     const n = this.sup === 'arcilla' ? 12 : 4, p = this.polvo.geometry.attributes.position as THREE.BufferAttribute, v = this.polvo.geometry.attributes.vida as THREE.BufferAttribute;
     for (let i = 0; i < n; i++) { const k = this.iP++ % POLVO, a = Math.random() * 6.28, q = Math.random() * 0.7; p.setXYZ(k, x, 0.03, z); v.setX(k, 0.6 + Math.random() * 0.4); this.vP.set([Math.cos(a) * q + vx * 0.03, 0.4 + Math.random() * fuerza * 0.12, Math.sin(a) * q + vz * 0.03], k * 3); }
   }
-  /** Pie que resbala: deja una raya corta y levanta polvo. */
   derrape(x: number, z: number, vx: number, vz: number) {
     if (this.sup !== 'dura') { const d = this.d; d.position.set(x, 0.011, z); d.rotation.set(0, Math.atan2(vx, vz), 0); d.scale.set(0.055, 1, 0.17); d.updateMatrix(); const im = this.iM++ % MARCAS; this.marcas.setMatrixAt(im, d.matrix); this.marcas.instanceMatrix.needsUpdate = true; this.nace.setX(im, this.uM.uT.value); this.nace.needsUpdate = true; }
     const n = this.sup === 'arcilla' ? 5 : 1, p = this.polvo.geometry.attributes.position as THREE.BufferAttribute, v = this.polvo.geometry.attributes.vida as THREE.BufferAttribute;
     for (let i = 0; i < n; i++) { const k = this.iP++ % POLVO; p.setXYZ(k, x + (Math.random() - 0.5) * 0.2, 0.03, z + (Math.random() - 0.5) * 0.2); v.setX(k, 0.5 + Math.random() * 0.4); this.vP.set([vx * 0.35 + (Math.random() - 0.5) * 0.6, 0.3 + Math.random() * 0.7, vz * 0.35 + (Math.random() - 0.5) * 0.6], k * 3); }
   }
-  /** Marca blanca donde se decidio el punto. */
   senalar(x: number, z: number) { this.aro.position.x = x; this.aro.position.z = z; this.tAro = 0; }
   guiar(p?: { x: number; z: number }) { const m = this.guia.material as THREE.MeshBasicMaterial; m.opacity += ((p ? 0.5 : 0) - m.opacity) * 0.2; if (p) { this.guia.position.x = p.x; this.guia.position.z = p.z; } this.guia.scale.setScalar(0.26); this.guia.visible = m.opacity > 0.02; }
   actualizar(p: THREE.Vector3, w: { x: number; y: number; z: number }, cam: THREE.Camera, dt: number, rap: number, real = false) {
     this.uM.uT.value += dt;
-    const ag = real ? 1 : Math.max(1, (cam.position.distanceTo(p) * 0.0031) / (RADIO_PELOTA * 1.5)); // de lejos se agranda para no perderla
+    const ag = real ? 1 : Math.max(1, (cam.position.distanceTo(p) * 0.0031) / (RADIO_PELOTA * 1.5));
     this.bola.position.copy(p); this.bola.position.y = Math.max(p.y, RADIO_PELOTA * 1.5 * ag * 0.8); this.bola.scale.setScalar(ag); const g = Math.hypot(w.x, w.y, w.z);
     if (g > 0.1) { this.giro.setFromAxisAngle(tA.set(w.x / g, w.y / g, w.z / g), Math.min(g * dt, 1.2)); this.bola.quaternion.premultiply(this.giro); }
     const h = Math.max(0, p.y), s = 0.05 * ag + h * 0.022; this.mancha.position.x = p.x; this.mancha.position.z = p.z; this.mancha.scale.setScalar(s); (this.mancha.material as THREE.MeshBasicMaterial).opacity = 0.62 / (1 + h * 0.45);

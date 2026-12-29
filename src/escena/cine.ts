@@ -1,22 +1,15 @@
-// Lo que pasa entre la escena y la pantalla: sombra de contacto, brillo de lo muy claro, desenfoque de lentes y color.
-// La escena se dibuja en alto rango y aqui se revela, como una foto. Con la nitidez en "Baja" se salta todo esto.
 import * as THREE from 'three';
 
 const VER = 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }';
-/** Cuanto hay entre la camara y el punto, en metros. */
 const HONDO = `uniform sampler2D tZ; uniform mat4 uInv; uniform float uCerca, uLejos;
 float lejos(float z){ return uCerca*uLejos/(uLejos - z*(uLejos-uCerca)); }
 vec3 lugar(vec2 p){ vec2 n = vec2(textureSize(tZ, 0)); p = (floor(p*n)+.5)/n; float z = texture2D(tZ, p).x; vec4 q = uInv*vec4(p*2.-1., z*2.-1., 1.); return q.xyz/q.w; }`;
 const NIVELES = 5;
 
 export class Cine {
-  /** Falso: se dibuja directo, sin efectos. */
   activo = true;
-  /** En el partido manda la fluidez: sin sombra de contacto ni desenfoque, un solo pase de brillo y color. */
   juego = false;
-  /** Desenfoque: todo lo que esta mas lejos que foco (m) se pone borroso en rango metros. fuerza 0 lo apaga. */
   foco = { d: 0, rango: 1, fuerza: 0 };
-  /** Oscurece y enfria la imagen cuando hay un menu encima (0 a 1). */
   velo = 0;
   private esc = new THREE.Scene(); private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private a!: THREE.WebGLRenderTarget; private ao!: THREE.WebGLRenderTarget; private baja: THREE.WebGLRenderTarget[] = []; private sube: THREE.WebGLRenderTarget[] = [];
@@ -53,8 +46,8 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   vec3 k = gl_FragColor.rgb; float l = dot(k, vec3(.299,.587,.114));
-  k = mix(vec3(l), k, 1.16); k = mix(k, k*k*(3.-2.*k), .32); // mas color y mas contraste
-  k += (vec3(.012,.004,-.016)*smoothstep(.45, 1., l) + vec3(-.012,-.002,.02)*(1.-smoothstep(0., .45, l))); // luces tibias, sombras frias
+  k = mix(vec3(l), k, 1.16); k = mix(k, k*k*(3.-2.*k), .32);
+  k += (vec3(.012,.004,-.016)*smoothstep(.45, 1., l) + vec3(-.012,-.002,.02)*(1.-smoothstep(0., .45, l)));
   vec2 v = (u-.5)*vec2(1.05, .95); k *= 1.-.5*pow(dot(v,v), 1.3)*1.5; k = pow(k, vec3(.93));
   k = mix(k, mix(vec3(l), k, .7)*vec3(.26,.36,.58), uVelo);
   k += (fract(52.98*fract(dot(gl_FragCoord.xy+uT, vec2(.0671,.00584))))-.5)/190.;
@@ -73,7 +66,6 @@ void main(){
     this.ao = new THREE.WebGLRenderTarget(W >> 1, H >> 1, { depthBuffer: false }); this.baja = []; this.sube = []; for (let i = 1; i <= NIVELES; i++) { this.baja.push(c(i)); if (i < NIVELES) this.sube.push(c(i)); }
   }
   private pasa(m: THREE.ShaderMaterial, a: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(a); this.r.render(this.esc, this.cam); }
-  /** Un tercio de la memoria por cuadro: color de 32 bits, sin guardar la profundidad, y el brillo se calcula en chico. */
   private enJuego(escena: THREE.Scene, cam: THREE.Camera) {
     const r = this.r, { x: W, y: H } = this.v;
     if (!this.rapida || W !== this.Wr || H !== this.Hr) {
