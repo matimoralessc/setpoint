@@ -159,7 +159,7 @@ async function pantalla() {
 
 let pidio: 0 | 1 | undefined; const conJueces = () => p.jueces && p.revisa && !practica;
 let fiesta: ({ n: string; t: number } | undefined)[] = [undefined, undefined], tRito = 0;
-let primero: Bote | undefined, recien = false, sinRepe = 9, pend: { tipo: 'punto' | 'ojo'; t: number; hasta: number; bote?: Bote; margen: number; mal?: boolean } | undefined, ultimaRepe: typeof pend, dichoFallo = false, sonoMarca = false, tomaNueva = false, tGolpe = 0, porDecir: (() => void) | undefined;
+let primero: Bote | undefined, recien = false, sinRepe = 9, pend: { tipo: 'punto' | 'ojo'; t: number; hasta: number; bote?: Bote; margen: number; mal?: boolean } | undefined, ultimaRepe: typeof pend, dichoFallo = false, sonoMarca = false, tomaNueva = false, tGolpe = 0, pego = -1, porDecir: (() => void) | undefined;
 function evaluar(motivo: string, esPunto: boolean) {
   sinRepe++; ultimaRepe = pend = undefined; const b = primero;
   if (b) { b.linea = b.saque ? lineaSaque(b.x, b.z, p.punto.signoX) : lineaSingles(b.x, b.z); b.sup = p.sup; } const m = b?.linea?.m ?? 9, linea = ['Fuera', 'Falta', 'Doble falta', 'Winner', 'Ace'].includes(motivo);
@@ -220,7 +220,7 @@ function efectos(s: Extract<(typeof p.sucesos)[number], { tipo: 'golpe' }>) {
 }
 function sucesos() {
   for (const s of p.sucesos.splice(0)) {
-    if (s.tipo === 'golpe') { bola.cortar(); primero = undefined; recien = true; tGolpe = p.t;
+    if (s.tipo === 'golpe') { bola.cortar(); primero = undefined; recien = true; tGolpe = p.t; pego = s.quien;
       const g = p.j[s.quien].golpe ?? '', lejos = s.quien === 0 ? 1 : 0.62; if (!demo) efectos(s); if (!demo && g === 'willy') { ui.aviso('Gran Willy', p.j[s.quien].f.nombre, 1.4); if (ui.o.publico) son.tocar('publico-ooh', 0.6); } if (!demo) son.tocar(!s.saque && s.calidad < 0.3 && son.tiene('marco-raqueta') ? 'marco-raqueta' : s.saque ? ['saque', 'golpe-fuerte', 'golpe'] : g === 'smash' ? ['smash', 'golpe-fuerte', 'golpe'] : g.startsWith('volea') ? ['volea', 'golpe-suave', 'golpe'] : /cortado|dejada|globo/.test(g) ? ['golpe-cortado', 'golpe-suave', 'golpe'] : [s.fuerza > 0.82 ? 'golpe-fuerte' : 'golpe-suave', 'golpe'], lejos * (0.55 + 0.45 * s.fuerza), s.pos.x * p.campo(0) / 9);
       if (s.saque && !demo) ui.velocidad(s.kmh, s.tipoSaque && { plano: 'Plano', cortado: 'Cortado', liftado: 'Liftado', abajo: 'Por abajo' }[s.tipoSaque]); if (!demo && s.quien === 0) vibrar(p.t - tAzul < 0.05 ? [45, 25, 80] : Math.round(8 + 26 * s.fuerza)); }
     else if (s.tipo === 'bote') { bola.bote(s.x, s.z, p.pelota.vel.x, p.pelota.vel.z, s.fuerza); if (recien) { recien = false; primero = { x: s.x, z: s.z, t: p.t, t0: tGolpe, saque: p.golpes === 1 }; } if (!demo) son.tocar([`bote-${p.sup}`, 'bote', 'bote-arcilla'], Math.min(1, s.fuerza / 9) * (s.z * p.campo(0) > 0 ? 0.8 : 0.5), s.x * p.campo(0) / 9, son.tiene(`bote-${p.sup}`) ? 1 : p.sup === 'dura' ? 1.18 : 0.82); }
@@ -350,7 +350,7 @@ function dibujar(dt: number, dts: number) {
   p.j.forEach((j, i) => {
     const saca = p.fase === 'previo' && i === p.sacador && Math.hypot(j.vx, j.vz) < 0.9, resta = p.fase === 'previo' && i !== p.sacador && Math.hypot(j.vx, j.vz) < 1 && p.t - p.tFase > 0.8;
     const an = p.fase === 'pausa' || p.fase === 'fin' ? (animo[i] !== 'relajo' && tAnimo > 1.75 ? 'relajo' : animo[i]) : p.fase === 'previo' && !resta ? 'relajo' : undefined;
-    const o = (ordenes[i] = { x: j.x + j.vx * resto, z: j.z + j.vz * resto, vx: j.vx, vz: j.vz, frente: -p.campo(i as 0 | 1), golpe: j.golpe ?? (saca ? 'saque' : undefined), lazo: j.lazo, t: j.golpe ? j.clip : -T_SAQUE, punto: j.golpe ? j.punto : undefined, falta: j.golpe ? j.tImp - p.t : undefined, mira, animo: an, cansa: THREE.MathUtils.smoothstep(1 - j.aliento, 0.12, 0.6), salto: p.t - j.salto, desl: j.desl, bota: saca && !j.golpe && tRito >= rito(i) ? (tBota += dts) : undefined, botes: BOTA[j.f.id], gesto: gestoDe(i, dts, saca && !j.golpe) });
+    const o = (ordenes[i] = { x: j.x + j.vx * resto, z: j.z + j.vz * resto, vx: j.vx, vz: j.vz, frente: -p.campo(i as 0 | 1), golpe: j.golpe ?? (saca ? 'saque' : undefined), lazo: j.lazo, t: j.golpe ? j.clip : -T_SAQUE, punto: j.golpe ? j.punto : undefined, falta: j.golpe ? j.tImp - p.t : undefined, vuelve: p.fase === 'juego' && !j.plan && (!duelo || !i || pego === i), va: j.plan && !j.dejar ? { x: j.plan.x, z: j.plan.z } : j.auto && j.irA ? { ...j.irA } : undefined, mira, animo: an, cansa: THREE.MathUtils.smoothstep(1 - j.aliento, 0.12, 0.6), salto: p.t - j.salto, desl: j.desl, bota: saca && !j.golpe && tRito >= rito(i) ? (tBota += dts) : undefined, botes: BOTA[j.f.id], gesto: gestoDe(i, dts, saca && !j.golpe) });
     if (i === p.sacador && !saca) tBota = 0;
     if (figs[i].grupo.visible) figs[i].actualizar(o, Math.max(dts, 0.0005));
   });
@@ -382,7 +382,7 @@ function gestoDe(i: number, dts: number, saca: boolean): Orden['gesto'] {
 let faseAnt = '', tBota = 0; const raya = [new THREE.Vector3(99, 0, 99), new THREE.Vector3(99, 0, 99)], traida = new THREE.Vector3(), bolaAnt = new THREE.Vector3();
 function pistas() {
   if (demo) return; const s = p.sacador === 0, j = p.j[0];
-  const med = ui.o.medidor ? p.medidor() : undefined; if (med || hud.ocupado) pn.set(j.x, 1.05, j.z).project(cam); hud.medir(med, (pn.x + 1) / 2, (1 - pn.y) / 2, j.f.zurdo ? 1 : -1);
+  const med = ui.o.medidor ? p.medidor() : undefined; if (med || hud.ocupado) pn.copy(figs[0].centro).setY(1.05).project(cam); hud.medir(med, (pn.x + 1) / 2, (1 - pn.y) / 2, j.f.zurdo ? 1 : -1);
   const n = p.marcador.games[0] + p.marcador.games[1] + p.marcador.cerrados.length;
   ui.ayuda(p.fase === 'previo' && s ? (p.segundo ? '' : n < 2 && !enGira ? 'Mantén y suelta en verde' : '') : practica ? (practica.cuenta.tiros < 2 && practica.conMaquina ? COMO[practica.ejercicio] : '') : n < 1 && !enGira && p.fase === 'juego' && p.golpes < 3 ? 'Suelta en verde. Desliza para cambiar el golpe' : '');
   const pide = conJueces() && pidio === undefined && !p.j[0].auto && p.puedePedir(0); ui.challenge(pide ? p.quedan[0] : undefined, p.sup === 'arcilla');
