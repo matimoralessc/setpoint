@@ -5,6 +5,7 @@ import { HUESOS, REPOSO, type Hueso, alza, estira } from './huesos';
 import { NORMAL, molde, type Cara } from './cara';
 import { bandaY, cenir, PELO } from './pelo';
 import { armarRostro, medida, materialOjo, materialPeloMalla, materialPestana, materialPiel, O, alaGorro } from './rostro';
+import { armarRetrato, hayRetrato, materialRetrato } from './retrato';
 import { modelo } from './modelo';
 import { BORDE, CAPSULAS, materialCuerpo, toallaMat } from './tela';
 export { HUESOS, LARGO, REPOSO, type Hueso } from './huesos';
@@ -207,7 +208,7 @@ export function crearCuerpo(a: Aspecto) {
     const g = new THREE.BufferGeometry(), F = THREE.Float32BufferAttribute;
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new F(d.uv, 2)); g.setAttribute('zona', new F(d.zona, 2)); g.setAttribute('quieta', new THREE.BufferAttribute(quieta, 3)); g.setAttribute('abre', new F(abreP, 3)); g.setAttribute('abren', new F(d.abren, 3)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new F(sw, 4)); g.setIndex(d.idx);
     const k = a.cara ?? NORMAL, pl = { ...PELO, ...k.pelo }; poner(g, materialCuerpo(a, modelo, abre, mueve, aprieta, cap));
-    const casco = armarRostro(a, (y, z) => S(pl.banda / 2000 + 0.014, pl.banda / 2000 - 0.004, Math.abs(y - bandaY(z)))); const my = medida(casco.alto, a.altura), ma = 0.35 + 0.65 * my; h.cabeza.scale.set(ma, my, ma); poner(casco.piel, materialPiel(a, k, casco.corte, cap)); poner(casco.ojos, materialOjo(k, cap)); poner(casco.pestanas, materialPestana(cap)); if (casco.pelo) poner(casco.pelo, materialPeloMalla(a, k, casco.corte, cap));
+    const retrato = hayRetrato(k.retrato), casco = (retrato ? armarRetrato : armarRostro)(a, (y, z) => S(pl.banda / 2000 + 0.014, pl.banda / 2000 - 0.004, Math.abs(y - bandaY(z)))); const my = medida(casco.alto, a.altura), ma = retrato ? my : 0.35 + 0.65 * my; h.cabeza.scale.set(ma, my, ma); poner(casco.piel, retrato ? materialRetrato(a, k.retrato!, cap) : materialPiel(a, k, casco.corte, cap)); if (casco.ojos) poner(casco.ojos, materialOjo(k, cap)); if (casco.pestanas) poner(casco.pestanas, materialPestana(cap)); if (casco.pelo) poner(casco.pelo, materialPeloMalla(a, k, casco.corte, cap));
     const r: THREE.BufferGeometry[] = [], toalla = (x: THREE.BufferGeometry, color: string, hu: Hueso) => r.push(rigido(x, color, hu));
     if (a.gorro) { const x = gorro(a, casco.radio), k = x.attributes.color, y = rigido(x, '#fff', 'cabeza'); y.setAttribute('color', k); r.push(y); }
     else if (a.vincha) toalla(cenir(casco.radio, pl.banda / 1000, 0.0066), a.vincha, 'cabeza');

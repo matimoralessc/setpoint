@@ -8,7 +8,7 @@ export interface Cara {
   narizAncho: number; bocaAncho: number; labios: number; ancho: number; mandibula: number; mentonAncho: number; orejas: number;
   narizSale: number; labioSale: number; mentonSale: number; puente: number;
   apertura: number; caida: number;
-  puntos?: number[];
+  puntos?: number[]; retrato?: number;
   volumen?: { lado: number[]; adelante: number[]; atras: number[] };
   pelo?: Partial<Pelo>; piel?: string; barbaColor?: string; quijada?: number; cuello?: number; corte?: string; cejaForma?: number;
   ojos: string; labio: string; cejaGrosor: number; cejaColor: string; bigote: number; perilla: number; mejillas: number; patillas: number; pecas: number; rubor: number;

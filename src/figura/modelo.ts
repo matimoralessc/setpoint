@@ -4,12 +4,13 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import url from './jugador.glb?url';
 import { cargarCabeza } from './cabeza';
 import { cargarTexturas } from './rostro';
+import { cargarRetratos } from './retrato';
 import { cargarPasos, type Pista } from './marcha';
 
 export interface Modelo { cuerpo: THREE.BufferGeometry; pelo: THREE.BufferGeometry; piel: THREE.MeshStandardMaterial; hebras: THREE.MeshStandardMaterial; base: Record<string, number[]> }
 export let modelo: Modelo | undefined;
 export async function cargarModelo() {
-  cargarTexturas(); const [g] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url), cargarCabeza()]), m: Record<string, THREE.SkinnedMesh> = {};
+  cargarTexturas(); const [g] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url), cargarCabeza(), cargarRetratos()]), m: Record<string, THREE.SkinnedMesh> = {};
   g.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) m[o.name] = o as THREE.SkinnedMesh; });
   const geo = (n: string) => { const q = m[n].geometry; const z = q.attributes._zona; q.deleteAttribute('_zona'); q.setAttribute('zona', z); for (const k of ['abre', 'abren']) if (q.attributes['_' + k]) { q.setAttribute(k, q.attributes['_' + k]); q.deleteAttribute('_' + k); } return q; };
   const mp = m.cuerpo.material as THREE.MeshStandardMaterial, mh = m.pelo.material as THREE.MeshStandardMaterial;
