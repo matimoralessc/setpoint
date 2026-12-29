@@ -1,0 +1,7 @@
+/** Duelos con historia: se presentan distinto y el estadio se llena. Los cara a cara cerrados son datos; los demas van sin numero. */
+const R: [a: string, b: string, titulo: string, texto: string][] = [
+  ['djokovic', 'nadal', 'El duelo más repetido', 'Djokovic ganó 31 y Nadal 29'], ['nadal', 'federer', 'El clásico de siempre', 'Nadal ganó 24 y Federer 16'], ['djokovic', 'federer', 'Cincuenta veces frente a frente', 'Djokovic ganó 27 y Federer 23'], ['djokovic', 'murray', 'Se conocen desde niños', 'Djokovic ganó 25 y Murray 11'],
+  ['alcaraz', 'sinner', 'La rivalidad de esta era', 'Los dos dominan el circuito'], ['rios', 'gonzalez', 'Duelo chileno', 'El talento contra la mano de piedra'], ['garin', 'tabilo', 'Duelo chileno', ''], ['garin', 'jarry', 'Duelo chileno', ''], ['jarry', 'tabilo', 'Duelo chileno', ''], ['delpotro', 'gonzalez', 'Las dos derechas más duras', ''],
+  ['kyrgios', 'djokovic', 'Chispas aseguradas', ''], ['kyrgios', 'nadal', 'Agua y aceite', ''], ['kyrgios', 'tsitsipas', 'Ninguno se calla', ''], ['medvedev', 'zverev', 'No se regalan nada', ''], ['ruud', 'nadal', 'Alumno contra maestro', ''], ['wawrinka', 'djokovic', 'El que lo sabe hacer sufrir', ''], ['shelton', 'fritz', 'Duelo de saques', 'Estados Unidos contra Estados Unidos'], ['sinner', 'musetti', 'Duelo italiano', ''],
+];
+export const rivalidad = (a: string, b: string) => { const r = R.find((x) => (x[0] === a && x[1] === b) || (x[0] === b && x[1] === a)); return r && { titulo: r[2], texto: r[3] }; };

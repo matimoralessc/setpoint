@@ -1,0 +1,13 @@
+// Limpia el logo: deja letras, pelota y estela, y rehace el borde blanco parejo sin las manchas del fondo.
+// Uso: node herramientas/logo.mjs "Referencias/Logotipo SetPoint con pelota de tenis veloz.png" src/ui/logo/setpoint.webp
+import { execFileSync } from 'node:child_process';
+const [, , de, a] = process.argv, [W, H] = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', de]).toString().trim().split(',').map(Number);
+const px = execFileSync('ffmpeg', ['-v', 'error', '-i', de, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 2 ** 28 }), N = W * H, BORDE = 15;
+// Nucleo: lo azul o lo verde, solo en trozos grandes.
+const nuc = new Uint8Array(N), vis = new Uint8Array(N); for (let i = 0; i < N; i++) { const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2]; nuc[i] = px[i * 4 + 3] > 200 && ((r < 70 && g < 80 && b < 110) || (g > 130 && b < 120)) ? 1 : 0; }
+const trozos = []; for (let s = 0; s < N; s++) { if (!nuc[s] || vis[s]) continue; const c = [s]; vis[s] = 1; for (let k = 0; k < c.length; k++) { const i = c[k], x = i % W; for (const j of [x ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && nuc[j] && !vis[j]) { vis[j] = 1; c.push(j); } } if (c.length < 700) c.forEach((i) => { nuc[i] = 0; }); else trozos.push(c.length); }
+// Distancia al nucleo hasta BORDE.
+const d = new Float32Array(N).fill(99), R = BORDE + 1; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!nuc[i]) continue; d[i] = 0; if (x && y && x < W - 1 && y < H - 1 && nuc[i - 1] && nuc[i + 1] && nuc[i - W] && nuc[i + W]) continue; for (let v = -R; v <= R; v++) for (let u = -R; u <= R; u++) { const X = x + u, Y = y + v; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; const q = Math.hypot(u, v), j = Y * W + X; if (q < d[j]) d[j] = q; } }
+const o = Buffer.alloc(N * 4); let x0 = W, y0 = H, x1 = 0, y1 = 0; for (let i = 0; i < N; i++) { const al = Math.max(0, Math.min(1, BORDE + 0.5 - d[i])); if (!al) { o[i * 4] = o[i * 4 + 1] = o[i * 4 + 2] = 255; continue; } const k = d[i] < 3 ? px[i * 4 + 3] / 255 : 0; for (let c = 0; c < 3; c++) o[i * 4 + c] = Math.round(px[i * 4 + c] * k + 255 * (1 - k)); o[i * 4 + 3] = Math.round(al * 255); const x = i % W, y = (i / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+const w = x1 - x0 + 1, h = y1 - y0 + 1; execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-i', '-', '-vf', `crop=${w}:${h}:${x0}:${y0},scale=1200:-2:flags=lanczos`, '-frames:v', '1', ...(a.endsWith('.webp') ? ['-c:v', 'libwebp', '-quality', '92'] : []), a], { input: o });
+console.log({ trozos, w, h });
