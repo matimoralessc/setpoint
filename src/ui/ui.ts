@@ -18,7 +18,7 @@ import type { Celda, Fila } from '../hud/tablero';
 import { RAQUETA, ROPA } from '../juego/equipo';
 import { elegirTorneo, pintarTemporada } from './temporada';
 import { estrellas, marca, metaDe } from '../juego/metas';
-import { borrarCopa, cargarCopa, crearCopa, duelo, guardarCopa } from '../juego/paises';
+import { borrarCopa, cargarCopa, crearCopa, duelo, fondo, guardarCopa } from '../juego/paises';
 import { comoVaCopa, elegirPais, pintarPaises } from './paises';
 import { pintarPartir } from './partir';
 import { mil } from './piezas';
@@ -169,8 +169,8 @@ export class UI {
   private paises() {
     const c = cargarCopa(), m = $('menu'), f = formato(this.o), L = MENU.filter(([k]) => k === 'formato' || k === 'nivel'); this.sitio = 'temporada'; this.mostrar('menu');
     const con = { nombres: PAIS, bandera: (p: string) => BANDERAS[`./banderas/${p}.webp`] ?? '', cara, volver: () => { this.barrer(() => this.inicio(), true); }, torneos: () => this.aPaises(false), barrer: (g: () => void) => { this.barrer(g); } };
-    this.gira = (c && duelo(c)) ?? crearTorneo(this.o.yo, 'finales', f.games, f.sets);
-    if (c) { pintarPaises(m, c, { ...con, jugar: () => this.barrer(() => { this.gira = duelo(c); this.alGira(); }), nueva: () => { borrarCopa(); this.torneo(); } }); return; }
+    const lejos = crearTorneo(this.o.yo, 'finales', f.games, f.sets); this.gira = lejos;
+    if (c) { pintarPaises(m, c, { ...con, jugar: () => this.barrer(() => { this.gira = duelo(c); this.alGira(); }), nueva: () => { borrarCopa(); this.torneo(); }, fondo: () => { this.gira = fondo(c) ?? lejos; } }); return; }
     elegirPais(m, { pais: this.pais, leyendas: this.leyendas }, this.fichas(L), { ...con, pais: (p) => { this.pais = p; this.paises(); m.querySelector<HTMLElement>(`[data-p="${p}"]`)!.focus({ preventScroll: true }); }, leyendas: () => { this.leyendas = !this.leyendas; this.paises(); $('leyendas').focus({ preventScroll: true }); },
       armar: () => this.barrer(() => { guardarCopa(crearCopa(this.pais, this.leyendas, f.games, f.sets)); this.torneo(); }) });
     this.atar(m, L, () => this.paises());

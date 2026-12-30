@@ -142,8 +142,8 @@ function rivalesMenores(e: Temporada): string[] {
   const r = ranking(e).filter((x) => x.id !== e.yo && x.puesto > 100 && !ausente(e, x.id)).map((x) => x.id), usa = new Set(Object.values(e.aparte ?? {}).flatMap((p) => Object.keys(p))); return [...mezclar(e, r.filter((id) => !usa.has(id))).slice(0, 7), ...mezclar(e, inv.slice(0, 22))].slice(0, 15).sort((a, b) => nivelBase(b) - nivelBase(a));
 }
 
-export function inventar(e: Temporada, p: Partida, g?: string) {
-  const c = chance(e, p.a, p.b, torneo(e)); p.g = g ?? (dado(e) < c ? p.a : p.b);
+export function inventar(e: Temporada, p: Partida, g?: string, c = chance(e, p.a, p.b, torneo(e))) {
+  p.g = g ?? (dado(e) < c ? p.a : p.b);
   const parejo = 1 - Math.abs(c - 0.5) * 2, set = () => { const g = e.games, x = dado(e) * (0.45 + 0.55 * parejo); return x > 0.82 ? [g + 1, g] : x > 0.66 && g === 6 ? [7, 5] : [g, Math.min(g - 2, Math.floor((x / 0.82) * (g - 1)))]; };
   const s = Array.from({ length: e.sets }, set); if (e.sets === 2 && dado(e) < 0.2 + 0.3 * parejo) s.splice(Math.floor(dado(e) * 2), 0, set().reverse()); return s.map((x) => x.join('-')).join(', ');
 }
