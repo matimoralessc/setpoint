@@ -3,6 +3,7 @@ import type { Aspecto } from '../figura/cuerpo';
 import type { Marco } from './equipo';
 import { rasgos } from './rasgos';
 import { FILAS, notas } from './inscritos';
+import { CORTO, nombreDe } from './nombres';
 
 export type Arma = 'driveCruzado' | 'driveInvertido' | 'revesParalelo' | 'definir' | 'saque' | 'dejada' | 'red' | 'cortado';
 export const ARMA: Record<Arma, string> = { driveCruzado: 'Drive cruzado', driveInvertido: 'Drive invertido', revesParalelo: 'Revés paralelo', definir: 'Definir adentro', saque: 'Saque', dejada: 'Dejada', red: 'Volea', cortado: 'Cortado' };
@@ -45,7 +46,7 @@ const B = '#f5f5f3', P = { claro: '#e3b18f', medio: '#d39b75', moreno: '#b87d58'
 type Dat = [id: string, nombre: string, pais: string, zurdo: 0 | 1, reves: 1 | 2, cm: number, ano: number, ace: number, df: number, in1: number, g1: number, g2: number];
 const tono = (h: string) => '#' + [0.95, 0.89, 0.84].map((k, i) => Math.round(parseInt(h.slice(1 + i * 2, 3 + i * 2), 16) * k).toString(16).padStart(2, '0')).join('');
 const j = (d: Dat, e: number[], armas: Arma[], a: Partial<Aspecto> & { piel: string; pelo: string; camiseta: string; short: string }): Ficha => ({
-  id: d[0], nombre: d[1], pais: d[2], zurdo: !!d[3], reves: d[4], altura: d[5] / 100, ano: d[6], ace: d[7], doble: d[8], primero: d[9], gana1: d[10], gana2: d[11], armas,
+  id: d[0], nombre: nombreDe(d[0], d[1]), pais: d[2], zurdo: !!d[3], reves: d[4], altura: d[5] / 100, ano: d[6], ace: d[7], doble: d[8], primero: d[9], gana1: d[10], gana2: d[11], armas,
   estilo: { potencia: e[0], efecto: e[1], seguridad: e[2], red: e[3], cortado: e[4], piernas: e[5] }, zapatilla: '#f7f7f5', raqueta: '#22262e', cara: cara(d[0]), dibujo: dibujo(d[0]), ...a, ...(cara(d[0]).piel ? { piel: tono(cara(d[0]).piel!) } : {}),
 });
 export const JUGADORES: Ficha[] = [
@@ -90,6 +91,6 @@ export const INSCRITOS: Ficha[] = FILAS.map((f, i) => {
     { piel: tono(r.piel), pelo: r.pelo, peinado: 'medio', cara: r.cara, camiseta: tela, camiseta2: osc === B ? '#1b2233' : B, short: osc, diseno: i % 5, munequera: B, zapatilla2: tela, raqueta: TELAS[(i * 3 + 1) % 8], ...(r.cabeza === 'g' || r.cabeza === 'a' ? { gorro: B, gorroAtras: r.cabeza === 'a' } : r.cabeza === 'v' ? { vincha: B } : {}) });
   return x;
 });
-export const partir = (s: string): [string, string] => { const p = s.split(' '); return p.length === 1 || /^Jugador \d+$/.test(s) ? ['', s] : [p[0], p.slice(1).join(' ')]; };
+export const partir = (s: string): [string, string] => { const c = CORTO[s], p = s.split(' '); return c ? [s.replace(s.includes(c) ? c : c.split(' ').at(-1)!, '').trim(), c] : p.length === 1 || /^Jugador \d+$/.test(s) ? ['', s] : [p[0], p.slice(1).join(' ')]; };
 const TODOS = new Map([...JUGADORES, ...INVENTADOS, ...INSCRITOS].map((x) => [x.id, x]));
 export const ficha = (id: string) => TODOS.get(id) ?? JUGADORES[0];

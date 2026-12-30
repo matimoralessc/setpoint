@@ -3,6 +3,7 @@ import type { Superficie } from '../sim/pelota';
 import { INSCRITOS, INVENTADOS, JUGADORES, type Ficha } from './jugadores';
 import { CIEN, PROTEGIDOS, QUALY, RETIRADOS } from './inscritos';
 import { CORTE, GANA, MIOS, nuevaCarrera, puestoDelMundo, type Carrera, type Menor } from './carrera';
+import { borrar, escribir, leer, respaldar } from './guardado';
 
 export type Categoria = 'slam' | 'mil' | 'quinientos' | 'doscientos' | 'finales' | Menor;
 export interface Torneo { id: string; nombre: string; lugar: string; pais: string; mes: string; sem: number; dura: number; cat: Categoria; sup: Superficie; estadio?: string; vel?: number }
@@ -146,10 +147,17 @@ function sortear128(e: Temporada): Partida[] {
 export function crearTorneo(yo: string, id: string, games: number, sets: number, semilla = Math.floor(Math.random() * 2 ** 31)): Temporada {
   return { v: 1, yo, ano: 1, n: CALENDARIO.findIndex((x) => x.id === id), semilla, games, sets, antes: {}, ahora: {}, puestos: {}, ganados: 0, perdidos: 0, titulos: [], mejor: 99, s: true };
 }
-const SUELTO = 'setpoint-torneo';
-export function cargarTorneo(): Temporada | undefined { try { const e = JSON.parse(localStorage.getItem(SUELTO) ?? 'null'); return e?.v === 1 && e.s && F[e.yo] && CALENDARIO[e.n] && e.cuadro ? e : undefined; } catch { return undefined; } }
-export function borrarTorneo() { try { localStorage.removeItem(SUELTO); } catch { } }
-const llave = (c: boolean) => (c ? 'setpoint-carrera' : 'setpoint-temporada');
-export function cargarTemporada(carrera = false): Temporada | undefined { try { const e = JSON.parse(localStorage.getItem(llave(carrera)) ?? 'null'); return e?.v === 1 && F[e.yo] && CALENDARIO[e.n] && !!e.c === carrera ? e : undefined; } catch { return undefined; } }
-export function guardarTemporada(e: Temporada) { try { localStorage.setItem(e.s ? SUELTO : llave(!!e.c), JSON.stringify(e)); } catch { } }
-export function borrarTemporada(carrera: boolean) { try { localStorage.removeItem(llave(carrera)); } catch { } }
+const SUELTO = 'setpoint-torneo', llave = (c: boolean) => (c ? 'setpoint-carrera' : 'setpoint-temporada');
+const conocidos = (e: Temporada) => (e.cuadro ?? []).flat().every((p) => F[p.a] && F[p.b]);
+const sirve = (e: any): e is Temporada => e?.v === 1 && !!F[e.yo] && !!CALENDARIO[e.n];
+export function cargarTorneo(): Temporada | undefined { const e = leer(SUELTO); return sirve(e) && e.s && e.cuadro && conocidos(e) ? e : undefined; }
+export function cargarTemporada(carrera = false): Temporada | undefined { const e = leer(llave(carrera)); if (!sirve(e) || !!e.c !== carrera) return undefined; if (!conocidos(e)) { e.cuadro = undefined; e.listo = false; e.menor = undefined; } return e; }
+export function guardarTemporada(e: Temporada) { escribir(e.s ? SUELTO : llave(!!e.c), e); }
+export function borrarTorneo() { borrar(SUELTO); }
+export function borrarTemporada(carrera: boolean) { borrar(llave(carrera)); }
+export function apartar(carrera: boolean) { respaldar(llave(carrera)); }
+const corta = (partidas: number) => nombreRonda(partidas).toLowerCase().replace('primera ronda', '1.ª ronda').replace('segunda ronda', '2.ª ronda').replace('tercera ronda', '3.ª ronda');
+export function comoVa(e: Temporada) {
+  const n = torneo(e).nombre.replace('Abierto de ', ''), r = abierta(e); if (miPartida(e)) return `${n}, ${corta(r!.length)}`; if (r?.[0].g === e.yo) return `Ganaste ${n}`;
+  const i = e.cuadro!.findIndex((c) => c.some((p) => p.g && p.g !== e.yo && (p.a === e.yo || p.b === e.yo))); return `Saliste en ${corta(e.cuadro![i]?.length ?? 1)}`;
+}

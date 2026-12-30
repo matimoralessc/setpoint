@@ -57,7 +57,7 @@ export class Estudio {
     this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1; const s = new THREE.DirectionalLight('#fff', 1.5); s.position.set(-60, 110, 140); this.luz.position.set(60, 60, 90); this.esc.add(s, this.luz); this.cam.position.z = 330;
   }
   private medalla(to: Torneo) {
-    let g = this.hechas.get(to.id); if (g) return g; g = new THREE.Group(); this.hechas.set(to.id, g); const f = MARCO[to.cat], [c1, c2] = COLOR[to.id];
+    let g = this.hechas.get(to.id + to.cat); if (g) return g; g = new THREE.Group(); this.hechas.set(to.id + to.cat, g); const f = MARCO[to.cat], [c1, c2] = COLOR[to.id];
     const metal = new THREE.MeshStandardMaterial({ color: f.claro, metalness: 1, roughness: 0.24 }), extr = (d: string, k: number, alto: number, bi: number) => new THREE.ExtrudeGeometry(formas(d, k), { depth: alto, bevelEnabled: true, bevelSize: bi, bevelThickness: bi, bevelSegments: 4, curveSegments: 40 });
     const cuerpo = new THREE.Mesh(extr(f.p, 1, 7, 1.6), metal); cuerpo.position.z = -8;
     const x = document.createElement('canvas'); x.width = x.height = 256; const q = x.getContext('2d')!, gr = q.createLinearGradient(40, 0, 216, 256); gr.addColorStop(0, c1); gr.addColorStop(1, c2); q.fillStyle = gr; q.fillRect(0, 0, 256, 256);

@@ -12,7 +12,7 @@ import type { Ayuda, Nivel, Nota } from '../juego/partido';
 import { COMO, EJERCICIOS, type Ejercicio, type Practica } from '../juego/practica';
 import type { Superficie } from '../sim/pelota';
 import type { Luz } from '../escena/ambiente';
-import { borrarTemporada, borrarTorneo, cargarTemporada, cargarTorneo, crear, crearCarrera, crearTorneo, empezar, mundo, guardarTemporada, miPartida, nombreRonda, torneo, type Temporada } from '../juego/tour';
+import { apartar, borrarTemporada, borrarTorneo, cargarTemporada, cargarTorneo, crear, crearCarrera, crearTorneo, empezar, mundo, guardarTemporada, miPartida, nombreRonda, torneo, type Temporada } from '../juego/tour';
 import type { Hud } from '../hud/hud';
 import type { Celda, Fila } from '../hud/tablero';
 import { RAQUETA, ROPA } from '../juego/equipo';
@@ -160,7 +160,7 @@ export class UI {
     $('quien').onclick = () => this.barrer(() => { this.gira = undefined; this.sitio = 'partido'; this.mirando = true; this.vuelve = () => this.torneo(); this.alCambiar(); this.ver('yo'); });
   }
   temporada(carrera = false) {
-    let e = (this.gira = cargarTemporada(carrera)); if (!e) { const f = formato(this.o); e = this.gira = carrera ? crearCarrera(f.games, f.sets) : crear(this.o.yo, f.games, f.sets); guardarTemporada(e); }
+    let e = (this.gira = cargarTemporada(carrera)); if (!e) { apartar(carrera); const f = formato(this.o); e = this.gira = carrera ? crearCarrera(f.games, f.sets) : crear(this.o.yo, f.games, f.sets); guardarTemporada(e); }
     this.sitio = 'temporada'; this.mostrar('menu'); this.pintarGira(e, () => { borrarTemporada(carrera); this.temporada(carrera); });
   }
   private pintarGira(e: Temporada, nueva: () => void) { pintarTemporada($('menu'), e, { bandera, cara, volver: () => this.barrer(() => this.inicio(), true), jugar: () => this.barrer(() => this.alGira()), nueva, barrer: (f) => this.barrer(f) }); }
