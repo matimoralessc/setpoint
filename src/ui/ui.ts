@@ -88,7 +88,7 @@ export class UI {
   alJugar = () => {}; alCambiar = () => {}; alSeguir = () => {}; alSalir = () => {}; alPausar = () => {}; alPracticar = () => {}; alGira = () => {}; alEjercicio = () => {}; alRepetir = () => {}; alSaltar = () => {}; alChallenge = () => {}; alRomper = () => {}; alStats = (): string => ''; alTocar = () => {}; alSala = (_c: string) => {}; alDejarSala = () => {}; alRevancha = () => {}; alGirar = (_px: number) => {}; alPortada = () => {};
   hud?: Hud; haySonido = false; red = false; gira?: Temporada; cerca = false; vista: 'duo' | 'yo' | 'rival' = 'duo'; sitio: 'inicio' | 'partido' | 'temporada' = 'inicio';
   private tA = 0; private tV = 0; private ant = '-'; private espera = 0; private pasando = false; private seccion = 0; private slam = 'australia';
-  private casa = true; private mirando = false; private vuelve = () => {}; private previo = { yo: '', rival: '' }; private hoja: 'golpes' | 'numeros' | 'ropa' = 'golpes';
+  private casa = true; private mirando = false; private vuelve = () => {}; private previo = { yo: '', rival: '' }; private hoja: 'golpes' | 'numeros' | 'ropa' | 'raqueta' = 'golpes';
   private placa: Fila[] = []; private nums: Filas = []; private nombres: [string, string] = ['', '']; private prac?: Practica;
   constructor(private version: string) {
     $('ui').innerHTML = `<div id="zona"></div><div id="base" class="palo"><i></i><b></b></div>
@@ -134,7 +134,7 @@ export class UI {
     this.casa = true; this.sitio = 'partido'; this.vista = 'duo'; this.gira = undefined; this.mirando = false; const m = $('menu'), o = this.o, e = cargarTemporada(), ca = cargarTemporada(true), su = cargarTorneo(); this.mostrar('menu'); this.primerPlano(false); this.alCambiar(); document.body.classList.add('casa');
     const nombre = (k: Op) => k[2].find((x) => x[0] === o[k[0]])?.[1] ?? '', torn = !su ? 'Grand Slam' : miPartida(su) ? nombreRonda(su.cuadro!.at(-1)!.length).replace(' de final', '') : su.cuadro!.at(-1)![0].g === su.yo ? 'Campeón' : 'Quedaste fuera';
     const modo = (id: string, i: Icono, t: string, d: string) => `<button id="${id}" class="modo"><i>${ICONO[i]}</i><strong>${t}</strong><span>${d}</span></button>`, pil = (id: string, i: Icono, t: string) => `<button id="${id}" class="pl"><i>${ICONO[i]}</i>${t}</button>`;
-    m.className = 'ini'; m.innerHTML = `<h1><img src="${LOGO}" alt="SetPoint" width="1200" height="248"></h1><nav><button id="ijug"><span><strong>Partido rápido</strong>${nom(o.yo)} contra ${nom(o.rival)}<br>${nombre(MENU[0])}, ${nombre(MENU[3]).toLowerCase()}</span>${bola('bola-ini', '<path d="M41 32.5v35c0 1.9 2 3 3.6 2.1l29-17.5c1.6-1 1.6-3.2 0-4.2l-29-17.5c-1.6-.9-3.6.2-3.6 2.1z" fill="#0a3323"/>')}</button><div class="modos">${modo('item', 'temporada', 'Temporada', e ? `Semana ${torneo(e).sem}` : 'Todo el año')}${modo('icar', 'carrera', 'Carrera', ca ? `Vas ${mundo(ca)}` : 'Desde abajo')}${modo('itor', 'torneo', 'Torneo', torn)}</div><div class="links">${pil('ipra', 'practica', 'Práctica')}${pil('ijus', 'jugadores', 'Jugadores')}${pil('icon', 'ajustes', 'Ajustes')}${pil('ilin', 'red', 'En línea')}</div></nav>`;
+    m.className = 'ini'; m.innerHTML = `<h1><img src="${LOGO}" alt="SetPoint" width="1200" height="248"></h1><nav><button id="ijug"><span><strong>Partido rápido</strong><b>${nom(o.yo)} contra ${nom(o.rival)}</b><b>${nombre(MENU[0])}, ${nombre(MENU[3]).toLowerCase()}</b></span>${bola('bola-ini', '<path d="M41 32.5v35c0 1.9 2 3 3.6 2.1l29-17.5c1.6-1 1.6-3.2 0-4.2l-29-17.5c-1.6-.9-3.6.2-3.6 2.1z" fill="#0a3323"/>')}</button><div class="modos">${modo('item', 'temporada', 'Temporada', e ? `Semana ${torneo(e).sem}` : 'Todo el año')}${modo('icar', 'carrera', 'Carrera', ca ? `Vas ${mundo(ca)}` : 'Desde abajo')}${modo('itor', 'torneo', 'Torneo', torn)}</div><div class="links">${pil('ipra', 'practica', 'Práctica')}${pil('ijus', 'jugadores', 'Jugadores')}${pil('icon', 'ajustes', 'Ajustes')}${pil('ilin', 'red', 'En línea')}</div></nav>`;
     setTimeout(() => void retratar(), 900);
     const va = (id: string, f: () => void) => ($(id).onclick = () => this.barrer(() => { this.casa = false; f(); }));
     va('ijug', () => this.menu()); va('item', () => this.temporada()); va('icar', () => this.temporada(true)); va('itor', () => this.torneo()); va('ilin', () => this.linea()); $('ipra').onclick = () => this.barrer(() => this.alPracticar());
@@ -142,12 +142,12 @@ export class UI {
   }
   linea(e: EstadoLinea = {}) {
     this.sitio = 'partido'; this.vista = 'yo'; this.mostrar('menu'); this.primerPlano(false); this.alCambiar(); const L = MENU.filter(([k]) => k !== 'nivel');
-    pintarLinea($('menu'), e, ficha(this.o.yo).nombre, this.fichas(L), {
+    pintarLinea($('menu'), e, nom(this.o.yo), this.fichas(L), {
       volver: () => { this.alDejarSala(); if (e.codigo || e.invita || e.entrando) this.linea(); else this.barrer(() => this.inicio(), true); }, crear: () => this.alSala('nueva'), entrar: (c) => this.alSala(c),
       quien: () => { this.mirando = true; this.vuelve = () => this.linea(e.invita ? { invita: e.invita } : {}); this.ver('yo'); } });
     this.atar($('menu'), L, () => this.linea());
   }
-  espera2(titulo: string, detalle: string) { const p = $('pausa'); this.mostrar('pausa'); p.className = 'final espera'; p.innerHTML = `<h2>${titulo}</h2><p class="det">${detalle}</p><div class="tejas">${teja('bsal', 'salir', 'Salir del partido')}</div>`; $('bsal').onclick = () => this.barrer(() => this.alSalir(), true); }
+  espera2(titulo: string, detalle: string) { const p = $('pausa'); this.mostrar('pausa'); p.className = 'final espera'; p.innerHTML = `<h2${titulo.length > 20 ? ' class="extenso"' : ''}>${titulo}</h2><p class="det">${detalle}</p><div class="tejas">${teja('bsal', 'salir', 'Salir del partido')}</div>`; $('bsal').onclick = () => this.barrer(() => this.alSalir(), true); }
   torneo() {
     const e = cargarTorneo(), m = $('menu'), f = formato(this.o); this.sitio = 'temporada'; this.mostrar('menu');
     if (e) { this.gira = e; this.pintarGira(e, () => { borrarTorneo(); this.torneo(); }); return; }
@@ -201,10 +201,10 @@ export class UI {
     t.onpointerup = () => { if (mov < 8) this.alTocar(); };
   }
   private datos(k: 'yo' | 'rival') {
-    const f = ficha(this.o[k]), d = $('datos'), H = [['golpes', 'Golpes'], ['numeros', 'Números'], ...(k === 'yo' ? [['ropa', 'Ropa y raqueta']] : [])] as [typeof this.hoja, string][];
-    d.innerHTML = `<header><img alt="${PAIS[f.pais] ?? f.pais}" src="${bandera(f.id)}"><h3>${f.nombre}</h3><small>${k === 'yo' ? 'Tu jugador' : 'Tu rival'}</small></header><div role="tablist" class="seg">${H.map(([h, t]) => `<button role="tab" data-h="${h}" aria-selected="${h === this.hoja}">${t}</button>`).join('')}</div><section role="tabpanel"></section>`; $('listo').lastElementChild!.textContent = this.hoja === 'ropa' ? 'Listo' : 'Elegir';
-    d.querySelectorAll<HTMLElement>('[data-h]').forEach((b) => (b.onclick = () => { this.hoja = b.dataset.h as typeof this.hoja; if (this.hoja === 'ropa' && this.cerca) this.primerPlano(false); this.datos(k); }));
-    const p = d.querySelector('section')!; if (this.hoja === 'ropa') { this.ropa(p); return; }
+    const f = ficha(this.o[k]), d = $('datos'), H = [['golpes', 'Golpes'], ['numeros', 'Números'], ...(k === 'yo' ? [['ropa', 'Ropa'], ['raqueta', 'Raqueta']] : [])] as [typeof this.hoja, string][];
+    d.innerHTML = `<header><img alt="${PAIS[f.pais] ?? f.pais}" src="${bandera(f.id)}"><h3${f.nombre.length > 13 ? ' class="extenso"' : ''}>${f.nombre}</h3><small>${k === 'yo' ? 'Tu jugador' : 'Tu rival'}</small></header><div role="tablist" class="seg">${H.map(([h, t]) => `<button role="tab" data-h="${h}" aria-selected="${h === this.hoja}">${t}</button>`).join('')}</div><section role="tabpanel"></section>`; $('listo').lastElementChild!.textContent = /ropa|raqueta/.test(this.hoja) ? 'Listo' : 'Elegir';
+    d.querySelectorAll<HTMLElement>('[data-h]').forEach((b) => (b.onclick = () => { this.hoja = b.dataset.h as typeof this.hoja; if (/ropa|raqueta/.test(this.hoja) && this.cerca) this.primerPlano(false); this.datos(k); }));
+    const p = d.querySelector('section')!; if (this.hoja === 'ropa' || this.hoja === 'raqueta') { this.equipo(p); return; }
     if (this.hoja === 'golpes') {
       const e = ATR[f.id], hab = HABILIDAD[f.id];
       p.innerHTML = `<p class="hab"><b>${hab.nombre}.</b> ${hab.texto}.</p><div class="es">${(Object.keys(NOMBRE_ATR) as (keyof Atributos)[]).map((x) => `<span>${NOMBRE_ATR[x]}</span><b>${e[x]}</b><div class="barra"><i style="width:${e[x]}%"></i></div>`).join('')}</div>`; return;
@@ -213,9 +213,11 @@ export class UI {
     p.innerHTML = `<p class="hab"><b>${f.zurdo ? 'Zurdo' : 'Diestro'}</b>, revés a ${f.reves === 1 ? 'una mano' : 'dos manos'}. ${PAIS[f.pais] ?? f.pais}, ${f.altura.toFixed(2).replace('.', ',')} m.</p><div class="nu">${dato('Primer saque adentro', f.primero)}${dato('Gana con el primer saque', f.gana1)}${dato('Gana con el segundo saque', f.gana2)}${dato('Saques directos', f.ace)}</div>${ps ? `<h4>Partidos que gana en cada cancha</h4><div class="pis">${(['Arcilla', 'Dura', 'Pasto'] as const).map((t, i) => `<div class="p${i}"><b>${Math.round(ps[i] as number)} %</b><span>${t}</span></div>`).join('')}</div>` : ''}`; this.largo(p);
   }
   private largo(p: HTMLElement) { p.classList.toggle('largo', p.scrollHeight > p.clientHeight + 2); }
-  private ropa(p: HTMLElement) {
-    const o = this.o; p.innerHTML = `<div class="ropa" role="group" aria-label="Ropa">${ROPA.map((x) => `<button data-r="${x.id}" aria-pressed="${x.id === o.ropa}"><i style="${x.c ? `--a:${x.c.camiseta};--z:${x.c.short}` : '--a:#ffffff;--z:#c5d3c7'}"></i>${x.nombre}</button>`).join('')}</div><div class="raqs" role="group" aria-label="Raqueta">${RAQUETA.map((x) => `<button data-q="${x.id}" aria-pressed="${x.id === o.raqueta}" style="--a:${x.color ?? '#8fa196'}"><i></i><b>${x.nombre}</b><span>${x.texto}</span></button>`).join('')}</div>`;
-    p.querySelectorAll<HTMLElement>('button').forEach((b) => (b.onclick = () => { if (b.dataset.r) this.poner('ropa', b.dataset.r); else this.poner('raqueta', b.dataset.q!); const y = p.scrollTop; this.ropa(p); p.scrollTop = y; })); this.largo(p);
+  private equipo(p: HTMLElement) {
+    const o = this.o, ropa = this.hoja === 'ropa';
+    p.innerHTML = ropa ? `<div class="ropa" role="group" aria-label="Ropa">${ROPA.map((x) => `<button data-v="${x.id}" aria-pressed="${x.id === o.ropa}"><i style="${x.c ? `--a:${x.c.camiseta};--z:${x.c.short}` : '--a:#ffffff;--z:#c5d3c7'}"></i>${x.nombre}</button>`).join('')}</div>`
+      : `<div class="raqs" role="group" aria-label="Raqueta">${RAQUETA.map((x) => { const [mas, menos] = x.texto.split(', '); return `<button data-v="${x.id}" aria-pressed="${x.id === o.raqueta}" aria-label="${x.nombre}: ${x.texto}" style="--a:${x.color ?? '#8fa196'}"><i></i><b>${mas}</b><span>${menos ?? x.nombre}</span></button>`; }).join('')}</div>`;
+    p.querySelectorAll<HTMLElement>('button').forEach((b) => (b.onclick = () => { this.poner(ropa ? 'ropa' : 'raqueta', b.dataset.v!); this.equipo(p); }));
   }
 
   tablaStats(filas: Filas, n: [string, string]) { this.nums = filas; this.nombres = n; return this.stats(filas); }
@@ -233,7 +235,7 @@ export class UI {
   pausa(titulo = 'Pausa', fin = false, practica = false, gira = false) {
     const p = $('pausa'), sal = () => this.barrer(() => this.alSalir(), true); this.mostrar('pausa');
     if (fin) {
-      this.alStats(); const [a, b] = titulo.split(': '); p.className = 'final'; p.innerHTML = `<h2>${a}</h2><p>${b ?? ''}</p><div class="tejas">${grande('bseg', gira ? 'torneo' : 'repetir', gira ? 'Ver el cuadro' : this.red ? 'Revancha' : 'Jugar otra vez')}${teja('bstat', 'numeros', 'Estadísticas')}${gira ? '' : teja('bsal', 'salir', this.red ? 'Salir' : 'Volver al menú')}</div><aside>${this.stats(this.nums.filter((f) => CLAVE.includes(f.t)))}</aside>`;
+      this.alStats(); const [a, b] = titulo.split(': '); p.className = 'final'; p.innerHTML = `<h2${a.length > 16 ? ' class="extenso"' : ''}>${a}</h2><p>${b ?? ''}</p><div class="tejas">${grande('bseg', gira ? 'torneo' : 'repetir', gira ? 'Ver el cuadro' : this.red ? 'Revancha' : 'Jugar otra vez')}${teja('bstat', 'numeros', 'Estadísticas')}${gira ? '' : teja('bsal', 'salir', this.red ? 'Salir' : 'Volver al menú')}</div><aside>${this.stats(this.nums.filter((f) => CLAVE.includes(f.t)))}</aside>`;
       $('bseg').onclick = () => (this.red ? this.alRevancha() : this.barrer(() => (gira ? this.alSalir() : this.alJugar()))); if ($('bsal')) $('bsal').onclick = sal;
     } else {
       const q = practica ? this.prac : undefined; p.className = 'pau';
