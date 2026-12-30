@@ -18,6 +18,7 @@ export const HUMANO = { plano: { rap: 1, ef: 120, estilo: 110, mar: 0 }, top: { 
 export interface Mando { x: number; y: number; correr: boolean; boton: boolean; gesto?: Gesto }
 export interface Ajustes { ayuda: Ayuda; nivel: Nivel; rapidez: number; carrera: number }
 export type Nota = 'perfecto' | 'temprano' | 'justo' | 'bien' | 'tarde' | 'nada';
+export interface Medida { f: number; a: number; b: number; p: number; queda: number; fuerza: number; suelto: boolean }
 export const SOLTAR = 0.1;
 export const TOQUE = 0.17, VENTANA: [number, number] = [0.28, 1.0];
 export const GLOBO = { bajo: 0.52, alto: 0.88, fondo: 10.1, tiempo: 1.1 };
@@ -254,13 +255,13 @@ export class Partido {
     const v = this.pelota.vel, r = Math.hypot(v.x, v.z);
     return { baja: 1, media: 1.3, alta: 1.75 }[this.aj.ayuda] * (0.95 + 0.25 * j.f.estilo.seguridad) * (1 - PRESION * this.tension * this.templa(j)) * (1 + 0.1 * enPiso(j.f.id, this.sup)) * (j.plan ? 1 + 0.1 * this.mano(j, j.plan.golpe) : 1) * (1.15 - 0.4 * suave(14, 40, r));
   }
-  medidor(): { f: number; a: number; b: number; p: number } | undefined {
+  medidor(): Medida | undefined {
     const j = this.j[0]; if (j.auto) return;
-    if (this.fase === 'saque' && this.sacador === 0) { if (!this.cargando && this.t - this.saque.suelta > 0.25) return; const h = (this.saque.suelta || this.t) - this.saque.ini; return { f: Math.min(1, h / 1.75), a: 1.12 / 1.75, b: 1.48 / 1.75, p: 1.3 / 1.75 }; }
+    if (this.fase === 'saque' && this.sacador === 0) { const h = (this.saque.suelta || this.t) - this.saque.ini; if (this.saque.abajo || (!this.cargando && h < 0.35 && this.t - this.saque.suelta > 0.25)) return; return { f: Math.min(1, h / 1.75), a: 1.12 / 1.75, b: 1.48 / 1.75, p: 1.3 / 1.75, queda: 1.3 - h, fuerza: Math.min(1, h / 1.3), suelto: this.saque.suelta > 0 }; }
     if (this.fase !== 'juego' || !j.armado || !j.plan || j.dejar) return;
     const fin = (j.tSuelta > 0 ? j.tSuelta : this.t) - j.tPress; if (j.tSuelta > 0 && fin < TOQUE) return;
     const id = j.plan.t - SOLTAR - j.tPress, w = this.ventana(j) * LIMITE.bien, D = Math.max(0.2, id + SOLTAR + 0.04);
-    return { f: clamp(fin / D, 0, 1), a: clamp((id - w) / D, 0, 1), b: clamp((id + w) / D, 0, 1), p: clamp(id / D, 0, 1) };
+    return { f: clamp(fin / D, 0, 1), a: clamp((id - w) / D, 0, 1), b: clamp((id + w) / D, 0, 1), p: clamp(id / D, 0, 1), queda: id - fin, fuerza: clamp((fin * 0.85) / 0.58, 0, 1), suelto: j.tSuelta > 0 };
   }
   get cargando() { return this.fase === 'saque' && this.saque.cargando && !this.j[this.sacador].auto; }
   protected enMano(j: Jugador) { const p = this.pelota; p.pos.x = j.x; p.pos.y = 1; p.pos.z = j.z; p.vel.x = p.vel.y = p.vel.z = 0; }

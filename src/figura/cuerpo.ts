@@ -95,6 +95,14 @@ const lomo = (y: number) => { if (y <= 1.08 || y >= 1.41) return 0; const i = Ma
 const TALLE = [[0.152, 0.161, 0.174, 0.182, 0.178, 0.165, 0.147, 0.131], [0.134, 0.145, 0.158, 0.171, 0.169, 0.159, 0.146, 0.136]];
 const talle = (an: number, y: number) => { const t = Math.min(7, Math.max(0, (an / Math.PI) * 8 - 0.5)), i = Math.min(6, Math.floor(t)), f = t - i, g = (F: number[]) => F[i] + (F[i + 1] - F[i]) * f, u = Math.min(1, Math.max(0, (y - 1.06) / 0.14)); return g(TALLE[0]) * (1 - u) + g(TALLE[1]) * u; };
 const macizo = (z: number, y: number) => (z === 6 ? 0.05 + 0.45 * S(0.98, 1.12, y) + 0.5 * S(1.18, 1.31, y) : z === 7 ? 0.15 + 0.25 * S(0.2, 0.36, y) + 0.45 * S(0.46, 0.62, y) : z === 2 ? 0.85 : z === 4 ? 0.3 : 1);
+export const PUNTERA = { y: 0.018, z: 0.092, largo: 0.104 };
+function punteras(d: Datos) {
+  for (let i = 0; i < d.pos.length / 3; i++) {
+    const w = d.zona[i * 2] === 4 ? S(PUNTERA.z - 0.018, PUNTERA.z + 0.018, d.pos[i * 3 + 2]) : 0; if (w < 0.01) continue;
+    const D = d.pos[i * 3] < 0 ? 1 : 0, pie = HUESOS.indexOf(D ? 'pieD' : 'pieI'); let a = 0, b = 0; for (let j = 1; j < 4; j++) if (d.sw[i * 4 + j] > d.sw[i * 4 + a]) a = j; for (let j = 1; j < 4; j++) if (j !== a && (b === a || d.sw[i * 4 + j] < d.sw[i * 4 + b])) b = j;
+    d.si[i * 4 + a] = pie; d.sw[i * 4 + a] = 1 - w; d.si[i * 4 + b] = HUESOS.length + D; d.sw[i * 4 + b] = w; for (let j = 0; j < 4; j++) if (j !== a && j !== b) d.sw[i * 4 + j] = 0;
+  }
+}
 let datos: Datos | undefined;
 function preparar(): Datos {
   const g = modelo!.cuerpo, A = g.attributes, n = A.position.count, d: Datos = { pos: [], nor: [], uv: [], si: [], sw: [], zona: [], abre: [], abren: [], idx: [] }, br = new Uint8Array(n);
@@ -105,7 +113,7 @@ function preparar(): Datos {
   }
   const I = g.index!, bajo = (i: number) => { const z = A.zona.getX(i), y = A.position.getY(i); return (z === 1 && br[i] && y < BORDE.manga) || (z === 2 && y < BORDE.short) || z === 3 || (z === 0 && y < 0.74); }, alto = (i: number) => A.zona.getX(i) === 0 && A.position.getY(i) > 1.3 && Math.abs(A.position.getX(i)) < 0.2;
   for (let t = 0; t < I.count; t += 3) { const a = I.getX(t), b = I.getX(t + 1), c = I.getX(t + 2); if (!(bajo(a) && bajo(b) && bajo(c)) && !(alto(a) && alto(b) && alto(c))) d.idx.push(a, b, c); }
-  brazos(d); piernas(d); return d;
+  punteras(d); brazos(d); piernas(d); return d;
 }
 function gorro(a: Aspecto, mapa: (az: number, el: number) => number) {
   const CZ = -0.026, radio = (az: number, el: number) => { let r = 0.11; for (let k = 0; k < 6; k++) { const x = Math.sin(az) * Math.cos(el) * r, y = Math.sin(el) * r, z = CZ + Math.cos(az) * Math.cos(el) * r, l = Math.hypot(x, y, z); r += mapa(Math.atan2(x, z), Math.asin(y / l)) - l; } return r; };
@@ -158,8 +166,9 @@ export function crearCuerpo(a: Aspecto) {
     const [padre, x, y, z] = REPOSO[n], b = (h[n] = new THREE.Bone());
     if (padre) { const p = REPOSO[padre]; b.position.set(x - p[1], y - p[2], z - p[3]); h[padre].add(b); } else b.position.set(x, y, z);
   }
+  const punta = (['pieI', 'pieD'] as const).map((n) => { const b = new THREE.Bone(); b.position.set(0, PUNTERA.y - REPOSO[n][2], PUNTERA.z - REPOSO[n][3]); h[n].add(b); return b; });
   const raiz = new THREE.Group(); raiz.add(h.cadera); raiz.updateMatrixWorld(true);
-  const esq = new THREE.Skeleton(HUESOS.map((n) => h[n])), mallas: THREE.SkinnedMesh[] = [], abre = new THREE.Vector2(), mueve = new THREE.Vector4(), aprieta = new THREE.Vector2(), cap = { a: Array.from({ length: CAPSULAS }, () => new THREE.Vector4(0, -9, 0, 0.01)), b: Array.from({ length: CAPSULAS }, () => new THREE.Vector3(0, -9, 0)) };
+  const esq = new THREE.Skeleton([...HUESOS.map((n) => h[n]), ...punta]), mallas: THREE.SkinnedMesh[] = [], abre = new THREE.Vector2(), mueve = new THREE.Vector4(), aprieta = new THREE.Vector2(), cap = { a: Array.from({ length: CAPSULAS }, () => new THREE.Vector4(0, -9, 0, 0.01)), b: Array.from({ length: CAPSULAS }, () => new THREE.Vector3(0, -9, 0)) };
   const poner = (g: THREE.BufferGeometry, m: THREE.Material) => { const s = new THREE.SkinnedMesh(g, m); s.bind(esq, new THREE.Matrix4()); s.frustumCulled = false; mallas.push(s); };
   if (modelo) {
     const d = (datos ??= preparar()), n = d.pos.length / 3, gordo = ((a.contextura ?? 1) - 1) * 0.11, pos = new Float32Array(n * 3), p = new THREE.Vector3(), q = new THREE.Vector3(), M = molde(a.cara ?? NORMAL), cu = (a.cara?.cuello ?? 1) - 1, afinar = (v: THREE.Vector3) => { const an = 1 - 0.17 * S(1.5, 1.545, v.y) * S(1.602, 1.582, v.y); v.x *= an; if (v.z < 0) v.z = -0.012 + (v.z + 0.012) * (an * 0.5 + 0.5); const w = S(1.465, 1.525, v.y) * S(1.625, 1.575, v.y + S(0.0, 0.05, v.z) * 0.035); v.x *= 1 + cu * w; v.z += (v.z + 0.02) * cu * 0.6 * w; v.y -= baja(v.y) * (1 - S(1.5, 1.59, v.y)); }, nor = Float32Array.from(d.nor), quieta = new Float32Array(d.nor.length), sm = a.sinMangas, abreP = sm ? d.abre.slice() : d.abre, si = sm ? d.si.slice() : d.si, sw = sm ? d.sw.slice() : d.sw;
@@ -207,7 +216,7 @@ export function crearCuerpo(a: Aspecto) {
     if (a.polo) toalla(solapa(gordo).translate(0, -BAJA, 0.012).scale(0.92, 1, 0.92).translate(0, 0, -0.012), a.cuello ?? a.camiseta, 'pecho');
     if (r.length) { const t = mergeGeometries(r.map((x) => { x.deleteAttribute('uv'); return x.index ? x.toNonIndexed() : x; })); poner(t, toallaMat()); }
   }
-  return { raiz, h, mallas, esq, abre, mueve, aprieta, cap };
+  return { raiz, h, punta, mallas, esq, abre, mueve, aprieta, cap };
 }
 
 export function crearRaqueta(color: string) {

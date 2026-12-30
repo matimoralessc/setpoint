@@ -212,7 +212,7 @@ $('marc').textContent = `Adentro ${c.adentro} de ${c.tiros}. A tiempo ${c.justos
     e.querySelectorAll('button').forEach((b) => (b.onclick = () => { this.o.ejercicio = b.dataset.e as Ejercicio; guardar(this.o); this.alEjercicio(); }));
   }
   tiempo(n: Nota, lejos: boolean, arma?: Arma) {
-    this.hud?.nota(n === 'nada' ? (lejos ? 'Muy lejos' : NOTA.nada) : lejos ? (n === 'tarde' ? 'Tarde y lejos' : `${NOTA[n]}, pero lejos`) : arma && (n === 'justo' || n === 'perfecto') ? `${NOTA[n]}, ${ARMA[arma].toLowerCase()}` : NOTA[n], lejos && (n === 'justo' || n === 'bien') ? 'lejos' : n);
+    const bueno = n === 'justo' || n === 'perfecto', nada = n === 'nada'; this.hud?.nota(nada && lejos ? 'Muy lejos' : NOTA[n], lejos && (n === 'justo' || n === 'bien') ? 'lejos' : n, nada ? '' : lejos ? (bueno || n === 'bien' ? 'pero lejos' : 'y lejos') : arma && bueno ? ARMA[arma].toLowerCase() : '');
   }
   repeticion(tipo?: 'punto' | 'ojo') {
     $('repe').classList.toggle('oculto', !tipo); if (tipo) this.challenge(); $('ui').classList.toggle('viendo', !!tipo); $('rtit').textContent = tipo === 'ojo' ? 'Ojo de halcón' : 'Repetición'; $('ojo').className = '';

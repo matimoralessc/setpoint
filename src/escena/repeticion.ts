@@ -37,7 +37,7 @@ export class Repeticion {
     const pide = this.t + (this.tipo === 'ojo' ? this.tras * this.ritmo : 0);
     const L = this.tomas; while (this.i < L.length - 2 && L[this.i + 1].t <= pide) this.i++;
     const a = L[this.i], b = L[this.i + 1] ?? a, u = b.t > a.t ? Math.min(1, Math.max(0, (pide - a.t) / (b.t - a.t))) : 0;
-    const mez = (p: Orden, q: Orden): Orden => (Math.hypot(p.x - q.x, p.z - q.z) > 1 || p.golpe !== q.golpe ? p : { ...p, x: p.x + (q.x - p.x) * u, z: p.z + (q.z - p.z) * u, t: p.t + (q.t - p.t) * u, salto: p.salto >= 0 && q.salto > p.salto ? p.salto + (q.salto - p.salto) * u : p.salto });
+    const mez = (p: Orden, q: Orden): Orden => (Math.hypot(p.x - q.x, p.z - q.z) > 1 || p.golpe !== q.golpe ? p : { ...p, x: p.x + (q.x - p.x) * u, z: p.z + (q.z - p.z) * u, t: p.t + (q.t - p.t) * u, falta: p.falta === undefined || q.falta === undefined ? p.falta : p.falta + (q.falta - p.falta) * u, salto: p.salto >= 0 && q.salto > p.salto ? p.salto + (q.salto - p.salto) * u : p.salto });
     return { ...a, p: a.p.clone().lerp(b.p, u), o: [mez(a.o[0], b.o[0]), mez(a.o[1], b.o[1])] };
   }
   get ritmoVisto() { return this.t < this.fin ? this.ritmo : 0; }
