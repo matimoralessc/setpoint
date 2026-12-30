@@ -24,7 +24,7 @@ export const TOPE = 99, GANA: Record<string, number> = { futuro: 3, challenger: 
 const BASE: Record<string, Atributos> = Object.fromEntries(Object.entries(ATR).map(([id, n]) => [id, { ...n }])), CLAVES = Object.keys(NOMBRE_ATR) as (keyof Atributos)[];
 const PESO: Atributos = { derecha: 1.3, reves: 1.1, saque: 1.5, resto: 1.2, volea: 0.5, slice: 0.4, toque: 0.5, piernas: 1.2, fondo: 1, mente: 1.1 }, TOTAL = CLAVES.reduce((s, k) => s + PESO[k], 0);
 const media = (n: Atributos) => CLAVES.reduce((s, k) => s + n[k] * PESO[k], 0) / TOTAL, cada = (f: (k: keyof Atributos) => number) => Object.fromEntries(CLAVES.map((k) => [k, f(k)])) as unknown as Atributos, entre = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
-const MARGEN = [16, 14, 12, 10, 9, 8, 7, 6, 5, 4, 3, 3], margen = (edad: number) => (edad <= 18 ? 18 : MARGEN[edad - 19] ?? 2), JUVENIL = 22;
+const MARGEN = [16, 14, 12, 10, 9, 8, 7, 6], margen = (edad: number) => (edad <= 18 ? 18 : MARGEN[edad - 19] ?? 5), JUVENIL = 22;
 export const edadDe = (id: string) => REAL[id]?.edad ?? 18;
 export const tiene = (c: Carrera, id: string) => c.compras.includes(id), rol = (c: Carrera, r: Rol) => c.equipo[r] ?? 0;
 export function nuevaCarrera(quien: string, puesto = 2400): Carrera {
@@ -37,12 +37,14 @@ export function completar(c: Carrera, puesto: number, ano: number) {
   if (c.techo) return; const n = nuevaCarrera(c.quien, puesto), notas = c.notas, xp = c.xp; Object.assign(c, n, { notas, xp, edad: n.edad + ano - 2027, techo: cada((k) => Math.max(n.techo[k], notas[k])), equipo: PARTIDA(puesto), plata: Math.max(n.plata, Math.round(9e6 / puesto ** 1.05 / 1000) * 1000) });
 }
 
-const PRECIO: [hasta: number, puntos: number][] = [[60, 3], [68, 4], [75, 6], [80, 8], [84, 11], [88, 14], [92, 18], [95, 24], [97, 32], [100, 42]], AFECTA = (edad: number) => (edad <= 21 ? 0.8 : edad <= 26 ? 1 : edad <= 30 ? 1.2 : edad <= 33 ? 1.5 : 2);
+const PRECIO: [hasta: number, puntos: number][] = [[60, 3], [68, 4], [75, 6], [80, 8], [84, 11], [88, 14], [92, 18], [95, 24], [97, 32], [100, 42]], AFECTA = (edad: number) => (edad <= 21 ? 0.8 : edad <= 26 ? 1 : edad <= 30 ? 1.1 : edad <= 33 ? 1.25 : edad <= 36 ? 1.5 : 1.8);
 export const costo = (n: number, edad = 24) => Math.ceil(PRECIO.find((x) => n < x[0])![1] * AFECTA(edad));
 const DE_ROL: Partial<Record<keyof Atributos, Rol>> = { piernas: 'preparador', fondo: 'preparador', mente: 'mental' };
 export const techoDe = (c: Carrera, k: keyof Atributos) => Math.min(TOPE, c.techo[k] + Math.floor(rol(c, DE_ROL[k] ?? 'entrenador') / 2) + (tiene(c, 'centro') ? 1 : 0));
-export function mejorar(c: Carrera, k: keyof Atributos) { const p = costo(c.notas[k], c.edad); if (c.notas[k] >= techoDe(c, k) || c.xp < p) return false; c.xp -= p; c.notas[k]++; return true; }
-export function repartirSolo(c: Carrera) { for (let i = 0; i < 400; i++) { const l = CLAVES.filter((k) => c.notas[k] < techoDe(c, k) && costo(c.notas[k], c.edad) <= c.xp).sort((a, b) => PESO[b] / costo(c.notas[b], c.edad) - PESO[a] / costo(c.notas[a], c.edad)); if (!l.length) return; mejorar(c, l[0]); } }
+const PASADO = 0.3;
+export const cuestaSubir = (c: Carrera, k: keyof Atributos) => Math.ceil(costo(c.notas[k], c.edad) * (1 + PASADO * Math.max(0, c.notas[k] - techoDe(c, k) + 1)));
+export function mejorar(c: Carrera, k: keyof Atributos) { const p = cuestaSubir(c, k); if (c.notas[k] >= TOPE || c.xp < p) return false; c.xp -= p; c.notas[k]++; return true; }
+export function repartirSolo(c: Carrera) { for (let i = 0; i < 400; i++) { const l = CLAVES.filter((k) => c.notas[k] < TOPE && cuestaSubir(c, k) <= c.xp).sort((a, b) => PESO[b] / cuestaSubir(c, b) - PESO[a] / cuestaSubir(c, a)); if (!l.length) return; mejorar(c, l[0]); } }
 export const puedeGolpe = (c: Carrera, id: string) => { const g = GOLPES.find((x) => x.id === id)!; return !c.golpes.includes(id) && c.notas[g.pide[0]] >= g.pide[1] && c.xp >= g.puntos; };
 export function aprender(c: Carrera, id: string) { if (!puedeGolpe(c, id)) return false; c.xp -= GOLPES.find((x) => x.id === id)!.puntos; c.golpes.push(id); return true; }
 
