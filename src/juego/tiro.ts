@@ -4,6 +4,11 @@ import { avanzar, CD, G, K, PASO, type Pelota, type Superficie, type Vec } from 
 export interface Pedido { x: number; z: number; rapidez: number; efecto: number; margen: number; elev?: number }
 export interface Salida { vel: Vec; giro: Vec }
 
+export const PRESTADA = { media: 14, volea: 19, da: 0.18, quita: 0.2 };
+export function prestada(llega: number, limpio: number, fuerza: number, volea: boolean) {
+  const d = llega - (volea ? PRESTADA.volea : PRESTADA.media);
+  return d > 0 ? PRESTADA.da * d * limpio : PRESTADA.quita * d * (1 - fuerza);
+}
 const H = PASO * 2;
 function vuelo(p: Vec, s: Salida) {
   let { x, y, z } = p, { x: vx, y: vy, z: vz } = s.vel, alto = Infinity;

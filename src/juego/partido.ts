@@ -1,7 +1,7 @@
 import * as A from '../sim/arbitro';
 import type { Lado } from '../sim/arbitro';
 import { ANCHO_SINGLES, LARGO_MEDIO, LINEA_SAQUE, RADIO_PELOTA } from '../sim/medidas';
-import { avanzar, G, PASO, type Pelota, type Superficie, type Vec } from '../sim/pelota';
+import { avanzar, G, IRREGULAR, PASO, type Pelota, type Superficie, type Vec } from '../sim/pelota';
 import { contactoMundo, GOLPES, type NombreGolpe } from '../figura/golpes';
 import { clase, enCasa, enPiso, mejora, nivelDe } from './atributos';
 import { duraRito } from '../figura/gestos';
@@ -9,7 +9,7 @@ import { LECTURA, Lectura } from './lectura';
 import { anotarPunto, nuevasStats, type Stats } from './stats';
 import { DESLIZA, type Arma, type Ficha, JUEGO } from './jugadores';
 import { importancia, mental, nervio } from './presion';
-import { lanzar, resolver, resolverCurva, resolverDejada, type Curva, type Pedido } from './tiro';
+import { lanzar, prestada, resolver, resolverCurva, resolverDejada, type Curva, type Pedido } from './tiro';
 
 export type Nivel = 'facil' | 'medio' | 'dificil';
 export type Ayuda = 'baja' | 'media' | 'alta';
@@ -49,7 +49,7 @@ export type Suceso =
   | { tipo: 'tiempo'; nota: Nota; lejos: boolean; arma?: Arma }
   | { tipo: 'cambio'; consejo?: string } | { tipo: 'fin' } | { tipo: 'turno'; coloca: boolean };
 
-export interface Salida { fuerza: number; calidad: number; saque: boolean; tipoSaque?: TipoSaque | 'abajo'; kmh: number }
+export interface Salida { fuerza: number; calidad: number; saque: boolean; tipoSaque?: TipoSaque | 'abajo'; kmh: number; pica?: number }
 interface Muestra { t: number; x: number; y: number; z: number; vy: number; botes: number }
 interface Plan { golpe: NombreGolpe; t: number; x: number; z: number; p: Vec; costo: number; volea: boolean; apretado: number }
 export interface Jugador {
@@ -330,10 +330,11 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
   protected duelo = { error: 1, viene: PELOTEO.humano };
   protected pegar(l: Lado, p: Vec, r: { dir: { x: number; z: number }; rapidez: number; elev: number }, efecto: number, eEl: number, eAz: number, fuerza: number, calidad: number, saque: boolean, curva?: Curva, tipoSaque?: TipoSaque | 'abajo') {
     const c = Math.cos(eAz), s = Math.sin(eAz), dir = { x: r.dir.x * c - r.dir.z * s, z: r.dir.x * s + r.dir.z * c };
-    this.lanzada(l, p, lanzar(dir, r.rapidez, r.elev + eEl, efecto, curva), { fuerza, calidad, saque, tipoSaque, kmh: Math.round(r.rapidez * 3.6) });
+    this.lanzada(l, p, lanzar(dir, r.rapidez, r.elev + eEl, efecto, curva), { fuerza, calidad, saque, tipoSaque, kmh: Math.round(r.rapidez * 3.6), pica: this.pica() });
   }
-  protected lanzada(l: Lado, p: Vec, o: { vel: Vec; giro: Vec }, { fuerza, calidad, saque, tipoSaque, kmh }: Salida) {
-    Object.assign(this.pelota.pos, p); Object.assign(this.pelota.vel, o.vel); Object.assign(this.pelota.giro, o.giro);
+  private pica() { if (this.sup !== 'arcilla') return 0; const u = this.azar() / IRREGULAR.cada; return u < 1 ? 2 * u - 1 : 0; }
+  protected lanzada(l: Lado, p: Vec, o: { vel: Vec; giro: Vec }, { fuerza, calidad, saque, tipoSaque, kmh, pica }: Salida) {
+    Object.assign(this.pelota.pos, p); Object.assign(this.pelota.vel, o.vel); Object.assign(this.pelota.giro, o.giro); this.pelota.pica = pica;
     this.golpes++; this.ultimo = l; this.tUlt = this.t;
     this.avisar(saque ? { tipo: 'saque' } : { tipo: 'golpe', quien: l, z: p.z });
     this.limpio = calidad > 0.55; if (saque) this.stats[l].rapido = Math.max(this.stats[l].rapido, kmh);
@@ -349,7 +350,7 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
     const yo = this.j[l]; yo.plan = undefined; yo.armado = false; yo.pegado = true;
   }
   protected predecir(ya = 0) {
-    const b: Pelota = { pos: { ...this.pelota.pos }, vel: { ...this.pelota.vel }, giro: { ...this.pelota.giro }, viento: this.pelota.viento };
+    const b: Pelota = { pos: { ...this.pelota.pos }, vel: { ...this.pelota.vel }, giro: { ...this.pelota.giro }, viento: this.pelota.viento, pica: this.pelota.pica };
     this.tray = []; if (!ya) this.bote1 = undefined; let botes = ya;
     for (let i = 1; i < 4.5 / PASO; i++) {
       for (const h of avanzar(b, this.sup)) if (h.tipo === 'bote') { botes++; this.bote1 ??= { x: h.x, z: h.z }; }
@@ -642,6 +643,7 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
     const calidad = clamp((1 - 0.65 * apuro) * (0.45 + 0.55 * prep) * (1 - 0.12 * suave(3.5, 6.5, rap) * mejora(j.f.id, 'corriendo')) * tpo.vel, 0, 1);
     const arma = calidad > 0.8 && apuro <= 0.45 ? armaDe(j.f, g, modo, c, j.z, p.p.x, x) : undefined, v = arma && VENTAJA[arma];
     if (!j.auto) this.sucesos.push({ tipo: 'tiempo', nota: azul ? 'perfecto' : tpo.nota, lejos: apuro > 0.45, arma });
+    if (modo === 'normal' && g !== 'smash') rapidez += prestada(llega, suave(0.7, 1, calidad), fuerza, p.volea);
     const bloquea = this.golpes === 1 && !j.auto ? this.pesa * (azul ? 0.5 : 1) : 0, define = this.golpes === 2 && j.auto ? this.pesa : 0; rapidez *= 1 - CANON.bloqueo * bloquea;
     if (azul) rapidez *= AZUL.rapidez; rapidez *= 1 + NUEVAS.rapidez * this.nueva;
     this.gastar(j, fuerza * (g === 'smash' ? 1.15 : cort || modo !== 'normal' ? 0.6 : 1), 0.034);

@@ -77,7 +77,7 @@ function ponerFiguras(...fs: [Ficha, Ficha]) {
   });
 }
 let rapido = false;
-const corta = (m: THREE.Mesh) => (m.userData.corta ??= resumir(m.geometry, 0.032)) as THREE.BufferGeometry;
+const corta = (m: THREE.Mesh) => (m.userData.corta ??= resumir(m.geometry, m.geometry.attributes.zona ? 0.032 : 0.016)) as THREE.BufferGeometry;
 function sencilla(f: Figura, si: boolean) { if (!!f.grupo.userData.sencilla === si) return; f.grupo.userData.sencilla = si; for (const m of f.mallas) { const e = (m.userData.entera ??= m.geometry) as THREE.BufferGeometry; m.geometry = si ? corta(m) : e; } }
 function sombraSimple(i: number, si: boolean) {
   const f = figs[i]; sencilla(f, false);
@@ -301,7 +301,7 @@ function vitrina(dt: number) {
     const g = vit.pega[i];
     f.actualizar({ x: 0, z: 0, vx: 0, vz: 0, frente: 1, golpe: g, t: g ? vit.t[i] : 0, mira: { x: va.x, y: va.y, z: va.z }, animo: g ? undefined : 'relajo', salto: 99 }, Math.max(dt, 0.0005));
   });
-  const alt = ficha(quienes[mirado()]).altura; let alto: number, y: number, x: number;
+  const alt = ficha(quienes[mirado()].split(' ')[0]).altura; let alto: number, y: number, x: number;
   if (v === 'duo') { alto = 2.12 / util; y = alto / 2 - barra * alto - 0.07; x = 0; }
   else if (ui.cerca) { alto = 0.6; y = alt * 0.925 - alto * (barra / 2); x = X_V[mirado()] + alto * asp * 0.24; }
   else { alto = 2.2 / util; y = alto / 2 - barra * alto - 0.07; x = X_V[mirado()] + alto * asp * 0.24; }

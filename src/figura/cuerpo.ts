@@ -4,9 +4,11 @@ import { pintar } from '../cancha/red';
 import { HUESOS, REPOSO, type Hueso, alza, estira } from './huesos';
 import { NORMAL, molde, type Cara } from './cara';
 import { bandaY, cenir, PELO } from './pelo';
-import { armarRostro, medida, materialOjo, materialPeloMalla, materialPestana, materialPiel, O, alaGorro } from './rostro';
+import { ADELANTE, armarRostro, medida, materialOjo, materialPeloMalla, materialPestana, materialPiel, O, alaGorro } from './rostro';
+import { armarRetrato, hayRetrato, materialRetrato } from './retrato';
 import { modelo } from './modelo';
 import { BORDE, CAPSULAS, materialCuerpo, toallaMat } from './tela';
+import { armarFisico, articular, fisicoDe, materialFisico, nuevosGiros } from './fisico';
 export { HUESOS, LARGO, REPOSO, type Hueso } from './huesos';
 
 export interface Aspecto {
@@ -172,7 +174,8 @@ export function crearCuerpo(a: Aspecto) {
   const poner = (g: THREE.BufferGeometry, m: THREE.Material) => { const s = new THREE.SkinnedMesh(g, m); s.bind(esq, new THREE.Matrix4()); s.frustumCulled = false; mallas.push(s); };
   if (modelo) {
     const d = (datos ??= preparar()), n = d.pos.length / 3, gordo = ((a.contextura ?? 1) - 1) * 0.11, pos = new Float32Array(n * 3), p = new THREE.Vector3(), q = new THREE.Vector3(), M = molde(a.cara ?? NORMAL), cu = (a.cara?.cuello ?? 1) - 1, afinar = (v: THREE.Vector3) => { const an = 1 - 0.17 * S(1.5, 1.545, v.y) * S(1.602, 1.582, v.y); v.x *= an; if (v.z < 0) v.z = -0.012 + (v.z + 0.012) * (an * 0.5 + 0.5); const w = S(1.465, 1.525, v.y) * S(1.625, 1.575, v.y + S(0.0, 0.05, v.z) * 0.035); v.x *= 1 + cu * w; v.z += (v.z + 0.02) * cu * 0.6 * w; v.y -= baja(v.y) * (1 - S(1.5, 1.59, v.y)); }, nor = Float32Array.from(d.nor), quieta = new Float32Array(d.nor.length), sm = a.sinMangas, abreP = sm ? d.abre.slice() : d.abre, si = sm ? d.si.slice() : d.si, sw = sm ? d.sw.slice() : d.sw;
-    for (let i = 0; i < n; i++) {
+    const munequera = (l: 'I' | 'D') => (l === (a.zurdo ? 'I' : 'D') ? a.munequera : a.munequera2 ?? (a.altura > 1.86 ? a.munequera : '')) || undefined, nuevo = fisicoDe(a), giros = nuevosGiros(); if (nuevo) { const mu = [munequera('I'), munequera('D')]; poner(armarFisico(nuevo, d, musculoBrazo, [1, -1].filter((_, i) => mu[i]), nuevo === 'base' ? gordo : 0), materialFisico(nuevo, a, abre, mueve, aprieta, giros, cap, mu)); mallas[0].onBeforeRender = () => articular(h, giros); }
+    for (let i = nuevo ? n : 0; i < n; i++) {
       p.fromArray(d.pos, i * 3); q.fromArray(d.nor, i * 3); const z = d.zona[i * 2], br = d.zona[i * 2 + 1];
       if (z !== 4 && p.y < 1.5 && !(z === 0 && p.y > 0.7)) p.addScaledVector(q, gordo * macizo(z, p.y));
       if (z === 1 && br && a.sinMangas) {
@@ -203,18 +206,18 @@ export function crearCuerpo(a: Aspecto) {
       if ((z === 1 && !br) || z === 2) { const k = 1 - (0.08 + 0.05 * S(1.15, 1.02, p.y)) * S(1.31, 1.17, p.y) * S(0.84, 0.97, p.y); p.x *= k; p.z = 0.01 + (p.z - 0.01) * k; }
       p.y = br || z === 6 ? (z === 1 ? p.y : estira(p.y)) : z === 4 ? p.y : alza(p.y); p.toArray(pos, i * 3);
     }
-    if (a.sinMangas) redondear(d, pos);
+    if (a.sinMangas && !nuevo) redondear(d, pos);
     const g = new THREE.BufferGeometry(), F = THREE.Float32BufferAttribute;
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new F(d.uv, 2)); g.setAttribute('zona', new F(d.zona, 2)); g.setAttribute('quieta', new THREE.BufferAttribute(quieta, 3)); g.setAttribute('abre', new F(abreP, 3)); g.setAttribute('abren', new F(d.abren, 3)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new F(sw, 4)); g.setIndex(d.idx);
-    const k = a.cara ?? NORMAL, pl = { ...PELO, ...k.pelo }; poner(g, materialCuerpo(a, modelo, abre, mueve, aprieta, cap));
-    const casco = armarRostro(a, (y, z) => S(pl.banda / 2000 + 0.014, pl.banda / 2000 - 0.004, Math.abs(y - bandaY(z)))); const my = medida(casco.alto, a.altura), ma = 0.35 + 0.65 * my; h.cabeza.scale.set(ma, my, ma); poner(casco.piel, materialPiel(a, k, casco.corte, cap)); poner(casco.ojos, materialOjo(k, cap)); poner(casco.pestanas, materialPestana(cap)); if (casco.pelo) poner(casco.pelo, materialPeloMalla(a, k, casco.corte, cap));
+    const k = a.cara ?? NORMAL, pl = { ...PELO, ...k.pelo }; if (!nuevo) poner(g, materialCuerpo(a, modelo, abre, mueve, aprieta, cap));
+    const retrato = hayRetrato(k.retrato), casco = (retrato ? armarRetrato : armarRostro)(a, (y, z) => S(pl.banda / 2000 + 0.014, pl.banda / 2000 - 0.004, Math.abs(y - bandaY(z)))); const comun = nuevo === 'base'; if (comun) for (const x of [casco.piel, casco.ojos, casco.pestanas, casco.pelo]) x?.translate(0, 0, ADELANTE); const my = casco.fija ? 1 : medida(casco.alto, a.altura), ma = retrato ? my : 0.35 + 0.65 * my; h.cabeza.scale.set(ma, my, ma); poner(casco.piel, retrato ? materialRetrato(a, k.retrato!, cap) : materialPiel(a, k, casco.corte, cap)); if (casco.ojos) poner(casco.ojos, materialOjo(k, cap)); if (casco.pestanas) poner(casco.pestanas, materialPestana(cap)); if (casco.pelo) poner(casco.pelo, materialPeloMalla(a, k, casco.corte, cap));
     const r: THREE.BufferGeometry[] = [], toalla = (x: THREE.BufferGeometry, color: string, hu: Hueso) => r.push(rigido(x, color, hu));
-    if (a.gorro) { const x = gorro(a, casco.radio), k = x.attributes.color, y = rigido(x, '#fff', 'cabeza'); y.setAttribute('color', k); r.push(y); }
-    else if (a.vincha) toalla(cenir(casco.radio, pl.banda / 1000, 0.0066), a.vincha, 'cabeza');
-    for (const l of ['I', 'D'] as const) { const m = l === (a.zurdo ? 'I' : 'D') ? a.munequera : a.munequera2 ?? (a.altura > 1.86 ? a.munequera : ''); if (m) toalla(anillo(0.029, 0.0345, 0.062, 0.0065).translate(REPOSO[`cod${l}`][1], estira(1.022), REPOSO[`cod${l}`][3]), m, `cod${l}`); }
-    if (a.vincha && a.nudo) { const at = casco.radio(Math.PI, 0) + 0.008, y = bandaY(-at); toalla(new THREE.SphereGeometry(0.013, 8, 6).scale(1.1, 1, 0.8).translate(0, y, -at), a.vincha, 'cabeza'); for (const [s, lar] of [[-1, 0.085], [1, 0.07]]) { const c = cinta(s, lar).translate(0, -1.77, 0.112).rotateY(s * 0.8).translate(0, y, -at - 0.004); toalla(c, a.vincha, 'cabeza'); const o = c.clone(); o.index!.array.reverse(); o.computeVertexNormals(); toalla(o, a.vincha, 'cabeza'); } }
-    if (a.polo) toalla(solapa(gordo).translate(0, -BAJA, 0.012).scale(0.92, 1, 0.92).translate(0, 0, -0.012), a.cuello ?? a.camiseta, 'pecho');
-    if (r.length) { const t = mergeGeometries(r.map((x) => { x.deleteAttribute('uv'); return x.index ? x.toNonIndexed() : x; })); poner(t, toallaMat()); }
+    if (a.gorro && !casco.propio) { const x = gorro(a, casco.radio), k = x.attributes.color, y = rigido(x, '#fff', 'cabeza'); y.setAttribute('color', k); r.push(y); }
+    else if (a.vincha && !casco.propio) toalla(cenir(casco.radio, pl.banda / 1000, 0.0066), a.vincha, 'cabeza');
+    for (const l of ['I', 'D'] as const) { const m = munequera(l); if (m && !nuevo) toalla(anillo(0.029, 0.0345, 0.062, 0.0065).translate(REPOSO[`cod${l}`][1], estira(1.022), REPOSO[`cod${l}`][3]), m, `cod${l}`); }
+    if (a.vincha && a.nudo && !casco.propio) { const at = casco.radio(Math.PI, 0) + 0.008, y = bandaY(-at); toalla(new THREE.SphereGeometry(0.013, 8, 6).scale(1.1, 1, 0.8).translate(0, y, -at), a.vincha, 'cabeza'); for (const [s, lar] of [[-1, 0.085], [1, 0.07]]) { const c = cinta(s, lar).translate(0, -1.77, 0.112).rotateY(s * 0.8).translate(0, y, -at - 0.004); toalla(c, a.vincha, 'cabeza'); const o = c.clone(); o.index!.array.reverse(); o.computeVertexNormals(); toalla(o, a.vincha, 'cabeza'); } }
+    if (a.polo && !nuevo) toalla(solapa(gordo).translate(0, -BAJA, 0.012).scale(0.92, 1, 0.92).translate(0, 0, -0.012), a.cuello ?? a.camiseta, 'pecho');
+    if (r.length) { const t = mergeGeometries(r.map((x) => { x.deleteAttribute('uv'); return x.index ? x.toNonIndexed() : x; })); if (comun) t.translate(0, 0, ADELANTE); poner(t, toallaMat()); }
   }
   return { raiz, h, punta, mallas, esq, abre, mueve, aprieta, cap };
 }
