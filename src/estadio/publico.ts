@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { azar } from '../escena/texturas';
+import { enPenumbra } from './penumbra';
 
 type P3 = [number, number, number];
 const PIEL = 0, ROPA = 1, PELO = 2, PANTALON = 3;
@@ -39,14 +40,29 @@ const PIELES = ['#e0b192', '#d09b78', '#c08a66', '#a06d4b', '#7a4f37', '#e6bfa4'
 const PELOS = ['#1c1512', '#2c2019', '#4a3323', '#6e5033', '#1f1815', '#3a291d', '#54392a', '#241b17', '#7b5a3a', '#46301f', '#a5835a', '#8b8783', '#d6cbb2', '#27364f', '#c8c9c9'];
 const PANTS = ['#2b3040', '#3c4660', '#6d6656', '#24262b', '#8a8375', '#4a3f38'];
 
-export class Publico {
-  readonly grupo = new THREE.Group();
-  private u = { uT: { value: 0 }, uLleno: { value: 0 }, uPalmas: { value: 0 }, uPie: { value: 0 }, uBola: { value: new THREE.Vector3() } };
-  private palmas = 0; private pie = 0; private tP = 0; private tE = 0;
+const lineal = (h: string[], k = 0.74) => `vec3[${h.length}](${h.map((x) => { const c = new THREE.Color(x).multiplyScalar(k); return `vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(3)).join(',')})`; }).join(',')})`;
+/** Gente de las filas altas: se dibuja en el material, una persona por puesto, y de lejos se funde en su color medio para que no titile. */
+const LEJOS = `
+  float celda = vG.x / .54, id = floor(celda), fx = (celda - id - .5) * .54, y = vG.y, pas = abs(fract(vG.x / vG.z + .5) - .5) * vG.z, lj = smoothstep(.3, .8, fwidth(celda));
+  uint h = uint(id) * 1597334677u ^ uint(vG.w) * 3812015801u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; h *= 3266489917u; h ^= h >> 16; vec4 su = vec4(h & 255u, (h >> 8) & 255u, (h >> 16) & 255u, h >> 24) / 255.;
+  bool hay = su.x < uLleno; vec3 sil = su.w < .5 ? vA : vB, col = sil * .3, ropa = ROPA_F[int(su.z * 14.99)], piel = PIEL_F[int(su.w * 5.99)]; bool algo = false;
+  if (y < .84 && abs(fx) < .235) { col = sil * (y < .42 ? .4 : .92 + .16 * su.y); algo = true; }
+  if (hay) {
+    float pie = smoothstep(su.y, su.y + .2, uPie * 1.2), q = y - pie * (.42 + .05 * abs(sin(uT * 5.5 + su.z * 6.3))) - (su.z - .5) * .05, x = fx - (su.w - .5) * .07;
+    if (q > .02 && q < .5 && abs(x) < .19) { col = PANT_F[int(su.y * 5.99)]; algo = true; } if (q > .4 && q < .99 && abs(x) < .205 - .1 * smoothstep(.85, .99, q)) { col = ropa * (.8 + .2 * smoothstep(.4, .9, q)); algo = true; }
+    if (length(vec2(x, (q - 1.1) * .82)) < .106) { col = q > 1.13 - .3 * abs(x) ? PELO_F[int(su.y * 14.99)] : piel; algo = true; }
+  }
+  vec3 lejana = hay ? mix(ropa, piel, .3) : sil * .8; col = mix(algo ? col : sil * .3, lejana * (y < .4 ? .5 : 1.), lj);
+  if (pas < .62) { if (y > .3) discard; col = vec3(.16); } else if (y > mix(.45, hay ? 1.12 : .84, lj) && !(algo && lj < .6)) discard;
+  diffuseColor.rgb = col;`;
 
-  constructor(sillas: THREE.Matrix4[]) {
-    const base = persona(false, 'falda'), otra = (g: THREE.BufferGeometry) => g.attributes.position; base.setAttribute('p2', otra(persona(false, 'pecho'))); base.setAttribute('p3', otra(persona(true, 'pecho'))); base.setAttribute('p4', otra(persona(true, 'arriba')));
-    const mat = new THREE.MeshLambertMaterial();
+export class Publico {
+  private u = { uT: { value: 0 }, uLleno: { value: 0 }, uPalmas: { value: 0 }, uPie: { value: 0 }, uBola: { value: new THREE.Vector3() } };
+  private palmas = 0; private pie = 0; private tP = 0; private tE = 0; private base = persona(false, 'falda'); private chica = simple(); private mat: THREE.Material; private matS: THREE.Material; private matF: THREE.Material; vivo?: THREE.Object3D;
+
+  constructor() {
+    const otra = (g: THREE.BufferGeometry) => g.attributes.position; this.base.setAttribute('p2', otra(persona(false, 'pecho'))); this.base.setAttribute('p3', otra(persona(true, 'pecho'))); this.base.setAttribute('p4', otra(persona(true, 'arriba')));
+    const mat = new THREE.MeshLambertMaterial(), TONO = '#include <color_fragment>\ndiffuseColor.rgb *= vTono;';
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -64,9 +80,9 @@ export class Publico {
         }
         transformed *= step(suerte.w, uLleno);
         vTono = tipo.x < 0.5 ? cPiel : tipo.x < 1.5 ? cRopa : tipo.x < 2.5 ? cPelo : cPant;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTono;').replace('#include <color_fragment>', 'diffuseColor.rgb *= vTono;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTono;').replace('#include <color_fragment>', TONO);
     };
-    const matS = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, color: '#c4c4c4' }), chica = simple();
+    const matS = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, color: '#c4c4c4' });
     matS.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -74,31 +90,42 @@ export class Publico {
         float alza = smoothstep(suerte.y, suerte.y + 0.2, uPie * 1.2); vec3 transformed = position;
         transformed.y += alza * step(0.45, position.y) * (0.4 + 0.06 * abs(sin(uT * 5.5 + suerte.w * 6.2832)));
         transformed *= step(suerte.w, uLleno); vTono = tipo.x < 0.5 ? cPiel : tipo.x < 1.5 ? cRopa : tipo.x < 2.5 ? cPelo : cPant;`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTono;').replace('#include <color_fragment>', 'diffuseColor.rgb *= vTono;');
-    }; matS.customProgramCacheKey = () => 'publico-simple';
-    const sectores: { im: THREE.InstancedMesh; g: THREE.BufferGeometry }[] = [];
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTono;').replace('#include <color_fragment>', TONO);
+    };
+    const matF = new THREE.MeshLambertMaterial();
+    matF.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, this.u);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aG; attribute vec3 aA, aB; varying vec4 vG; varying vec3 vA, vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG; vA = aA; vB = aB;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec4 vG; varying vec3 vA, vB; uniform float uT, uLleno, uPie; const vec3 ROPA_F[15] = ${lineal(ROPAS)}; const vec3 PIEL_F[6] = ${lineal(PIELES)}; const vec3 PELO_F[15] = ${lineal(PELOS)}; const vec3 PANT_F[6] = ${lineal(PANTS)};`).replace('#include <color_fragment>', `#include <color_fragment>\n{ ${LEJOS} }`);
+    };
+    this.mat = enPenumbra(mat, 'publico', true); this.matS = enPenumbra(matS, 'publico-simple', true); this.matF = enPenumbra(matF, 'publico-lejos');
+  }
+  /** Personas de volumen para las filas bajas. Devuelve el grupo; en userData.simple queda como pasar a la version liviana. */
+  gradas(sillas: THREE.Matrix4[]) {
+    const grupo = new THREE.Group(), sectores: { im: THREE.InstancedMesh; g: THREE.BufferGeometry }[] = [];
     const N = 12, sec: THREE.Matrix4[][] = Array.from({ length: N }, () => []), r = azar(77), c = new THREE.Color(), giro = new THREE.Matrix4();
     for (const m of sillas) sec[Math.floor(((Math.atan2(m.elements[14], m.elements[12]) / (Math.PI * 2) + 1) % 1) * N) % N].push(m);
     for (const l of sec) {
-      const g = new THREE.BufferGeometry(); for (const k in base.attributes) g.setAttribute(k, base.attributes[k]);
-      const n = l.length, col: Record<string, Float32Array> = {}; for (const k of ['cRopa', 'cPiel', 'cPelo', 'cPant']) col[k] = new Float32Array(n * 3); const su = new Float32Array(n * 4), im = new THREE.InstancedMesh(g, mat, n);
+      if (!l.length) continue; const g = new THREE.BufferGeometry(); for (const k in this.base.attributes) g.setAttribute(k, this.base.attributes[k]);
+      const n = l.length, col: Record<string, Float32Array> = {}; for (const k of ['cRopa', 'cPiel', 'cPelo', 'cPant']) col[k] = new Float32Array(n * 3); const su = new Float32Array(n * 4), im = new THREE.InstancedMesh(g, this.mat, n);
       l.forEach((m, i) => {
         const pon = (k: string, h: string[]) => { const x = 0.62 + r() * 0.24; c.set(h[Math.floor(r() * h.length)]).multiplyScalar(x).toArray(col[k], i * 3); };
         pon('cRopa', ROPAS); pon('cPiel', PIELES); pon('cPelo', PELOS); pon('cPant', PANTS); su.set([r(), r(), r(), r()], i * 4);
         im.setMatrixAt(i, m.clone().multiply(giro.makeRotationY((r() - 0.5) * 0.24)));
       });
       for (const k in col) g.setAttribute(k, new THREE.InstancedBufferAttribute(col[k], 3)); g.setAttribute('suerte', new THREE.InstancedBufferAttribute(su, 4));
-      im.computeBoundingSphere(); im.boundingSphere!.radius += 1.2; im.receiveShadow = true; this.grupo.add(im);
+      im.computeBoundingSphere(); im.boundingSphere!.radius += 1.2; im.receiveShadow = true; grupo.add(im);
       sectores.push({ im, g });
     }
-    const total = sectores.reduce((n, q) => n + q.im.count, 0), junta = new THREE.BufferGeometry(), matriz = new Float32Array(total * 16); for (const k in chica.attributes) junta.setAttribute(k, chica.attributes[k]);
+    const total = sectores.reduce((n, q) => n + q.im.count, 0), junta = new THREE.BufferGeometry(), matriz = new Float32Array(total * 16); for (const k in this.chica.attributes) junta.setAttribute(k, this.chica.attributes[k]);
     for (const k of ['cRopa', 'cPiel', 'cPelo', 'cPant', 'suerte']) { const t = k === 'suerte' ? 4 : 3, v = new Float32Array(total * t); let o = 0; for (const { g } of sectores) { v.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } junta.setAttribute(k, new THREE.InstancedBufferAttribute(v, t)); }
     let o = 0; for (const { im } of sectores) { matriz.set(im.instanceMatrix.array.subarray(0, im.count * 16), o); o += im.count * 16; }
-    const todos = new THREE.InstancedMesh(junta, matS, total); todos.instanceMatrix.array.set(matriz); todos.frustumCulled = false; todos.visible = false; this.grupo.add(todos);
-    this.simple = (si) => { todos.visible = si; for (const { im } of sectores) im.visible = !si; };
+    const todos = new THREE.InstancedMesh(junta, this.matS, total); todos.instanceMatrix.array.set(matriz); todos.frustumCulled = false; todos.visible = false; grupo.add(todos);
+    grupo.userData.simple = (si: boolean) => { todos.visible = si; for (const { im } of sectores) im.visible = !si; }; return grupo;
   }
-  simple: (si: boolean) => void;
-  llenar(x: number) { this.u.uLleno.value = x; this.grupo.visible = x > 0; }
+  franjas(g: THREE.BufferGeometry) { const m = new THREE.Mesh(g, this.matF); m.frustumCulled = false; return m; }
+  llenar(x: number) { this.u.uLleno.value = x; if (this.vivo) this.vivo.visible = x > 0; }
   aplaudir(palmas: number, seg: number, pie = 0) { this.palmas = palmas; this.tP = seg; this.pie = pie; this.tE = pie ? seg * 0.8 : 0; }
   callar() { this.tP = this.tE = 0; }
   avanzar(dt: number, bola: THREE.Vector3) {
@@ -106,4 +133,5 @@ export class Publico {
     u.uPalmas.value += ((this.tP > 0 ? this.palmas : 0) - u.uPalmas.value) * (1 - Math.exp(-(this.tP > 0 ? 5 : 1.8) * dt)); u.uPie.value += ((this.tE > 0 ? this.pie : 0) - u.uPie.value) * (1 - Math.exp(-(this.tE > 0 ? 4 : 1.6) * dt));
     u.uBola.value.lerp(bola, 1 - Math.exp(-7 * dt));
   }
+  get lleno() { return this.u.uLleno.value; }
 }

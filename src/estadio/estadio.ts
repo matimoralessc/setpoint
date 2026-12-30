@@ -1,263 +1,107 @@
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { MURO_R, MURO_X, MURO_Z } from '../cancha/suelo';
-import { cajita, pintar, vara } from '../cancha/red';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MURO_X, MURO_Z } from '../cancha/suelo';
 import { azar } from '../escena/texturas';
+import { anochecer, crearEntorno } from './entorno';
+import { barrer, Franjas, FORMAS, Malla, sentar, tramos, vuelta, type Forma, type P, type Paso } from './grada';
 import { Marcas } from './marcas';
+import { enPenumbra, PENUMBRA } from './penumbra';
+import type { Grada, Plano } from './plano';
 import { Publico } from './publico';
-
-interface Punto { x: number; z: number; nx: number; nz: number; s: number }
-const HX = MURO_X - MURO_R, HZ = MURO_Z - MURO_R;
-const ESQ: [number, number, number][] = [[HX, HZ, 0], [-HX, HZ, 1], [-HX, -HZ, 2], [HX, -HZ, 3]];
-
-function contorno(d: number, curva = 12, recta = 1): Punto[] {
-  const R = MURO_R + d, o: Punto[] = [];
-  let s = 0;
-  const poner = (x: number, z: number, nx: number, nz: number) => {
-    const u = o[o.length - 1];
-    if (u) s += Math.hypot(x - u.x, z - u.z);
-    o.push({ x, z, nx, nz, s });
-  };
-  ESQ.forEach(([cx, cz, k], i) => {
-    for (let j = 0; j <= curva; j++) {
-      const a = ((k + j / curva) * Math.PI) / 2, nx = Math.cos(a), nz = Math.sin(a);
-      poner(cx + nx * R, cz + nz * R, nx, nz);
-    }
-    const [qx, qz] = ESQ[(i + 1) % 4], a = ((k + 1) * Math.PI) / 2, nx = Math.cos(a), nz = Math.sin(a);
-    for (let j = 1; j < recta; j++) poner(cx + (qx - cx) * (j / recta) + nx * R, cz + (qz - cz) * (j / recta) + nz * R, nx, nz);
-  });
-  poner(o[0].x, o[0].z, o[0].nx, o[0].nz);
-  return o;
-}
-
-function barrer(perfil: [number, number][], colores: THREE.ColorRepresentation[]) {
-  const b = contorno(0), pos: number[] = [], nor: number[] = [], col: number[] = [];
-  const c = new THREE.Color();
-  for (let j = 0; j + 1 < perfil.length; j++) {
-    const [d0, y0] = perfil[j], [d1, y1] = perfil[j + 1], l = Math.hypot(d1 - d0, y1 - y0);
-    const nd = -(y1 - y0) / l, ny = (d1 - d0) / l;
-    c.set(colores[j % colores.length]);
-    for (let i = 0; i + 1 < b.length; i++) {
-      const p = b[i], q = b[i + 1];
-      const v = (k: Punto, d: number, y: number) => {
-        pos.push(k.x + k.nx * d, y, k.z + k.nz * d); nor.push(k.nx * nd, ny, k.nz * nd); col.push(c.r, c.g, c.b);
-      };
-      v(p, d0, y0); v(q, d0, y0); v(p, d1, y1); v(q, d0, y0); v(q, d1, y1); v(p, d1, y1);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  return g;
-}
+import { Luces, techar, viga } from './techo';
 
 export const ALTO_MURO = 2.6;
-const FILAS = 13, HUELLA = 0.86, ALZA = 0.46, D0 = 1.1;
-const dFila = (i: number) => D0 + i * HUELLA, yFila = (i: number) => ALTO_MURO + 0.1 + i * ALZA;
-const D_FIN = dFila(FILAS);
-const ASIENTO = { arcilla: '#3c6353', pasto: '#3d6b50', dura: '#46618c' };
+export interface Vestido { noche: boolean; calido: boolean; interior: boolean; muro: string; sol: THREE.Vector3; ciudad?: string; avisos?: boolean; tinta?: string }
+const halo = () => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(0.2, 'rgba(225,236,255,.35)'); g.addColorStop(1, 'rgba(200,220,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
+};
+const doble = { vertexColors: true, side: THREE.DoubleSide } as const;
 
 export class Estadio {
-  readonly grupo = new THREE.Group();
-  readonly publico: Publico;
-  private asientos: THREE.InstancedMesh;
-  private luces: THREE.MeshBasicMaterial;
-  private muro: THREE.MeshLambertMaterial;
-  private halos: THREE.Points;
-  private techo: THREE.MeshLambertMaterial;
-  private membrana: THREE.Mesh;
-  private fierros: THREE.Mesh;
-  private arboles: THREE.InstancedMesh;
-  private pantallas: THREE.MeshBasicMaterial;
-  private arbolDe!: (simple: boolean) => THREE.BufferGeometry;
+  readonly grupo = new THREE.Group(); readonly publico = new Publico(); readonly marcas = new Marcas();
+  private obra = new THREE.Group(); private plano?: Plano; private ralo = false; private lejos = 0; private cima = 0; private sombra: { m: THREE.Mesh; d: number; y: number }[] = [];
+  private m = {
+    cuerpo: enPenumbra(new THREE.MeshLambertMaterial(doble), 'cuerpo', false, true, 'muro'), muro: new THREE.MeshLambertMaterial(doble), silla: enPenumbra(new THREE.MeshLambertMaterial(), 'silla', true), grada: enPenumbra(new THREE.MeshLambertMaterial(), 'grada', true),
+    techo: enPenumbra(new THREE.MeshLambertMaterial(doble), 'techo', false, true, 'techo'), fierro: enPenumbra(new THREE.MeshLambertMaterial(doble), 'fierro', false, false), tela: enPenumbra(new THREE.MeshLambertMaterial({ ...doble, emissive: '#ffffff', emissiveIntensity: 0.1 }), 'fierro', false, false), brillo: new THREE.MeshBasicMaterial(doble), foco: new THREE.MeshBasicMaterial(),
+    halo: new THREE.PointsMaterial({ size: 9, map: halo(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), reja: new THREE.MeshBasicMaterial({ color: '#1d2a26', transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }),
+  };
+  private asiento = mergeGeometries([new THREE.PlaneGeometry(0.44, 0.4).rotateX(-Math.PI / 2).translate(0, 0.43, 0.05), new THREE.PlaneGeometry(0.44, 0.42).rotateX(0.16).rotateY(Math.PI).translate(0, 0.62, 0.27)]);
+  private escalon = new THREE.BoxGeometry(1, 1, 0.4).translate(0, 0.5, 0.42); private foco = new THREE.CircleGeometry(0.17, 8);
 
-  constructor() {
-    const mate = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-    const H = '#7d8881', H2 = '#66736c';
-    const frente = new THREE.Mesh(barrer([[0, 0], [0, 0.12], [0, ALTO_MURO], [0.12, ALTO_MURO]], ['#b4b4b4', '#d2d2d2', '#ffffff']), (this.muro = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); frente.castShadow = frente.receiveShadow = true; this.grupo.add(frente);
-    const perfil: [number, number][] = [[0.12, ALTO_MURO], [0.12, ALTO_MURO - 0.35], [D0, ALTO_MURO - 0.35]];
-    const cols: string[] = [H2, H];
-    for (let i = 0; i < FILAS; i++) { perfil.push([dFila(i), yFila(i)], [dFila(i + 1), yFila(i)]); cols.push(H2, H); }
-    perfil.push([D_FIN, yFila(FILAS) + 0.6], [D_FIN + 0.3, yFila(FILAS) + 0.6], [D_FIN + 0.3, yFila(FILAS - 1)], [D_FIN + 3.2, yFila(FILAS - 1)]);
-    cols.push('#21483a', '#2c5a49', '#21483a', H);
-    perfil.push([D_FIN + 3.2, yFila(FILAS)], [D_FIN + 3.5, yFila(FILAS)], [D_FIN + 3.5, 0]);
-    cols.push('#cfc6b4', '#d8cfbd', '#c9bda6');
-    const cuerpo = new THREE.Mesh(barrer(perfil, cols), mate);
-    cuerpo.castShadow = cuerpo.receiveShadow = true;
-    this.grupo.add(cuerpo, new Marcas().malla);
+  constructor() { this.grupo.add(this.obra, this.marcas.grupo); }
 
-    const g1 = new THREE.PlaneGeometry(0.44, 0.4).rotateX(-Math.PI / 2).translate(0, 0.43, 0.05);
-    const g2 = new THREE.PlaneGeometry(0.44, 0.42).rotateX(0.16).rotateY(Math.PI).translate(0, 0.62, 0.27);
-    const asiento = mergeGeometries([g1, g2]);
-    const mats: THREE.Matrix4[] = [], escal: THREE.Matrix4[] = [];
-    const o = new THREE.Object3D();
-    const colocar = (lista: THREE.Matrix4[], x: number, z: number, nx: number, nz: number, y: number) => {
-      o.position.set(x, y, z); o.rotation.set(0, Math.atan2(nx, nz), 0); o.updateMatrix(); lista.push(o.matrix.clone());
-    };
-    for (let i = 0; i < FILAS; i++) {
-      const d = dFila(i) + 0.45, R = MURO_R + d, y = yFila(i);
-      ESQ.forEach(([cx, cz, k], e) => {
-        const n = Math.floor((R * Math.PI) / 2 / 0.56);
-        for (let j = 0; j < n; j++) {
-          const f = (j + 0.5) / n, a = ((k + f) * Math.PI) / 2, nx = Math.cos(a), nz = Math.sin(a);
-          if (Math.abs(f - 0.5) * R * 1.57 < 0.75) continue;
-          colocar(mats, cx + nx * R, cz + nz * R, nx, nz, y);
-        }
-        const [qx, qz] = ESQ[(e + 1) % 4], a = ((k + 1) * Math.PI) / 2, nx = Math.cos(a), nz = Math.sin(a);
-        const largo = Math.hypot(qx - cx, qz - cz), m = Math.floor(largo / 0.56), pas = largo > 20 ? 3 : 2;
-        for (let j = 0; j < m; j++) {
-          const t = ((j + 0.5) / m), en = t * pas;
-          if (Math.abs(en - Math.round(en)) * (largo / pas) < 0.75) continue;
-          const x = cx + (qx - cx) * t + nx * R, z = cz + (qz - cz) * t + nz * R;
-          colocar(mats, x, z, nx, nz, y);
-        }
-        for (let j = 0; j <= pas; j++) {
-          const t = j / pas, x = cx + (qx - cx) * t + nx * (R - 0.1), z = cz + (qz - cz) * t + nz * (R - 0.1);
-          colocar(escal, x, z, nx, nz, y);
-        }
-        const am = ((k + 0.5) * Math.PI) / 2;
-        colocar(escal, cx + Math.cos(am) * (R - 0.1), cz + Math.sin(am) * (R - 0.1), Math.cos(am), Math.sin(am), y);
-      });
-    }
-    const instanciar = (g: THREE.BufferGeometry, m: THREE.Material, l: THREE.Matrix4[]) => {
-      const im = new THREE.InstancedMesh(g, m, l.length);
-      l.forEach((x, i) => im.setMatrixAt(i, x));
-      im.computeBoundingSphere();
-      this.grupo.add(im);
-      return im;
-    };
-    this.asientos = instanciar(asiento, new THREE.MeshLambertMaterial(), mats);
-    this.asientos.receiveShadow = true;
-    this.publico = new Publico(mats); this.grupo.add(this.publico.grupo);
-    const r = azar(5), cc = new THREE.Color();
-    for (let i = 0; i < mats.length; i++) this.asientos.setColorAt(i, cc.setScalar(0.82 + r() * 0.36));
-    instanciar(new THREE.BoxGeometry(1.0, ALZA / 2, 0.4).translate(0, ALZA / 4, 0.42), new THREE.MeshLambertMaterial({ color: '#8b948d' }), escal).receiveShadow = true;
+  private levantar(q: Plano) {
+    this.obra.traverse((x) => { const m = x as THREE.Mesh; if (m.geometry && !m.userData.especie && m.geometry !== this.asiento && m.geometry !== this.escalon && m.geometry !== this.foco) m.geometry.dispose(); (x as THREE.InstancedMesh).isInstancedMesh && (x as THREE.InstancedMesh).dispose(); }); this.obra.clear(); this.sombra = []; this.publico.vivo = undefined;
+    const f: Forma = FORMAS[q.forma], bajo = new Malla(), alto = new Malla(), techo = new Malla(), fierro = new Malla(), tela = new Malla(), brillo = new Malla(), muro = new Malla(), luces = new Luces(), franjas = new Franjas(), sillas: THREE.Matrix4[] = [], tono: THREE.Color[] = [], pasos: THREE.Matrix4[] = [], r = azar(5), o = new THREE.Object3D(), techos = q.techos ?? [];
+    const poner = (l: THREE.Matrix4[], p: P, y: number, sy = 1) => { o.position.set(p.x, y, p.z); o.rotation.set(0, Math.atan2(p.nx, p.nz), 0); o.scale.set(1, sy, 1); o.updateMatrix(); l.push(o.matrix.clone()); }, todo = tramos();
+    if (q.lona) { barrer(muro, f, [[0, 0], [0, 0.1, '#b4b4b4'], [0, 2.05, '#e6e6e6'], [0.05, 2.05, '#ffffff'], [0.05, 0, '#c4c4c4']], todo); this.cerco(f, bajo, q); } else barrer(muro, f, [[0, 0], [0, 0.12, '#b4b4b4'], [0, ALTO_MURO, '#d2d2d2'], [0.12, ALTO_MURO, '#ffffff'], ...(q.gradas.some((g) => (g.d ?? 1.1) > 1.2 || g.l) ? ([[0.12, 0, '#a8a8a8']] as Paso[]) : [])], todo);
+    let lejos = 0, cima = ALTO_MURO; for (const g of q.gradas) { const [d, y] = this.graderia(g, f, q, bajo, alto, franjas, r, (p, y, c) => { poner(sillas, p, y); tono.push(c); }, (p, y, a) => poner(pasos, p, y, a / 2)); if (d > lejos) lejos = d; if (y > cima) cima = y; } this.lejos = lejos; this.cima = cima;
+    if (!q.lona) for (const [e, l] of vuelta(f, 0.06, 8).entries()) if (e !== 2 && e !== 6) for (let i = 0; i + 1 < l.length; i++) { const a = l[i], b = l[i + 1]; if (Math.hypot(a.x - b.x, a.z - b.z) < 0.02) continue; for (const y of [0.35, 0.75]) viga(bajo, [a.x, ALTO_MURO + y, a.z], [b.x, ALTO_MURO + y, b.z], 0.04, '#aeb6b2'); viga(bajo, [a.x, ALTO_MURO, a.z], [a.x, ALTO_MURO + 0.75, a.z], 0.04, '#aeb6b2'); }
+    for (const t of techos) techar(t, f, techo, fierro, tela, luces, brillo); if (q.torres) this.torres(q.torres, fierro, luces); if (q.pantallas) this.pantallas(q.pantallas, f, fierro, brillo, techos.some((t) => t.t !== 'alero' || !t.lados)); if (q.banderas) this.banderas(q.banderas, f, fierro);
+    const suma = (g: Malla, m: THREE.Material, d: number, y: number, recibe = true) => { if (g.vacia) return; const x = new THREE.Mesh(g.geometria(), m); x.receiveShadow = recibe; this.obra.add(x); this.sombra.push({ m: x, d, y }); return x; };
+    suma(muro, this.m.muro, 0, ALTO_MURO); suma(bajo, this.m.cuerpo, 0, 0); suma(alto, this.m.cuerpo, lejos, cima); const cubre = techos.map((t) => (t.t === 'anillo' ? [5.6, 13.8] : t.t === 'alero' ? [t.a, t.y + (t.cae ?? 0)] : [-99, 0])), at = Math.min(99, ...cubre.map((c) => c[0])), ty = Math.max(0, ...cubre.map((c) => c[1])); suma(techo, this.m.techo, at, ty); suma(tela, this.m.tela, at, ty, false); suma(fierro, this.m.fierro, -99, 0); suma(brillo, this.m.brillo, -99, 0, false);
+    const instanciar = (g: THREE.BufferGeometry, m: THREE.Material, l: THREE.Matrix4[]) => { const im = new THREE.InstancedMesh(g, m, l.length); l.forEach((x, i) => im.setMatrixAt(i, x)); im.computeBoundingSphere(); this.obra.add(im); return im; };
+    if (sillas.length) { const s = instanciar(this.asiento, this.m.silla, sillas), c = new THREE.Color(); tono.forEach((t, i) => s.setColorAt(i, c.copy(t).multiplyScalar(0.82 + r() * 0.36))); s.receiveShadow = true; s.name = 'sillas'; const g = this.publico.gradas(sillas); g.name = 'gente'; this.obra.add(g); this.publico.vivo = g; }
+    if (pasos.length) instanciar(this.escalon, this.m.grada, pasos).receiveShadow = true; if (!franjas.vacia) this.obra.add(this.publico.franjas(franjas.geometria()));
+    if (luces.focos.length) instanciar(this.foco, this.m.foco, luces.focos); if (luces.halos.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(luces.halos, 3)); const p = new THREE.Points(g, this.m.halo); p.name = 'halos'; this.obra.add(p); }
+    const az = 180 - ((q.vuelo?.de ?? 0.62) * 180) / Math.PI, e = crearEntorno(q.entorno, (x, z, k) => Math.abs(((Math.atan2(x, -z) * 180) / Math.PI - az + 540) % 360 - 180) > (Math.hypot(x, z) < 40 ? 16 : 28) && (Math.abs(x) > MURO_X + lejos + k || Math.abs(z) > MURO_Z + lejos + k), this.ralo); e.name = 'entorno'; this.obra.add(e); this.simple(this.ralo);
+  }
 
-    const bar: THREE.BufferGeometry[] = [], cb = contorno(0.06, 8, 6);
-    for (let i = 0; i + 1 < cb.length; i++) {
-      const p = cb[i], q = cb[i + 1];
-      if (Math.abs(p.z) > MURO_Z - 0.5 && Math.abs(q.z) > MURO_Z - 0.5) continue;
-      for (const y of [0.35, 0.75]) bar.push(vara([p.x, ALTO_MURO + y, p.z], [q.x, ALTO_MURO + y, q.z], 0.022, '#aeb6b2', 5));
-      bar.push(vara([p.x, ALTO_MURO, p.z], [p.x, ALTO_MURO + 0.75, p.z], 0.022, '#aeb6b2', 5));
-    }
-    this.grupo.add(new THREE.Mesh(mergeGeometries(bar), mate));
-
-    const dCol = D_FIN + 1.6, base = contorno(dCol, 14, 14), total = base[base.length - 1].s;
-    const vanos = 16, paso = total / vanos, D_A = D_FIN + 5, D_B = 5.6;
-    const altoTecho = (s: number, u: number) => {
-      const arco = Math.abs(Math.sin((Math.PI * s) / paso));
-      return 12.1 + u * 1.7 + Math.sin(Math.PI * Math.min(u * 1.1, 1)) * 0.9 + arco * (0.35 + 0.5 * u);
-    };
-    const NU = 7, tp: number[] = [], ti: number[] = [], pb = contorno(0, 14, 14);
-    pb.forEach((p, i) => {
-      for (let j = 0; j <= NU; j++) {
-        const u = j / NU, arco = Math.abs(Math.sin((Math.PI * base[i].s) / paso));
-        const d = D_A + (D_B - D_A) * u + (j === NU ? arco * 0.8 : 0) - (j === 0 ? arco * 0.8 : 0);
-        tp.push(p.x + p.nx * d, altoTecho(base[i].s, u), p.z + p.nz * d);
-        if (i + 1 < pb.length && j < NU) { const a = i * (NU + 1) + j, b = a + NU + 1; ti.push(a, a + 1, b, b, a + 1, b + 1); }
+  /** Levanta una graderia y devuelve hasta donde llega: distancia y altura. */
+  private graderia(g: Grada, f: Forma, q: Plano, bajo: Malla, alto: Malla, franjas: Franjas, r: () => number, silla: (p: P, y: number, c: THREE.Color) => void, paso: (p: P, y: number, alza: number) => void): [number, number] {
+    const tr = tramos(g.l, g.ab), [H2, H] = g.piso ?? ['#66736c', '#7d8881'], fondo = g.fondo ?? '#c9bda6', d0 = g.d ?? 1.1, ini: Paso[] = q.lona || d0 > 1.2 ? [[d0, 0], [d0, g.y ?? 0.45, H2]] : [[0.12, ALTO_MURO], [0.12, ALTO_MURO - 0.35, H2], [d0, ALTO_MURO - 0.35, H]], VIVAS = q.vivas ?? 13; let d = d0, y = g.y ?? (q.lona || d0 > 1.2 ? 0.45 : ALTO_MURO + 0.1), P0 = ini, n = 0; const borde0 = typeof fondo === 'string' ? fondo : fondo[0];
+    g.p.forEach((p, k) => {
+      const h = p.h ?? 0.86, a = p.a ?? 0.46, borde = p.borde ?? borde0, [A, B] = typeof p.s === 'string' ? [p.s, p.s] : p.s, ca = new THREE.Color(A), cb = new THREE.Color(B);
+      if (k) {
+        const base = y; d += 1.1; P0.push([d, base, H]); let t = base + (p.sube ?? 1.7) - 0.15; if (p.palco) { const c = p.palco.c ?? '#14191f', w = p.palco.borde ?? '#d9dcda'; t = base + 0.95 + p.palco.y; P0.push([d, base + 0.95, w], [d + 0.25, base + 0.95, w], [d + 0.25, t, c], [d, t, w]); } else P0.push([d, t, H2]);
+        y = t + 0.15; if (p.entra) { d -= p.entra; P0.push([d, t, '#8c9290']); } barrer(k === 1 ? bajo : alto, f, P0, tr, { tapa: H2 }); P0 = [[d, t], [d, y + 0.85, borde], [d + 0.14, y + 0.85, borde], [d + 0.14, y, H2]]; d += 1.04; P0.push([d, y, H]);
       }
+      const ini = d; for (let i = 0; i < p.f; i++, n++) {
+        P0.push([d, y, H2], [d + h, y, H]);
+        if (n < VIVAS) sentar(f, d + 0.45, ini + 0.45, tr, (s) => silla(s, y, r() < 0.5 ? ca : cb), (s) => paso(s, y, a)); else franjas.poner(f, d + 0.5, y, tr, [A, B]);
+        d += h; y += a;
+      }
+      y -= a;
     });
-    const gt = new THREE.BufferGeometry();
-    gt.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3));
-    gt.setIndex(ti); gt.computeVertexNormals();
-    this.techo = new THREE.MeshLambertMaterial({ color: '#e9e3d6', side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0.1 });
-    const techo = new THREE.Mesh(gt, this.techo);
-    this.membrana = techo;
-    this.grupo.add(techo);
-    const fierro: THREE.BufferGeometry[] = [], borde: THREE.Vector3[] = [];
-    for (let i = 0; i < pb.length; i++) borde.push(new THREE.Vector3().fromArray(tp, (i * (NU + 1) + NU) * 3));
-    fierro.push(pintar(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(borde.slice(0, -1), true), 220, 0.16, 6, true), '#c9ccc8'));
-    const enS = (s: number) => {
-      s = ((s % total) + total) % total;
-      let i = 0; while (i + 2 < base.length && base[i + 1].s < s) i++;
-      const p = base[i], q = base[i + 1], t = (s - p.s) / (q.s - p.s || 1);
-      const nx = p.nx + (q.nx - p.nx) * t, nz = p.nz + (q.nz - p.nz) * t, l = Math.hypot(nx, nz);
-      return { x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t, nx: nx / l, nz: nz / l };
-    };
-    const focos: THREE.Matrix4[] = [], halos: number[] = [];
-    for (let v = 0; v < vanos; v++) {
-      const p = enS(v * paso), y0 = yFila(FILAS - 1);
-      fierro.push(vara([p.x, 0, p.z], [p.x, 9.4, p.z], 0.24, '#b9bdb9', 10));
-      for (const [ds, dd] of [[-0.36, 0.5], [0.36, 0.5], [-0.12, -6], [0.12, -6]]) {
-        const q = enS((v + ds) * paso), u = (D_A - (dCol + dd)) / (D_A - D_B);
-        const fin = new THREE.Vector3(q.x + q.nx * dd, altoTecho((v + ds) * paso, u) - 0.12, q.z + q.nz * dd);
-        const ini = new THREE.Vector3(p.x, y0 + 0.9, p.z);
-        const med = new THREE.Vector3(p.x + (fin.x - p.x) * 0.25, fin.y - 1, p.z + (fin.z - p.z) * 0.25);
-        fierro.push(pintar(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(ini, med, fin), 10, 0.12, 6), '#b9bdb9'));
-      }
-      const q = enS((v + 0.5) * paso), dd = D_B - dCol + 1.2, y = 13.55;
-      o.position.set(q.x + q.nx * dd, y, q.z + q.nz * dd);
-      o.lookAt(o.position.x * 0.2, 0, o.position.z * 0.3); o.updateMatrix();
-      fierro.push(pintar(new THREE.BoxGeometry(2.9, 0.95, 0.12).translate(0, 0, -0.09).applyMatrix4(o.matrix), '#59605d'));
-      for (let a = 0; a < 7; a++) for (let b = 0; b < 2; b++)
-        focos.push(o.matrix.clone().multiply(new THREE.Matrix4().makeTranslation((a - 3) * 0.4, (b - 0.5) * 0.42, 0)));
-      halos.push(o.position.x, o.position.y, o.position.z);
-    }
-    const mf = new THREE.Mesh(mergeGeometries(fierro), new THREE.MeshLambertMaterial({ vertexColors: true }));
-    this.fierros = mf;
-    this.grupo.add(mf);
-    this.luces = new THREE.MeshBasicMaterial();
-    instanciar(new THREE.CircleGeometry(0.17, 10), this.luces, focos);
-    const c2 = document.createElement('canvas'); c2.width = c2.height = 64;
-    const x2 = c2.getContext('2d')!, gr = x2.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.2, 'rgba(225,236,255,.35)'); gr.addColorStop(1, 'rgba(200,220,255,0)');
-    x2.fillStyle = gr; x2.fillRect(0, 0, 64, 64);
-    const gh = new THREE.BufferGeometry(); gh.setAttribute('position', new THREE.Float32BufferAttribute(halos, 3));
-    this.halos = new THREE.Points(gh, new THREE.PointsMaterial({ size: 9, map: new THREE.CanvasTexture(c2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-    this.grupo.add(this.halos);
-
-    this.pantallas = new THREE.MeshBasicMaterial({ vertexColors: true });
-    for (const l of [-1, 1]) {
-      const g = new THREE.PlaneGeometry(5.6, 3.1), c = new Float32Array(12);
-      [['#0a3f5c'], ['#0a3f5c'], ['#1fa391'], ['#137a86']].forEach(([h], i) => new THREE.Color(h).toArray(c, i * 3));
-      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      const s = new THREE.Mesh(g, this.pantallas);
-      s.position.set(l * (HX + 13), 10.4, -(HZ + 13)); s.lookAt(0, 3, 4);
-      const marco = new THREE.Mesh(cajita(6, 3.5, 0.25, 0, 0, -0.16, '#15191b'), mf.material);
-      s.add(marco); this.grupo.add(s);
-    }
-
-    const piso = new THREE.Mesh(new THREE.RingGeometry(20, 260, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#6d7a4c' }));
-    piso.position.y = -0.05;
-    const plaza = new THREE.Mesh(new THREE.RingGeometry(20, 58, 64).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: '#b3aa98' }));
-    this.grupo.add(piso, plaza);
-    const arbol = (detalle: number) => {
-    const copas: THREE.BufferGeometry[] = [pintar(new THREE.CylinderGeometry(0.22, 0.34, 4, 6).translate(0, 2, 0), '#4b3826')];
-    for (const [x, y, z, k] of [[0, 6.6, 0, 2.7], [1.7, 5.4, 0.5, 1.9], [-1.5, 5.6, -0.7, 2], [0.2, 5.2, 1.7, 1.8], [-0.2, 8.3, -0.3, 1.7]]) {
-      const g = mergeVertices(new THREE.IcosahedronGeometry(1, detalle).deleteAttribute('uv').deleteAttribute('normal'));
-      const p = g.attributes.position, c = new Float32Array(p.count * 3);
-      for (let i = 0; i < p.count; i++) {
-        const [a, b, d] = [p.getX(i), p.getY(i), p.getZ(i)];
-        const h = 1 + 0.16 * Math.sin(a * 7 + z * 9) * Math.sin(b * 8 + x) * Math.sin(d * 7) + (r() - 0.5) * 0.22;
-        p.setXYZ(i, a * h * k + x, b * h * k * 0.85 + y, d * h * k + z);
-        cc.set('#3e6426').multiplyScalar(0.45 + 0.55 * (b * 0.5 + 0.5) + (h - 1) * 2.4).toArray(c, i * 3);
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals();
-      copas.push(g.toNonIndexed());
-    }
-    return mergeGeometries(copas); };
-    const arb: THREE.Matrix4[] = [];
-    for (let i = 0; i < 120; i++) {
-      const a = (i / 120) * 6.283 + r() * 0.05, R = 50 + r() * 26, k = 1.15 + r() * 0.8;
-      o.position.set(Math.cos(a) * R, 0, Math.sin(a) * R * 1.12); o.rotation.set(0, r() * 6.3, 0); o.scale.set(k, k * (0.9 + r() * 0.35), k); o.updateMatrix();
-      arb.push(o.matrix.clone());
-    }
-    o.scale.set(1, 1, 1);
-    const lleno = arbol(1), ralo = arbol(0); this.arboles = instanciar(lleno, new THREE.MeshLambertMaterial({ vertexColors: true }), arb); this.arbolDe = (si) => (si ? ralo : lleno);
+    const fin = d, remate = g.remate ?? borde0; if (g.corona) { const c = g.corona.c ?? '#14191f', w = g.corona.borde ?? '#e4e6e3'; P0.push([d, y + 0.5, w], [d + 0.3, y + 0.5, w], [d + 0.3, y + 0.5 + g.corona.y, c], [d - 1.4, y + 0.6 + g.corona.y, '#4a504d'], [d - 1.4, y + 1 + g.corona.y, w], [d + 3, y + 1 + g.corona.y, w]); d += 2.7; y += 0.4 + g.corona.y; }
+    if (g.pasillo) { P0.push([d, y + 1.06, '#21483a'], [d + 0.3, y + 1.06, '#2c5a49'], [d + 0.3, y, '#21483a'], [d + g.pasillo, y, H], [d + g.pasillo, y + 0.46, '#cfc6b4'], [d + g.pasillo + 0.3, y + 0.46, '#d8cfbd'], [d + g.pasillo + 0.3, 0, fondo]); d += g.pasillo + 0.3; } else if (!g.corona) { const t = y + 1 + (g.alto ?? 0); P0.push([d, t, remate], [d + 0.3, t, remate], [d + 0.3, t - 1.1, remate]); this.fachada(P0, d + 0.3, t - 1.1, fondo); d += 0.3; } else { this.fachada(P0, d + 0.3, y + 1, fondo); d += 0.3; }
+    barrer(g.p.length === 1 ? bajo : alto, f, P0, tr, { tapa: H2, sub: typeof fondo === 'string' ? 1 : 12 }); return [Math.max(fin, d), y];
   }
 
-  simple(si: boolean) { this.publico.simple(si); this.arboles.geometry = this.arbolDe(si); this.asientos.receiveShadow = !si; }
-
-  poner(sup: keyof typeof ASIENTO, noche: boolean, calido: boolean, muro = '#2f6e55') {
-    this.muro.color.set(muro);
-    (this.asientos.material as THREE.MeshLambertMaterial).color.set(ASIENTO[sup]);
-    this.luces.color.set(noche ? '#ffffff' : '#8f9698');
-    this.halos.visible = noche;
-    this.membrana.castShadow = this.fierros.castShadow = !calido;
-    (this.arboles.material as THREE.MeshLambertMaterial).color.set(noche ? '#26302c' : '#ffffff');
-    this.techo.emissive.set(noche ? '#c9b79a' : calido ? '#c98a5c' : '#cfd6d8');
-    this.techo.emissiveIntensity = noche ? 0.16 : 0.22;
-    this.pantallas.color.setScalar(noche ? 0.9 : 0.7);
+  /** Cara de afuera: tela lisa en las tribunas bajas; en los estadios grandes, pasillos abiertos entre losas. */
+  private fachada(l: Paso[], d: number, y: number, c: Paso[2]) {
+    const n = y > 11 ? Math.floor((y - 3.4) / 4.7) : 0; for (let i = 0; i < n; i++) { const a = y - 2.9, b = y - 4.7; l.push([d, a, c], [d - 1.1, a, '#7d8284'], [d - 1.1, b, ['*#1f2428', '*#4a5257']], [d, b, '#cfd2cf']); y = b; } l.push([d, 0, c]);
   }
+
+  /** Reja sobre la lona de las canchas chicas. */
+  private cerco(f: Forma, m: Malla, q: Plano) {
+    const c = q.reja ?? '#5c6b63', V = vuelta(f, 0.03, 8), g: number[] = []; for (const [e, l] of V.entries()) { const alto = e === 2 || e === 6 ? 3.7 : 2.9; if (e % 2) continue; for (let i = 0; i < l.length; i++) { const a = l[i]; viga(m, [a.x, 0, a.z], [a.x, alto, a.z], 0.07, c); if (i + 1 < l.length) { const b = l[i + 1]; viga(m, [a.x, alto, a.z], [b.x, alto, b.z], 0.05, c); g.push(a.x, 2.05, a.z, b.x, 2.05, b.z, b.x, alto, b.z, a.x, 2.05, a.z, b.x, alto, b.z, a.x, alto, a.z); } } }
+    const x = new THREE.BufferGeometry(); x.setAttribute('position', new THREE.Float32BufferAttribute(g, 3)); this.obra.add(new THREE.Mesh(x, this.m.reja));
+  }
+  private torres({ n, d, alto, c = '#8d9496', incl = 0, z = MURO_Z * 0.92 }: NonNullable<Plano['torres']>, m: Malla, luces: Luces) {
+    const l = n / 2; for (const s of [-1, 1]) for (let i = 0; i < l; i++) { const zz = -z + (2 * z * i) / (l - 1), x = s * (MURO_X + d), cx = x - s * incl, cz = zz * (1 - incl / 60); viga(m, [x, 0, zz], [cx, alto, cz], 0.55, c); viga(m, [x + s * 0.9, 0, zz], [cx, alto * 0.98, cz], 0.2, c); for (const y of [0.25, 0.5, 0.75]) viga(m, [x + (cx - x) * y, alto * y, zz + (cz - zz) * y], [x + s * 0.9 * (1 - y) + (cx - x) * y, alto * y, zz + (cz - zz) * y], 0.12, c); luces.panel(m, cx - s * 0.5, alto, cz, 6, 5, '#565c5e'); }
+  }
+  private pantallas({ n, d, y, w, h, mira = 3 }: NonNullable<Plano['pantallas']>, f: Forma, m: Malla, brillo: Malla, cuelga: boolean) {
+    const V = vuelta({ ...f, fijo: undefined }, d, 1, 8), T = [['#0a3f5c', '#1fa391'], ['#103a6e', '#1c86b8']]; for (const [i, e] of (n === 4 ? [1, 3, 5, 7] : [5, 7]).entries()) { const p = V[e][4], o = new THREE.Object3D(); o.position.set(p.x, y, p.z); o.lookAt(0, mira, p.z * 0.1); o.updateMatrix(); const v = (a: number, b: number, k: number) => new THREE.Vector3(a, b, k).applyMatrix4(o.matrix).toArray(), a = w / 2, b = h / 2, [c0, c1] = T[i % 2]; for (const k of [-0.6, 0.6]) { const [x, , z] = v(k * a, 0, -0.35); viga(m, [x, cuelga ? y : 0, z], [x, cuelga ? y + b + 4.5 : y + b * 0.8, z], cuelga ? 0.14 : 0.34, '#7d868b'); }
+      m.cuad(v(-a - 0.2, -b - 0.2, -0.08), v(a + 0.2, -b - 0.2, -0.08), v(a + 0.2, b + 0.2, -0.08), v(-a - 0.2, b + 0.2, -0.08), '#59626a'); brillo.cuad(v(-a, -b, 0), v(a, -b, 0), v(a, b, 0), v(-a, b, 0), c0); for (const k of [-1, 1]) brillo.cuad(v(-a * 0.86, k * b * 0.42 - b * 0.24, 0.02), v(a * 0.5, k * b * 0.42 - b * 0.24, 0.02), v(a * 0.5, k * b * 0.42 + b * 0.24, 0.02), v(-a * 0.86, k * b * 0.42 + b * 0.24, 0.02), c1); for (const k of [-1, 1]) brillo.cuad(v(a * 0.6, k * b * 0.42 - b * 0.24, 0.02), v(a * 0.86, k * b * 0.42 - b * 0.24, 0.02), v(a * 0.86, k * b * 0.42 + b * 0.24, 0.02), v(a * 0.6, k * b * 0.42 + b * 0.24, 0.02), '#dfe9ee'); }
+  }
+  private banderas({ c, n, d, y }: NonNullable<Plano['banderas']>, f: Forma, m: Malla) {
+    const l = vuelta({ ...f, fijo: undefined }, d, 12, 6).flat(), s = Math.max(1, l.length / n); for (let i = 0; i < n; i++) { const p = l[Math.floor(i * s)], h = 3.4, w = 1.9, t = [-p.nz, p.nx], a = c[i % c.length], b = c[(i + 1) % c.length], q = (u: number, v: number) => [p.x + t[0] * u * w + p.nx * Math.sin(u * 3) * 0.16, y + h - v, p.z + t[1] * u * w + p.nz * Math.sin(u * 3) * 0.16]; viga(m, [p.x, y - 1, p.z], [p.x, y + h, p.z], 0.07, '#d8dcda'); for (const [u, w2] of [[0, 0.5], [0.5, 1]]) { m.cuad(q(u, 0.62), q(w2, 0.62), q(w2, 0), q(u, 0), a); m.cuad(q(u, 1.24), q(w2, 1.24), q(w2, 0.62), q(u, 0.62), b); } }
+  }
+
+  simple(si: boolean) { this.ralo = si; for (const h of this.obra.children) { h.userData.simple?.(si); if (h.name === 'sillas') h.receiveShadow = !si; } }
+
+  /** Pone el estadio pedido con su luz. Solo lo vuelve a construir si cambia el plano. */
+  poner(plano: Plano, v: Vestido) {
+    if (plano !== this.plano) { this.plano = plano; this.levantar(plano); } const { noche, calido, interior } = v, m = this.m, oscuro = noche || interior;
+    m.muro.color.set(plano.lona ?? v.muro); m.muro.emissive.copy(m.muro.color); m.muro.emissiveIntensity = oscuro ? 0.16 : 0.04; m.foco.color.set(oscuro ? '#ffffff' : '#8f9698'); this.obra.getObjectByName('halos') && (this.obra.getObjectByName('halos')!.visible = oscuro); m.halo.size = interior ? 3.4 : 9; m.grada.color.set('#8b948d');
+    m.tela.emissive.set(noche ? '#c9b79a' : interior ? '#8d97a8' : calido ? '#c98a5c' : '#cfd6d8'); m.tela.emissiveIntensity = noche ? 0.16 : calido ? 0.24 : 0.42; m.tela.color.set(noche ? '#8d93a0' : '#ffffff'); m.fierro.color.set(noche ? '#a3abbd' : '#ffffff'); m.brillo.color.setScalar(oscuro ? 1 : 0.8);
+    PENUMBRA.uRebote.value = interior ? 0.1 : noche ? 0.2 : calido ? 0.26 : 0.36; PENUMBRA.uFuera.value.set(noche ? '#6b7690' : '#ffffff'); PENUMBRA.uPasillo.value = noche ? 0.85 : 0; PENUMBRA.uTinte.value.set(oscuro ? plano.tinte ?? '#aab4cc' : plano.techado ?? '#ffffff'); anochecer(noche, calido); this.marcas.poner(plano, v);
+    const e = Math.max(0.1, v.sol.y), sx = Math.abs(v.sol.x) / e, sz = Math.abs(v.sol.z) / e; for (const s of this.sombra) s.m.castShadow = !interior && (MURO_X + s.d - s.y * sx > 6.4 || MURO_Z + s.d - s.y * sz > 14.5);
+  }
+  /** Toma aerea de la presentacion: u va de 0 a 1 y la camara se acerca mientras gira un poco. */
+  vuelo(cam: THREE.PerspectiveCamera, u = 0.5) { const v = this.plano?.vuelo ?? { r: 36 + this.lejos * 1.9, y: 15 + this.cima * 1.5 }, a = (v.de ?? 0.62) + (u - 0.5) * 0.2, k = 1.05 - u * 0.1; cam.position.set(Math.sin(a) * v.r * k, v.y * k, Math.cos(a) * v.r * k); cam.fov = v.fov ?? 40; cam.lookAt(0, v.mira ?? 2, -4); }
+  /** Altura de lo construido en ese punto, para que ninguna camara quede dentro de la graderia. */
+  alturaEn(x: number, z: number) { const d = Math.max(Math.abs(x) - MURO_X, Math.abs(z) - MURO_Z), l = Math.abs(x) - MURO_X > Math.abs(z) - MURO_Z ? (x > 0 ? 'e' : 'o') : z > 0 ? 's' : 'n'; let y = d > 0 ? ALTO_MURO : 0; for (const g of this.plano?.gradas ?? []) { if (g.l && !g.l.includes(l)) continue; const d0 = g.d ?? 1.1, p = g.p[0]; if (d > d0) y = Math.max(y, (g.y ?? ALTO_MURO + 0.1) + Math.min(p.f, Math.floor((d - d0) / (p.h ?? 0.86))) * (p.a ?? 0.46) + 1.35); } return y; }
 }
