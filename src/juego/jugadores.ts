@@ -3,6 +3,7 @@ import type { Aspecto } from '../figura/cuerpo';
 import type { Marco } from './equipo';
 import { rasgos } from './rasgos';
 import { FILAS, notas } from './inscritos';
+import { CORTO, nombreDe } from './nombres';
 
 export type Arma = 'driveCruzado' | 'driveInvertido' | 'revesParalelo' | 'definir' | 'saque' | 'dejada' | 'red' | 'cortado';
 export const ARMA: Record<Arma, string> = { driveCruzado: 'Drive cruzado', driveInvertido: 'Drive invertido', revesParalelo: 'Revés paralelo', definir: 'Definir adentro', saque: 'Saque', dejada: 'Dejada', red: 'Volea', cortado: 'Cortado' };
@@ -45,7 +46,7 @@ const B = '#f5f5f3', P = { claro: '#e3b18f', medio: '#d39b75', moreno: '#b87d58'
 type Dat = [id: string, nombre: string, pais: string, zurdo: 0 | 1, reves: 1 | 2, cm: number, ano: number, ace: number, df: number, in1: number, g1: number, g2: number];
 const tono = (h: string) => '#' + [0.95, 0.89, 0.84].map((k, i) => Math.round(parseInt(h.slice(1 + i * 2, 3 + i * 2), 16) * k).toString(16).padStart(2, '0')).join('');
 const j = (d: Dat, e: number[], armas: Arma[], a: Partial<Aspecto> & { piel: string; pelo: string; camiseta: string; short: string }): Ficha => ({
-  id: d[0], nombre: d[1], pais: d[2], zurdo: !!d[3], reves: d[4], altura: d[5] / 100, ano: d[6], ace: d[7], doble: d[8], primero: d[9], gana1: d[10], gana2: d[11], armas,
+  id: d[0], nombre: nombreDe(d[0], d[1]), pais: d[2], zurdo: !!d[3], reves: d[4], altura: d[5] / 100, ano: d[6], ace: d[7], doble: d[8], primero: d[9], gana1: d[10], gana2: d[11], armas,
   estilo: { potencia: e[0], efecto: e[1], seguridad: e[2], red: e[3], cortado: e[4], piernas: e[5] }, zapatilla: '#f7f7f5', raqueta: '#22262e', cara: cara(d[0]), dibujo: dibujo(d[0]), ...a, ...(cara(d[0]).piel ? { piel: tono(cara(d[0]).piel!) } : {}),
 });
 export const JUGADORES: Ficha[] = [
@@ -76,9 +77,14 @@ export const JUGADORES: Ficha[] = [
   j(['jugador24', 'Jugador 24', 'CHI', 0, 2, 185, 2024, 0.056, 0.046, 0.63, 0.72, 0.49], [0.7, 0.72, 0.68, 0.25, 0.2, 0.8], ['driveCruzado', 'driveInvertido'], { piel: P.moreno, pelo: '#1f1611', camiseta: '#e9e4d6', short: '#8f2f35', gorro: '#8f2f35', diseno: 5, camiseta2: '#8f2f35', munequera: '#e9e4d6', zapatilla: '#8f2f35', zapatilla2: '#e9e4d6', peinado: 'corto' }),
 ];
 const TELAS = ['#d8483c', '#2f7d5b', '#f0b429', '#3b5bb5', '#7a3f8f', '#e9e9e4', '#1d8a99', '#c65f2a'], PELOS = ['#1d1511', '#33241a', '#7d5c36', '#a8522a', '#c9a86a'], PIELES = [P.claro, P.medio, P.moreno, P.oscuro], CORTES = ['corto', 'medio', 'rizado', 'copete'] as const;
+export const calidad = (i: number) => (i < 16 ? i / 15 : ((i * 7) % 32) / 31);
 export const INVENTADOS: Ficha[] = ([['Iván Retamales', 'CHI'], ['Bruno Salvatierra', 'ARG'], ['Caio Montenegro', 'BRA'], ['Pietro Lombardi', 'ITA'], ['Jonas Brandt', 'GER'], ['Tyler Brennan', 'USA'], ['Alexis Karras', 'GRE'], ['Harry Whitcombe', 'GBR'], ['Mateo Quiroga', 'ARG'],
-  ['Marko Jelavić', 'SRB'], ['Felix Hohenberg', 'AUT'], ['Kasper Nygaard', 'NOR'], ['Unai Berasategi', 'ESP'], ['Dmitri Volkonski', 'RUS'], ['Lachlan Moore', 'AUS'], ['Loris Zurbriggen', 'SUI']] as const).map(([n, pais], i) => {
-  const q = i / 15, v = (k: number) => ((i * k) % 7) / 7, e = (a: number, k: number) => Math.min(1, a + 0.16 * q + 0.18 * v(k));
+  ['Marko Jelavić', 'SRB'], ['Felix Hohenberg', 'AUT'], ['Kasper Nygaard', 'NOR'], ['Unai Berasategi', 'ESP'], ['Dmitri Volkonski', 'RUS'], ['Lachlan Moore', 'AUS'], ['Loris Zurbriggen', 'SUI'], ['Nahuel Echeverri', 'ARG'], ['Thibault Marchandeau', 'FRA'],
+  ['Enzo Carpentras', 'FRA'], ['Guilherme Prates', 'BRA'], ['Hiroki Tanemura', 'JPN'], ['Kenta Morisaki', 'JPN'], ['Owen Fairbairn', 'GBR'], ['Callum Ridgeway', 'AUS'], ['Derek Hollins', 'USA'], ['Marcus Whitfield', 'USA'], ['Zsombor Halmágyi', 'HUN'],
+  ['Vojtěch Drahota', 'CZE'], ['Krzysztof Walicki', 'POL'], ['Andrei Melnikov', 'RUS'], ['Luka Tomašek', 'CRO'], ['Nikola Radenković', 'SRB'], ['Sander Vermeiren', 'BEL'], ['Joost Dijkhuizen', 'NED'], ['Tobias Rauscher', 'AUT'], ['Lennart Vossberg', 'GER'],
+  ['Gianmarco Belforte', 'ITA'], ['Davide Ronchetti', 'ITA'], ['Iker Arrizabala', 'ESP'], ['Hugo Casanueva', 'ESP'], ['Tiago Bragança', 'POR'], ['Stelian Petkov', 'BUL'], ['Aleksi Rantanen', 'FIN'], ['Mikkel Thorsen', 'DEN'], ['Étienne Boisclair', 'CAN'],
+  ['Wei Lingfeng', 'CHN'], ['Thabo Nkosana', 'RSA'], ['Benjamín Arriagada', 'CHI']] as const).map(([n, pais], i) => {
+  const q = calidad(i), v = (k: number) => ((i * k) % 7) / 7, e = (a: number, k: number) => Math.min(1, a + 0.16 * q + 0.18 * v(k));
   return j([`inv${i}`, n, pais, i % 6 === 4 ? 1 : 0, i % 5 === 2 ? 1 : 2, 178 + ((i * 5) % 18), 0, 0.03 + 0.04 * v(3), 0.05, 0.58 + 0.03 * q, 0.64 + 0.06 * q, 0.47 + 0.04 * q], [e(0.5, 3), e(0.45, 2), e(0.42, 5), e(0.2, 4), e(0.15, 6), e(0.45, 5)], [(['driveCruzado', 'revesParalelo', 'saque', 'cortado'] as Arma[])[i % 4]],
     { piel: PIELES[(i * 3) % 4], pelo: PELOS[(i * 2) % 5], camiseta: TELAS[i % 8], camiseta2: B, short: i % 3 ? '#1b2233' : B, diseno: i % 5, peinado: CORTES[i % 4], raqueta: TELAS[(i + 3) % 8], ...(i % 4 === 1 ? { gorro: TELAS[(i + 5) % 8] } : i % 4 === 3 ? { vincha: B } : {}) });
 });
@@ -90,6 +96,6 @@ export const INSCRITOS: Ficha[] = FILAS.map((f, i) => {
     { piel: tono(r.piel), pelo: r.pelo, peinado: 'medio', cara: r.cara, camiseta: tela, camiseta2: osc === B ? '#1b2233' : B, short: osc, diseno: i % 5, munequera: B, zapatilla2: tela, raqueta: TELAS[(i * 3 + 1) % 8], ...(r.cabeza === 'g' || r.cabeza === 'a' ? { gorro: B, gorroAtras: r.cabeza === 'a' } : r.cabeza === 'v' ? { vincha: B } : {}) });
   return x;
 });
-export const partir = (s: string): [string, string] => { const p = s.split(' '); return p.length === 1 || /^Jugador \d+$/.test(s) ? ['', s] : [p[0], p.slice(1).join(' ')]; };
+export const partir = (s: string): [string, string] => { const c = CORTO[s], p = s.split(' '); return c ? [s.replace(s.includes(c) ? c : c.split(' ').at(-1)!, '').trim(), c] : p.length === 1 || /^Jugador \d+$/.test(s) ? ['', s] : [p[0], p.slice(1).join(' ')]; };
 const TODOS = new Map([...JUGADORES, ...INVENTADOS, ...INSCRITOS].map((x) => [x.id, x]));
 export const ficha = (id: string) => TODOS.get(id) ?? JUGADORES[0];

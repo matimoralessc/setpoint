@@ -14,6 +14,7 @@ import { cargarModelo } from './figura/modelo';
 import { ficha, type Arma, type Ficha } from './juego/jugadores';
 import { Partido, T_SAQUE, type Nota } from './juego/partido';
 import { COMO, Practica } from './juego/practica';
+import { cerrarTanda, TANDA } from './juego/metas';
 import { crearMaquina } from './escena/maquina';
 import { Repeticion, type Bote } from './escena/repeticion';
 import { importante, lineaSaque, lineaSingles, type Lado, type Motivo } from './sim/arbitro';
@@ -33,7 +34,7 @@ import { TAPA } from './hud/cortina';
 import { Encuentro, type Quien, type Trato } from './red/encuentro';
 import { PartidoRed } from './red/partidoRed';
 import { limpia } from './ui/linea';
-import { anotar, guardarTemporada, miPartida, nombreRonda, torneo, VIENTO } from './juego/tour';
+import { anotar, guardarTemporada, miPartida, rondaDe, torneo, VIENTO } from './juego/tour';
 
 declare const __VERSION__: string;
 const lienzo = document.getElementById('lienzo') as HTMLCanvasElement;
@@ -54,7 +55,7 @@ const VOCES = ['hombre-americano', 'hombre-australiano', 'mujer-americana', 'muj
 const elegido = () => {
   const e = ui.gira, p = enGira && e ? miPartida(e) : undefined; if (!e || !p) return ui.o; const to = torneo(e);
   return { ...ui.o, nivel: e.menor === 'futuro' ? (ui.o.nivel === 'dificil' ? ('medio' as const) : ('facil' as const)) : ui.o.nivel,
-    yo: e.yo, rival: p.a === e.yo ? p.b : p.a, sup: to.sup, formato: `${e.games}x${e.sets}`, rapidez: ui.o.rapidez * (to.vel ?? 1), luz: ui.o.luz === 'auto' && to.sup === 'dura' && e.cuadro!.at(-1)!.length > 2 ? ('dia' as const) : ui.o.luz };
+    yo: e.yo, rival: p.a === e.yo ? p.b : p.a, sup: to.sup, formato: `${e.games}x${e.sets}`, rapidez: ui.o.rapidez * (to.vel ?? 1), luz: ui.o.luz === 'auto' && to.sup === 'dura' && !e.grupos && e.cuadro!.at(-1)!.length > 2 ? ('dia' as const) : ui.o.luz };
 };
 const lugar = () => { const e = ui.gira; return e && !e.menor && (enGira || ui.sitio === 'temporada') ? torneo(e).id : undefined; };
 function ponerCancha(o: Pick<typeof ui.o, 'sup' | 'luz'> = elegido()) {
@@ -64,7 +65,7 @@ function ponerCancha(o: Pick<typeof ui.o, 'sup' | 'luz'> = elegido()) {
   r.toneMappingExposure = luz.exposicion; ponerSombra(luz.dirSol, l === 'noche' ? 0.34 : 0.4);
 }
 let figs: Figura[] = [], sombras: THREE.Mesh[][] = [[], []], quienes: string[] = [];
-const mia = (id: string) => { const c = enGira ? ui.gira?.c : undefined, f = ficha(id); return equipar(c ? fichaDeCarrera(f, c) : f, ui.o.ropa, ui.o.raqueta); };
+const mia = (id: string) => { const c = enGira ? ui.gira?.c : undefined, f = ficha(id); return equipar(c ? fichaDeCarrera(f, c) : f, ui.o.ropa, c ? 'propia' : ui.o.raqueta); };
 const traje = (x: Ficha) => `${x.id} ${x.camiseta}${x.short}${x.raqueta}`;
 function ponerFiguras(...fs: [Ficha, Ficha]) {
   fs.forEach((x, i) => {
@@ -114,7 +115,7 @@ const empezarPartido = (detalle = '') => {
   nuevo(false); ui.mostrar('juego'); corriendo = true; mandos.soltar(); pantalla(); son.despertar(); voces = [...VOCES].sort(() => son.azar() - 0.5).slice(0, 2);
   const parte = () => { const du = rivalidad(p.j[0].f.id, p.j[1].f.id); if (du?.texto && p.marcador.puntos[0] + p.marcador.puntos[1] === 0) ui.aviso(du.titulo, du.texto, 2.6); else ui.aviso(`${p.j[p.sacador].f.nombre} saca`, detalle, detalle ? 2.4 : 1.6); if (ui.o.juez) son.decir({ partes: ['time'], texto: 'Time' }, 1500); };
   if (!ui.o.presenta || !ui.o.sonido) { parte(); return; }
-  const e = enGira ? ui.gira : undefined, yo = p.j[0].f, el = p.j[1].f, tor = e && !e.menor ? TORNEO[torneo(e).id] : undefined, ronda = e && { 1: 'final', 2: 'semifinal', 4: 'cuartos' }[e.cuadro!.at(-1)!.length], mio = p;
+  const e = enGira ? ui.gira : undefined, yo = p.j[0].f, el = p.j[1].f, tor = e && !e.menor ? TORNEO[torneo(e).id] : undefined, ronda = e && !(e.grupos && e.cuadro!.length < 4) && { 1: 'final', 2: 'semifinal', 4: 'cuartos' }[e.cuadro!.at(-1)!.length], mio = p;
   const frases = [['intro-please-welcome', `jugador-${el.id}`], ['and-his-opponent', `jugador-${yo.id}`]]; if (tor) frases.unshift(['intro-welcome-to', `torneo-${tor}`, ...(ronda ? [`ronda-${ronda}`] : [])]);
   const duelo = rivalidad(yo.id, el.id); const x: typeof presenta = (presenta = { foco: -1, t: 0, parte }); document.body.classList.add('presentando');
   const foco = (i: number) => { if (presenta !== x) return; const k = tor ? i - 1 : i; x.foco = k; x.t = 0; const f = k === 0 ? el : k === 1 ? yo : undefined; if (f) ui.aviso(f.nombre, PAISES[f.pais] ?? '', 9); else ui.aviso(torneo(e!).nombre, detalle.split(', ').at(-1) ?? '', 9); if (duelo && k !== 1) ui.aviso(f ? f.nombre : duelo.titulo, f ? duelo.titulo : duelo.texto || torneo(e!).nombre, 9); };
@@ -123,7 +124,7 @@ const empezarPartido = (detalle = '') => {
 function finPresenta(corta = false) { const x = presenta; if (!x) return; presenta = undefined; document.body.classList.remove('presentando'); if (corta) son.callar(); camLista = false; mandos.soltar(); acum = 0; ui.aviso('', '', 0); if (corriendo) x.parte(); }
 addEventListener('pointerdown', (e) => { if (presenta && presenta.t > 0.3) { e.stopPropagation(); finPresenta(true); } }, true);
 ui.alJugar = () => { enGira = false; empezarPartido(); };
-ui.alGira = () => { const e = ui.gira; if (!e || !miPartida(e)) return; enGira = true; empezarPartido(`${torneo(e).nombre}, ${nombreRonda(e.cuadro!.at(-1)!.length).toLowerCase()}`); };
+ui.alGira = () => { const e = ui.gira; if (!e || !miPartida(e)) return; enGira = true; empezarPartido(`${torneo(e).nombre}, ${rondaDe(e).toLowerCase()}`); };
 ui.alSeguir = () => { if (duelo) { void pantalla(); enc?.pausa(false); return; } ui.mostrar(practica ? 'practica' : 'juego'); corriendo = true; mandos.soltar(); pantalla(); };
 ui.alSalir = () => { if (enc) { enc.salir(); enc = undefined; } const g = enGira; corriendo = true; nuevo(true); if (g && ui.gira?.s) ui.torneo(); else if (g) ui.temporada(!!ui.gira?.c); else ui.menu(); };
 const pausar = () => { if (demo) return; if (duelo) { if (p.fase === 'fin' || !corriendo) return; ui.pausa('Pausa'); corriendo = false; son.callar(); enc?.pausa(true); return; } if (presenta) { finPresenta(true); return; } if (repe.activa) { terminarRepe(); return; } if (corriendo) { corriendo = false; son.callar(); ui.pausa(practica ? 'Práctica en pausa' : 'Pausa', false, !!practica, enGira); } else if (p.fase !== 'fin') ui.alSeguir(); };
@@ -235,7 +236,7 @@ function sucesos() {
       if ('x' in f && f.x !== undefined && f.motivo !== 'Ace' && f.motivo !== 'Winner') bola.senalar(f.x, f.z!);
       if (f.tipo === 'punto') { animo = [0, 1].map((i) => (i === f.para && (p.golpes > 5 || p.marcador.ganador !== undefined || f.motivo === 'Winner' || f.motivo === 'Ace') ? 'puno' : i !== f.para && i === p.punto.ultimo && ['Fuera', 'A la red', 'No pasó la red', 'Doble falta'].includes(f.motivo) && (p.golpes > 7 || f.motivo === 'Doble falta' || p.marcador.ganador !== undefined) ? 'lamento' : 'relajo')); tAnimo = 0; fiesta = [undefined, undefined]; { const g = f.para, gran = p.marcador.ganador !== undefined || p.duele !== undefined; if (animo[g] === 'puno' && (gran || p.golpes > 8 || Math.random() < 0.45)) { fiesta[g] = { n: p.marcador.ganador !== undefined && Math.random() < 0.6 ? 'brazos' : CELEBRA[p.j[g].f.id] ?? 'puno', t: -0.25 }; animo[g] = 'relajo'; } } if (pend?.mal) animo = ['relajo', 'relajo']; }
     } else if (s.tipo === 'turno') { if (s.coloca && !practica) { figs.forEach((f) => f.reiniciar()); camLista = false; bola.cortar(); } if (!demo && practica) ui.puedeRepetir(false); } else if (s.tipo === 'tiempo') { if (!demo) { notaEnPantalla(s.nota, s.lejos, s.arma); son.momento(s.nota, s.lejos); if (s.nota === 'perfecto') tAzul = p.t; } if (practica && (s.nota === 'perfecto' || s.nota === 'justo' || s.nota === 'bien')) practica.cuenta.justos++; }
-    else if (s.tipo === 'practica' && practica) { if (s.x !== undefined) bola.senalar(s.x, s.z!); ui.cuenta(practica); ui.aviso(s.texto, practica.cuenta.racha > 2 ? `${practica.cuenta.racha} seguidas` : '', 0.95); }
+    else if (s.tipo === 'practica' && practica) { if (s.x !== undefined) bola.senalar(s.x, s.z!); const c = practica.cuenta, fin = s.ok !== undefined && c.tiros >= TANDA ? cerrarTanda(practica.ejercicio, c.adentro) : undefined; if (fin) practica.cuenta = { tiros: 0, adentro: 0, justos: 0, racha: c.racha }; ui.cuenta(practica); if (fin) ui.aviso(fin.titulo, fin.detalle, 2.6); else ui.aviso(s.texto, c.racha > 2 ? `${c.racha} seguidas` : '', 0.95); }
     else if (s.tipo === 'cambio') { figs.forEach((f) => f.reiniciar()); camLista = false; bola.cortar(); if (s.consejo) ui.aviso('Tu equipo', s.consejo, 4.2); }
     else if (s.tipo === 'fin') { if (demo) nuevo(true); else { corriendo = false; const m = p.marcador, gane = m.ganador === 0, e = enGira ? ui.gira : undefined; ui.pausa(`${gane ? 'Ganaste' : 'Ganó ' + p.j[1].f.nombre}: ${m.cerrados.map((c) => c.games.join('-')).join(', ')}`, true, false, !!e);
       if (e && ui.o.presenta && e.cuadro!.at(-1)!.length === 1) void son.presentar([['your-champion', `jugador-${p.j[gane ? 0 : 1].f.id}`]], () => {}, () => !corriendo, true);
