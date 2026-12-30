@@ -17,11 +17,11 @@ import type { Hud } from '../hud/hud';
 import type { Celda, Fila } from '../hud/tablero';
 import { RAQUETA, ROPA } from '../juego/equipo';
 import { elegirTorneo, pintarTemporada } from './temporada';
-import { estrellas, marca, metaDe } from '../juego/metas';
+import { COMO_TANDA, estrellas, marca, pelotaDe } from '../juego/metas';
 import { borrarCopa, cargarCopa, crearCopa, duelo, fondo, guardarCopa } from '../juego/paises';
 import { comoVaCopa, elegirPais, pintarPaises } from './paises';
 import { pintarPartir } from './partir';
-import { mil } from './piezas';
+import { mil, tres } from './piezas';
 import { retratar } from './emblemas';
 import { ICONO, type Icono } from './iconos';
 import { pintarLinea, type EstadoLinea } from './linea';
@@ -138,7 +138,7 @@ export class UI {
 
   inicio() {
     this.casa = true; this.sitio = 'partido'; this.vista = 'duo'; this.gira = undefined; this.mirando = false; const m = $('menu'), o = this.o, e = cargarTemporada(), ca = cargarTemporada(true), su = cargarTorneo(); this.mostrar('menu'); this.primerPlano(false); this.alCambiar(); document.body.classList.add('casa');
-    const copa = cargarCopa(), nombre = (k: Op) => k[2].find((x) => x[0] === o[k[0]])?.[1] ?? '', torn = !su ? (copa ? comoVaCopa(copa, PAIS) : 'Slams y Davis') : miPartida(su) ? rondaDe(su).replace(' de final', '') : su.cuadro!.at(-1)![0].g === su.yo ? 'Campeón' : 'Quedaste fuera', va1 = ca && mio(ca);
+    const copa = cargarCopa(), nombre = (k: Op) => k[2].find((x) => x[0] === o[k[0]])?.[1] ?? '', torn = !su ? (copa ? comoVaCopa(copa) : 'Slams y Davis') : miPartida(su) ? rondaDe(su).replace(' de final', '') : su.cuadro!.at(-1)![0].g === su.yo ? 'Campeón' : 'Quedaste fuera', va1 = ca && mio(ca);
     const modo = (id: string, i: Icono, t: string, d: string) => `<button id="${id}" class="modo"><i>${ICONO[i]}</i><strong>${t}</strong><span>${d}</span></button>`, pil = (id: string, i: Icono, t: string) => `<button id="${id}" class="pl"><i>${ICONO[i]}</i>${t}</button>`;
     m.className = 'ini'; m.innerHTML = `<h1><img src="${LOGO}" alt="SetPoint" width="1200" height="248"></h1><nav><button id="ijug"><span><strong>Partido rápido</strong><b>${nom(o.yo)} contra ${nom(o.rival)}</b><b>${nombre(MENU[0])}, ${nombre(MENU[3]).toLowerCase()}</b></span>${bola('bola-ini', '<path d="M41 32.5v35c0 1.9 2 3 3.6 2.1l29-17.5c1.6-1 1.6-3.2 0-4.2l-29-17.5c-1.6-.9-3.6.2-3.6 2.1z" fill="#0a3323"/>')}</button><div class="modos">${modo('item', 'temporada', 'Temporada', e ? (e.fin ? `Terminó ${e.ano - 1}` : `Semana ${torneo(e).sem}`) : 'Todo el año')}${modo('icar', 'carrera', 'Carrera', va1 ? (va1.puntos ? `Vas ${mil(va1.puesto)}` : 'Sin ranking') : 'Elige jugador')}${modo('itor', 'torneo', 'Torneo', torn)}</div><div class="links">${pil('ipra', 'practica', 'Práctica')}${pil('ijus', 'jugadores', 'Jugadores')}${pil('icon', 'ajustes', 'Ajustes')}${pil('ilin', 'red', 'En línea')}</div></nav>`;
     setTimeout(() => void retratar(), 900);
@@ -171,7 +171,7 @@ export class UI {
     const con = { nombres: PAIS, bandera: (p: string) => BANDERAS[`./banderas/${p}.webp`] ?? '', cara, volver: () => { this.barrer(() => this.inicio(), true); }, torneos: () => this.aPaises(false), barrer: (g: () => void) => { this.barrer(g); } };
     const lejos = crearTorneo(this.o.yo, 'finales', f.games, f.sets); this.gira = lejos;
     if (c) { pintarPaises(m, c, { ...con, jugar: () => this.barrer(() => { this.gira = duelo(c); this.alGira(); }), nueva: () => { borrarCopa(); this.torneo(); }, fondo: () => { this.gira = fondo(c) ?? lejos; } }); return; }
-    elegirPais(m, { pais: this.pais, leyendas: this.leyendas }, this.fichas(L), { ...con, pais: (p) => { this.pais = p; this.paises(); m.querySelector<HTMLElement>(`[data-p="${p}"]`)!.focus({ preventScroll: true }); }, leyendas: () => { this.leyendas = !this.leyendas; this.paises(); $('leyendas').focus({ preventScroll: true }); },
+    elegirPais(m, { pais: this.pais, leyendas: this.leyendas }, (antes) => this.fichas(L, antes), { ...con, pais: (p) => { this.pais = p; this.paises(); m.querySelector<HTMLElement>(`[data-p="${p}"]`)!.focus({ preventScroll: true }); }, leyendas: () => { this.leyendas = !this.leyendas; this.paises(); $('leyendas').focus({ preventScroll: true }); },
       armar: () => this.barrer(() => { guardarCopa(crearCopa(this.pais, this.leyendas, f.games, f.sets)); this.torneo(); }) });
     this.atar(m, L, () => this.paises());
   }
@@ -262,16 +262,16 @@ export class UI {
       $('bseg').onclick = () => (this.red ? this.alRevancha() : this.barrer(() => (gira ? this.alSalir() : this.alJugar()))); if ($('bsal')) $('bsal').onclick = sal;
     } else {
       const q = practica ? this.prac : undefined; p.className = 'pau';
-      p.innerHTML = `<div class="carta"><header><div><h2>Pausa</h2><p>${q ? `${COMO[q.ejercicio]}.` : this.donde(gira)}</p></div>${q ? `<table class="placar"><tr><th>Adentro</th><td class="punto">${q.cuenta.adentro} de ${q.cuenta.tiros}</td></tr><tr><th>A tiempo</th><td class="punto">${q.cuenta.justos}</td></tr></table>` : this.placar()}</header>${grande('bseg', 'jugar', 'Seguir')}<div class="tejas">${q ? '' : teja('bstat', 'numeros', 'Estadísticas')}${teja('bcom', 'ayuda', 'Cómo se juega')}${teja('baju', 'ajustes', 'Ajustes')}${teja('bsal', 'salir', 'Salir')}</div></div>`;
+      p.innerHTML = `<div class="carta"><header><div><h2>Pausa</h2><p>${q ? `${COMO[q.ejercicio]}. ${COMO_TANDA}` : this.donde(gira)}</p></div>${q ? `<table class="placar"><tr><th>Adentro</th><td class="punto">${q.cuenta.adentro} de ${q.cuenta.tiros}</td></tr><tr><th>A tiempo</th><td class="punto">${q.cuenta.justos}</td></tr></table>` : this.placar()}</header>${grande('bseg', 'jugar', 'Seguir')}<div class="tejas">${q ? '' : teja('bstat', 'numeros', 'Estadísticas')}${teja('bcom', 'ayuda', 'Cómo se juega')}${teja('baju', 'ajustes', 'Ajustes')}${teja('bsal', 'salir', 'Salir')}</div></div>`;
       $('bseg').onclick = () => this.alSeguir(); this.dosToques($('bsal'), gira ? 'Partes de cero. Toca otra vez' : 'Toca otra vez para salir', sal); $('bcom').onclick = () => this.como(); $('baju').onclick = () => { const d = this.encima('conf', 'Ajustes'); this.ajustes(d, () => d.remove(), practica); };
     }
     if ($('bstat')) $('bstat').onclick = () => this.numeros();
   }
 
   cuenta(p: Practica) {
-    const c = p.cuenta, e = $('ejer'), n = EJERCICIOS.find(([k]) => k === p.ejercicio)![1]; this.prac = p; this.hud?.marcador([{ nombre: 'Adentro', celdas: [{ v: `${c.adentro} de ${c.tiros}`, tipo: 'punto' }] }, { nombre: 'A tiempo', celdas: [{ v: `${c.justos}`, tipo: 'punto' }] }]); $('meta').textContent = metaDe(p.ejercicio, c.tiros); this.lugar();
+    const c = p.cuenta, e = $('ejer'), n = EJERCICIOS.find(([k]) => k === p.ejercicio)![1]; this.prac = p; this.hud?.marcador([{ nombre: 'Adentro', celdas: [{ v: `${c.adentro} de ${c.tiros}`, tipo: 'punto' }] }, { nombre: 'A tiempo', celdas: [{ v: `${c.justos}`, tipo: 'punto' }] }]); $('meta').innerHTML = `${tres(estrellas(c.adentro))}${pelotaDe(c.tiros)}`; this.lugar();
     if (e.dataset.e === p.ejercicio) return; e.dataset.e = p.ejercicio; e.innerHTML = `<button class="pl" aria-haspopup="listbox" aria-label="Ejercicio: ${n}. Toca para cambiar"><strong>${n}</strong>${ICONO.abre}</button>`; const b = e.firstElementChild as HTMLElement;
-    b.onclick = () => this.abrir(b, 'Ejercicio', EJERCICIOS.map(([k, t]) => { const s = estrellas(marca(k)); return [k, t, `<i class="est" data-n="${s}" role="img" aria-label="${s} de 3 estrellas"></i>`]; }), p.ejercicio, (v) => { this.o.ejercicio = v as Ejercicio; guardar(this.o); this.alEjercicio(); }, 'nueve');
+    b.onclick = () => this.abrir(b, 'Ejercicio', EJERCICIOS.map(([k, t]) => [k, t, tres(estrellas(marca(k)))]), p.ejercicio, (v) => { this.o.ejercicio = v as Ejercicio; guardar(this.o); this.alEjercicio(); }, 'nueve');
   }
   tiempo(n: Nota, lejos: boolean, arma?: Arma) {
     const bueno = n === 'justo' || n === 'perfecto', nada = n === 'nada'; this.hud?.nota(nada && lejos ? 'Muy lejos' : NOTA[n], lejos && (n === 'justo' || n === 'bien') ? 'lejos' : n, nada ? '' : lejos ? (bueno || n === 'bien' ? 'pero lejos' : 'y lejos') : arma && bueno ? ARMA[arma].toLowerCase() : '');
