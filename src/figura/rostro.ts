@@ -114,7 +114,7 @@ function alisar(g: THREE.BufferGeometry) { g.computeVertexNormals(); const Q = g
   for (const l of m.values()) if (l.length > 1) { const s = [0, 1, 2].map((k) => l.reduce((a, i) => a + N[i + k], 0)), d = Math.hypot(...s) || 1; for (const i of l) for (let k = 0; k < 3; k++) N[i + k] = s[k] / d; } }
 const MENTON = 3510;
 export const medida = (alto: number, altura: number) => Math.min(1, Math.max(0.82, (0.247 + 0.06 * (altura - 1.8)) / (alto * (altura / 1.85))));
-export interface Rostro { alto: number; piel: THREE.BufferGeometry; ojos?: THREE.BufferGeometry; pestanas?: THREE.BufferGeometry; pelo?: THREE.BufferGeometry; radio(az: number, el: number): number; corte: Corte; propio?: boolean }
+export interface Rostro { alto: number; piel: THREE.BufferGeometry; ojos?: THREE.BufferGeometry; pestanas?: THREE.BufferGeometry; pelo?: THREE.BufferGeometry; radio(az: number, el: number): number; corte: Corte; propio?: boolean; fija?: boolean }
 function anclar(P: Float32Array, pesos: Record<string, number>) {
   if (!pesos.africano && !pesos.asiatico) return P;
   const mide = (Q: Float32Array) => { const o = parte('ojos', Q).attributes.position.array, m = [0, 0, 0]; let alto = -99; for (let i = 0; i < o.length; i++) m[i % 3] += (o[i] * 3) / o.length; for (let i = 1; i < Q.length; i += 3) alto = Math.max(alto, Q[i]); return { m, h: alto - m[1] }; };
