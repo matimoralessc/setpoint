@@ -1,33 +1,32 @@
 import * as THREE from 'three';
 
-export const AMARILLO = '#d9f032', CREMA = '#f4f3ec', NOCHE = '#0c1713';
-export function aro(r0: number, r1: number, alto: number, seg = 96) {
-  const p: THREE.Vector2[] = [], m = (r0 + r1) / 2, a = (r1 - r0) / 2; for (let i = 0; i <= 20; i++) { const u = (i / 20) * Math.PI, e = 0.42; p.push(new THREE.Vector2(m + a * Math.sign(Math.cos(u)) * Math.abs(Math.cos(u)) ** e, alto * Math.sin(u) ** e)); }
-  return new THREE.LatheGeometry(p, seg).rotateX(Math.PI / 2);
-}
+export const AMARILLO = '#ddf247', CREMA = '#f4f7fb', CLARO = '#edf3ec', TINTA = '#12291f';
 export const plano = (w: number, h: number, mat: THREE.Material) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
 export function lienzo(w: number, h: number, k = 3) {
   const c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const x = c.getContext('2d')!; x.scale(k, k);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return { c, x, t };
 }
 export const letra = (px: number, peso = 700) => `${peso} ${px}px "Barlow Condensed", sans-serif`;
-export function sombra(r: number, fuerza = 0.5) {
-  const { x, t } = lienzo(64, 64, 1), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, `rgba(0,0,0,${fuerza})`); g.addColorStop(0.6, `rgba(0,0,0,${fuerza * 0.75})`); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  return plano(r * 2, r * 2, new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false }));
-}
-export function fieltro(pelusa = 1) {
-  const m = new THREE.MeshStandardMaterial({ color: '#cfe42c', roughness: 1, metalness: 0, envMapIntensity: 0.7 });
-  m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vNv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = normalize(position); vNv = normalize(normalMatrix * normal);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vO; varying vec3 vNv;
-float h3(vec3 p){ p = fract(p*.3183099+.1); p *= 17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
-      .replace('#include <color_fragment>', `
-float a = atan(vO.z, vO.x), co = abs(vO.y - .46*cos(2.*a)), lin = smoothstep(.045, .075, co), hue = smoothstep(.075, .13, co);
-vec3 q = vO*26. + 2.*n3(vO*7.); float pel = n3(q)*.55 + n3(q*2.7)*.45;
-diffuseColor.rgb = mix(vec3(.93,.94,.88), diffuseColor.rgb*(.72 + .5*pel)*(.72+.28*hue), lin);`)
-      .replace('#include <opaque_fragment>', `float bo = pow(1.-abs(vNv.z), 2.4); outgoingLight += diffuseColor.rgb*bo*(.35+.5*pel)*${pelusa.toFixed(2)};\n#include <opaque_fragment>`);
-  };
-  return m;
+const FIELTRO = `
+varying vec2 v; uniform mat3 uG; uniform float uP;
+float h3(vec3 p){ p = fract(p*.3183099 + .1); p *= 17.; return fract(p.x*p.y*p.z*(p.x + p.y + p.z)); }
+float n3(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3. - 2.*f); return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+void main(){
+  float r = length(v); if (r > 1.08) discard;
+  vec2 b = v/max(1., r*1.002); vec3 n = vec3(b, sqrt(max(0., 1. - dot(b, b)))), o = uG*n, q = o*24. + 2.*n3(o*7.); float pel = n3(q)*.55 + n3(q*2.7)*.45;
+  float a = atan(o.z, o.x), co = abs(o.y - .46*cos(2.*a)), lin = smoothstep(.052, .078, co), hue = smoothstep(.078, .15, co);
+  vec3 c = mix(vec3(.97, .98, .93), vec3(.86, .95, .24)*(.8 + .34*pel)*(.76 + .24*hue), lin);
+  float luz = max(0., dot(n, normalize(vec3(-.42, .62, .66)))); c *= .42 + .68*luz; c += vec3(.62, .72, .2)*pow(1. - n.z, 3.)*(.1 + .3*luz);
+  float al = 1. - smoothstep(.985 - uP, 1.0 + uP + .05*(pel - .4), r);
+  gl_FragColor = vec4(c*al, al);
+}`;
+export class Pelota {
+  private giro = new THREE.Matrix3(); private q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, 0.35, 0.5)); private paso = new THREE.Quaternion(); private eje = new THREE.Vector3(); private m4 = new THREE.Matrix4(); private uP = { value: 0.02 };
+  malla = plano(2.2, 2.2, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true, uniforms: { uG: { value: this.giro }, uP: this.uP }, vertexShader: 'varying vec2 v; void main(){ v = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: FIELTRO }));
+  constructor() { this.rodar(0, 0); }
+  poner(x: number, y: number, z: number, radio: number, nitidez: number) { this.malla.position.set(x, y, z); this.malla.scale.set(radio, radio, 1); this.uP.value = 0.9 / Math.max(1, radio * nitidez); }
+  rodar(dx: number, dy: number) {
+    const a = Math.hypot(dx, dy); if (a > 1e-5) this.q.premultiply(this.paso.setFromAxisAngle(this.eje.set(-dy / a, dx / a, 0), a));
+    this.giro.setFromMatrix4(this.m4.makeRotationFromQuaternion(this.q)).transpose();
+  }
 }
