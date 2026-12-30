@@ -273,8 +273,8 @@ export class UI {
     if (e.dataset.e === p.ejercicio) return; e.dataset.e = p.ejercicio; e.innerHTML = `<button class="pl" aria-haspopup="listbox" aria-label="Ejercicio: ${n}. Toca para cambiar"><strong>${n}</strong>${ICONO.abre}</button>`; const b = e.firstElementChild as HTMLElement;
     b.onclick = () => this.abrir(b, 'Ejercicio', EJERCICIOS.map(([k, t]) => [k, t, tres(estrellas(marca(k)))]), p.ejercicio, (v) => { this.o.ejercicio = v as Ejercicio; guardar(this.o); this.alEjercicio(); }, 'nueve');
   }
-  tiempo(n: Nota, lejos: boolean, arma?: Arma) {
-    const bueno = n === 'justo' || n === 'perfecto', nada = n === 'nada'; this.hud?.nota(nada && lejos ? 'Muy lejos' : NOTA[n], lejos && (n === 'justo' || n === 'bien') ? 'lejos' : n, nada ? '' : lejos ? (bueno || n === 'bien' ? 'pero lejos' : 'y lejos') : arma && bueno ? ARMA[arma].toLowerCase() : '');
+  tiempo(n: Nota, lejos: boolean, arma?: Arma, pista?: string) {
+    const bueno = n === 'justo' || n === 'perfecto', nada = n === 'nada'; this.hud?.nota(nada && lejos ? 'Muy lejos' : NOTA[n], lejos && (n === 'justo' || n === 'bien') ? 'lejos' : n, nada ? '' : pista ? `${bueno || n === 'bien' ? 'pero' : 'y'} ${pista}` : lejos ? (bueno || n === 'bien' ? 'pero lejos' : 'y lejos') : arma && bueno ? ARMA[arma].toLowerCase() : '');
   }
   repeticion(tipo?: 'punto' | 'ojo') {
     $('repe').classList.toggle('oculto', !tipo); if (tipo) { this.challenge(); this.puedeRepetir(false); } $('ui').classList.toggle('viendo', !!tipo); $('rtit').textContent = tipo === 'ojo' ? 'Ojo de halcón' : 'Repetición'; $('ojo').className = '';

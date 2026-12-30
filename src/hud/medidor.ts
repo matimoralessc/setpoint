@@ -13,7 +13,7 @@ const FORMAS: Record<Estilo, { r: number; m: number; g: number; i: number; color
 const BLANCO = new THREE.Color('#ffffff'), ORO = new THREE.Color('#ffd23f').convertLinearToSRGB(), VERDE = '#35f28d', AZUL = '#4aa8ff', NARANJA = '#ff9440';
 const COLOR: Record<string, string> = { perfecto: '#7cc4ff', justo: '#6dffb0', bien: CREMA, temprano: '#ffc06a', tarde: '#ffc06a', lejos: '#ffc06a', nada: CREMA };
 const LOGRO: Record<string, number> = { perfecto: 1, justo: 0.72, bien: 0.4 };
-const AN = 240, AL = 52, AR = 200;
+const AN = 240, AL = 52, AR = 200, TAMANO = { alto: 600, min: 0.6, max: 0.78, texto: 0.84 };
 const VERT = 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }';
 const BARRA = `
 varying vec2 vP; uniform float uF, uA, uB, uC, uV, uL, uR, uM, uG, uI, uW, uZ, uX, uK, uT, uH, uJ; uniform vec3 uCo, uEs;
@@ -67,7 +67,7 @@ export class Medidor {
   private v = { uQ: n(0), uV: n(0), uN: n(9), uK: n(0), uG: n(10), uCo: { value: new THREE.Color(VERDE) } };
   private barra: THREE.Mesh; private aro: THREE.Mesh; private txt: THREE.Mesh; private rot: THREE.Mesh; private l = lienzo(AN, AL); private lr = lienzo(90, 22);
   private si = false; private hubo = false; private m: Medida = { f: 0, a: 0.6, b: 0.8, p: 0.7, queda: 1, fuerza: 0, suelto: false }; private estilo: Estilo = 'plano'; private escrito: Estilo = 'plano'; private lado = -1; private tension = 0;
-  private res = ''; private tR = 9; private dR = 0; private tS = 9; private tA = 0; private anTxt = 0; private x = 0; private y = 0; private W = 0; private pop = 0; private tinta = new THREE.Color(CREMA); private meta = new THREE.Color();
+  private res = ''; private tR = 9; private dR = 0; private tS = 9; private tA = 0; private anTxt = 0; private x = 0; private y = 0; private W = 0; private k = 1; private pop = 0; private tinta = new THREE.Color(CREMA); private meta = new THREE.Color();
   constructor() {
     const mat = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true, uniforms, vertexShader: VERT, fragmentShader });
     const pinta = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: false, toneMapped: false });
@@ -80,7 +80,7 @@ export class Medidor {
   poner(m: Medida | undefined, x: number, y: number, alto: number, lado: number, estilo: Estilo, tension: number, W: number, H: number) {
     const nueva = !!m && !this.si; this.si = !!m; if (!m && !this.ocupado) return;
     if (m) { if (nueva) { this.res = ''; this.tR = 9; this.tS = 9; this.tA = 0; this.lado = lado; this.u.uV.value *= 0.3; this.u.uW.value = 0; } else if (lado !== this.lado && !m.suelto) { this.lado = lado; this.tA = 0; this.u.uV.value = 0; } if (m.suelto && !this.m.suelto) this.tS = 0; this.m = m; this.estilo = estilo; this.tension = tension; } else if (!this.hubo) this.lado = lado;
-    const F = FORMAS[this.estilo], me = F.r * Math.sin(F.m) + F.g, sg = F.r * (1 - Math.cos(F.m)), sep = Math.max(30, alto * 0.5) + sg / 2 + F.g; this.W = W;
+    const k = Math.min(TAMANO.max, Math.max(TAMANO.min, H / TAMANO.alto)), F = FORMAS[this.estilo], me = (F.r * Math.sin(F.m) + F.g) * k, sg = F.r * (1 - Math.cos(F.m)) * k, sep = Math.max(26, alto * 0.45) + sg / 2 + F.g * k; this.W = W; this.k = k; this.grupo.scale.set(k, k, 1);
     this.x = Math.min(W - 26, Math.max(26, x + this.lado * sep)); this.y = Math.min(H - me - 10, Math.max(me + 14, y + 8));
   }
   nota(texto: string, tipo: string, detalle = '') {
@@ -108,8 +108,8 @@ export class Medidor {
     const [ax, ay] = this.punto(m.p); this.aro.position.x = ax; this.aro.position.y = ay; v.uG.value = Math.max(8.5, (m.b - m.a) * u.uM.value * u.uR.value); v.uQ.value = Math.max(0, m.queda); v.uV.value = this.si && !m.suelto && m.queda > -0.02 && m.queda < 0.46 ? Math.min(1, (0.46 - m.queda) * 5) * 0.9 : 0; if (this.si) v.uCo.value.copy(this.tinta).lerp(BLANCO, 0.35);
     if (this.estilo !== this.escrito) this.nombre(); const [bx, by] = this.punto(0); this.rot.position.x = bx + this.lado * 4; this.rot.position.y = by - 15; this.rot.scale.setScalar(1 + 0.45 * this.pop); (this.rot.material as THREE.MeshBasicMaterial).opacity = u.uV.value;
     if (this.txt.visible) {
-      const q = Math.min(1, this.tR / 0.13), borde = u.uR.value * (1 - Math.cos(u.uM.value)) / 2 + F.g, fuera = this.lado * (this.anTxt / 2 + (this.hubo ? borde + 10 : 4 - borde)), izq = this.x + fuera - this.anTxt / 2, cabe = izq > 8 && izq + this.anTxt < this.W - 8, me = u.uR.value * Math.sin(u.uM.value) + F.g;
-      this.txt.position.x = cabe ? fuera : Math.min(this.W - 8 - this.anTxt / 2, Math.max(8 + this.anTxt / 2, this.x)) - this.x; this.txt.position.y = cabe ? 2 : me + 26; this.txt.scale.setScalar(1 + 0.4 * (1 - q) ** 2); (this.txt.material as THREE.MeshBasicMaterial).opacity = Math.min(1, q * 2, (this.dR - this.tR) * 5);
+      const z = this.k, an = this.anTxt * TAMANO.texto, q = Math.min(1, this.tR / 0.13), borde = (u.uR.value * (1 - Math.cos(u.uM.value)) / 2 + F.g) * z, fuera = this.lado * (an / 2 + (this.hubo ? borde + 8 : 4 - borde)), izq = this.x + fuera - an / 2, cabe = izq > 8 && izq + an < this.W - 8, me = (u.uR.value * Math.sin(u.uM.value) + F.g) * z;
+      this.txt.position.x = (cabe ? fuera : Math.min(this.W - 8 - an / 2, Math.max(8 + an / 2, this.x)) - this.x) / z; this.txt.position.y = (cabe ? 2 : me + 22) / z; this.txt.scale.setScalar(((1 + 0.4 * (1 - q) ** 2) * TAMANO.texto) / z); (this.txt.material as THREE.MeshBasicMaterial).opacity = Math.min(1, q * 2, (this.dR - this.tR) * 5);
     }
   }
   callar() { this.tR = 9; this.res = ''; this.si = this.hubo = false; this.racha = 0; this.u.uV.value = 0; }

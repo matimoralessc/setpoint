@@ -235,7 +235,7 @@ function sucesos() {
       const f = s.fallo; if (revisado) { ultimaRepe = pend = undefined; ui.puedeRepetir(false); } else evaluar(s.texto === 'Let' ? 'Let' : 'motivo' in f ? f.motivo : '', f.tipo === 'punto'); cobrar(s);
       if ('x' in f && f.x !== undefined && f.motivo !== 'Ace' && f.motivo !== 'Winner') bola.senalar(f.x, f.z!);
       if (f.tipo === 'punto') { animo = [0, 1].map((i) => (i === f.para && (p.golpes > 5 || p.marcador.ganador !== undefined || f.motivo === 'Winner' || f.motivo === 'Ace') ? 'puno' : i !== f.para && i === p.punto.ultimo && ['Fuera', 'A la red', 'No pasó la red', 'Doble falta'].includes(f.motivo) && (p.golpes > 7 || f.motivo === 'Doble falta' || p.marcador.ganador !== undefined) ? 'lamento' : 'relajo')); tAnimo = 0; fiesta = [undefined, undefined]; { const g = f.para, gran = p.marcador.ganador !== undefined || p.duele !== undefined; if (animo[g] === 'puno' && (gran || p.golpes > 8 || Math.random() < 0.45)) { fiesta[g] = { n: p.marcador.ganador !== undefined && Math.random() < 0.6 ? 'brazos' : CELEBRA[p.j[g].f.id] ?? 'puno', t: -0.25 }; animo[g] = 'relajo'; } } if (pend?.mal) animo = ['relajo', 'relajo']; }
-    } else if (s.tipo === 'turno') { if (s.coloca && !practica) { figs.forEach((f) => f.reiniciar()); camLista = false; bola.cortar(); } if (!demo && practica) ui.puedeRepetir(false); } else if (s.tipo === 'tiempo') { if (!demo) { notaEnPantalla(s.nota, s.lejos, s.arma); son.momento(s.nota, s.lejos); if (s.nota === 'perfecto') tAzul = p.t; } if (practica && (s.nota === 'perfecto' || s.nota === 'justo' || s.nota === 'bien')) practica.cuenta.justos++; }
+    } else if (s.tipo === 'turno') { if (s.coloca && !practica) { figs.forEach((f) => f.reiniciar()); camLista = false; bola.cortar(); } if (!demo && practica) ui.puedeRepetir(false); } else if (s.tipo === 'tiempo') { if (!demo) { notaEnPantalla(s.nota, s.lejos, s.arma, s.pista); son.momento(s.nota, s.lejos); if (s.nota === 'perfecto') tAzul = p.t; } if (practica && (s.nota === 'perfecto' || s.nota === 'justo' || s.nota === 'bien')) practica.cuenta.justos++; }
     else if (s.tipo === 'practica' && practica) { if (s.x !== undefined) bola.senalar(s.x, s.z!); const c = practica.cuenta, fin = s.ok !== undefined && c.tiros >= TANDA ? cerrarTanda(practica.ejercicio, c.adentro) : undefined; if (fin) practica.cuenta = { tiros: 0, adentro: 0, justos: 0, racha: c.racha }; ui.cuenta(practica); if (fin) ui.aviso(fin.titulo, fin.detalle, 2.6); else ui.aviso(s.texto, c.racha > 2 ? `${c.racha} seguidas` : '', 0.95); }
     else if (s.tipo === 'cambio') { figs.forEach((f) => f.reiniciar()); camLista = false; bola.cortar(); if (s.consejo) ui.aviso('Tu equipo', s.consejo, 4.2); }
     else if (s.tipo === 'fin') { if (demo) nuevo(true); else { corriendo = false; const m = p.marcador, gane = m.ganador === 0, e = enGira ? ui.gira : undefined; ui.pausa(`${gane ? 'Ganaste' : 'Ganó ' + p.j[1].f.nombre}: ${m.cerrados.map((c) => c.games.join('-')).join(', ')}`, true, false, !!e);
@@ -245,8 +245,8 @@ function sucesos() {
 }
 
 const pn = new THREE.Vector3();
-function notaEnPantalla(nota: Nota, lejos: boolean, arma?: Arma) {
-  ui.tiempo(nota, lejos, arma);
+function notaEnPantalla(nota: Nota, lejos: boolean, arma?: Arma, pista?: string) {
+  ui.tiempo(nota, lejos, arma, pista);
 }
 
 const CAM = { tv: [7.6, 11.6, 36, 0.72], cerca: [3.1, 5.6, 48, 0.86], alta: [11.5, 12.5, 40, 0.25] };

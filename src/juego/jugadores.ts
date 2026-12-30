@@ -12,7 +12,7 @@ export interface Juego { lazo?: number; invierte?: number; reves?: number; atras
 export const JUEGO: Record<string, Juego> = {
   jugador10: { lazo: 0.8, invierte: 0.9, reves: 1, atras: 1.8, alto: 2.4, angulo: 1.4 },
   jugador11: { invierte: 0.7, reves: 0.3, atras: -0.4, saqueRed: 0.22, sube: 0.2, paralelo: 1.2, contrapie: 1.3 },
-  jugador3: { atras: -0.1, paralelo: 1.4, centro: 1.2, angulo: 1.2, globo: 1.4 },
+  jugador3: { atras: -0.1, dejada: 1.4, paralelo: 1.4, centro: 1.2, angulo: 1.2, globo: 1.4 },
   jugador1: { lazo: 0.2, invierte: 0.7, atras: 0.6, saqueRed: 0.1, sube: 0.15, dejada: 1.7 },
   jugador2: { atras: 0.2, paralelo: 1.3, alto: 0.5 },
   jugador5: { atras: 2.8, centro: 1.9, alto: 0.6, sube: -0.1 },
