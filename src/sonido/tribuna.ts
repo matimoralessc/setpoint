@@ -5,8 +5,7 @@ export interface Escena { fase: string; golpes: number; tension: number; clave: 
 export interface Final { motivo: Motivo; golpes: number; clave: boolean; gane: boolean; quiebre: boolean; set: boolean; fin: boolean }
 export interface Toque { n: string; vol: number; tras: number; dura: number; tono?: number; baja?: number }
 const rampa = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const BAJO_TECHO = ['roterdam', 'viena', 'paris', 'finales'], GRANDES = ['slam', 'mil', 'finales'], CHICOS = ['challenger', 'futuro'];
-export const salaDe = (t: { id: string; cat: string } | undefined, grande: boolean): Sala => (!t ? (grande ? 'estadio' : 'club') : CHICOS.includes(t.cat) ? 'patio' : BAJO_TECHO.includes(t.id) ? 'techado' : GRANDES.includes(t.cat) ? 'estadio' : 'club');
+export const salaDe = (t: { techo: boolean; cabe: number } | undefined, grande: boolean): Sala => (!t ? (grande ? 'estadio' : 'club') : t.techo ? 'techado' : t.cabe < 2000 ? 'patio' : t.cabe < 9000 ? 'club' : 'estadio');
 
 export function clima(e: Escena): { calma: number; ansias: number; tarda: number } {
   const k = e.clave ? 1 : e.tension * 0.6;

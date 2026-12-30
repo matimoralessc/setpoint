@@ -1,6 +1,7 @@
 import { CLASES } from '../juego/carrera';
 import { ficha, partir } from '../juego/jugadores';
 import { premioMayor, usd } from '../juego/plata';
+import { programa, type Turno } from '../juego/programa';
 import { FECHA } from '../juego/puntos';
 import { acomodar, adelantar, CALENDARIO, CATEGORIA, clasifica, elegir, empezar, grupo, guardarTemporada, mio, miPartida, nombreRonda, opciones, pasar, POR, puesto, PUNTOS, ranking, rival, SEMANAS, semana, simular, sinPlata, SLAMS, torneo, turin, ultimoCampeon, type Partida, type Temporada, type Torneo } from '../juego/tour';
 import { avisos, pintarParte, pintarVida } from './carrera';
@@ -68,11 +69,11 @@ const lado = (e: Temporada, con: Con, p: Partida | undefined, id?: string) => {
   if (!p || id === undefined) return '<div><i></i><span class="nadie">Por definir</span></div>'; if (!id) return '<div><i></i><span class="nadie">Pasa directo</span></div>'; const gana = p.g === id, i = gana ? 0 : 1, s = e.sello?.[id];
   return `<div class="${p.g && p.b ? (gana ? 'g' : 'x') : ''}${id === e.yo ? ' yo' : ''}"><img alt="" src="${con.bandera(id)}"><span${`${apellido(id)}${s ?? ''}`.length > 10 ? ' class="largo"' : ''}>${apellido(id)}${s ? `<small>${s}</small>` : ''}</span><em>${p.marcador?.split(', ').map((m) => m.split('-')[i]).join(' ') ?? ''}</em></div>`;
 };
-const cruce = (e: Temporada, con: Con, p?: Partida) => `<div class="cruce${p && (p.a === e.yo || p.b === e.yo) ? ' mio' : ''}"><div class="juego">${lado(e, con, p, p?.a)}${lado(e, con, p, p?.b)}</div></div>`;
+const cruce = (e: Temporada, con: Con, p?: Partida, t?: Turno) => `<div class="cruce${p && (p.a === e.yo || p.b === e.yo) ? ' mio' : ''}"><div class="juego">${lado(e, con, p, p?.a)}${lado(e, con, p, p?.b)}</div>${t ? `<p>${t.nombre}${t.noche ? ', de noche' : ''}</p>` : ''}</div>`;
 
 function llave(caja: HTMLElement, e: Temporada, con: Con) {
-  const c = e.cuadro!, to = torneo(e), n = c[0].length, cols = Math.log2(n) + 1, campeon = e.listo ? c.at(-1)![0].g! : '', largo = n > 8;
-  caja.innerHTML = `<div class="cuadro" style="--alto:${(n * 5.2 + 3).toFixed(1)}rem">${Array.from({ length: cols }, (_, k) => { const q = n >> k; return `<section class="col"><h3${largo ? ` role="button" tabindex="0" data-r="${k}"` : ''}>${nombreRonda(q, k).replace(' de final', '')}</h3><div>${Array.from({ length: q }, (_, i) => cruce(e, con, c[k]?.[i])).join('')}</div></section>`; }).join('')}<section class="gano">${e.menor ? '' : img(to.id)}<b>${campeon ? ficha(campeon).nombre : corto(to)}</b><span>${campeon ? `Campeón ${del(to)}` : e.s ? `${cols} partidos para ganarlo` : `${mil(PUNTOS(to))} puntos al campeón`}</span></section></div>`;
+  const c = e.cuadro!, to = torneo(e), n = c[0].length, cols = Math.log2(n) + 1, campeon = e.listo ? c.at(-1)![0].g! : '', largo = n > 8, van = e.listo ? undefined : programa(e);
+  caja.innerHTML = `<div class="cuadro" style="--alto:${(Math.max(n * 5.2, (van?.size ?? 0) * 7.6) + 3.5).toFixed(1)}rem">${Array.from({ length: cols }, (_, k) => { const q = n >> k; return `<section class="col"><h3${largo ? ` role="button" tabindex="0" data-r="${k}"` : ''}>${nombreRonda(q, k).replace(' de final', '')}</h3><div>${Array.from({ length: q }, (_, i) => cruce(e, con, c[k]?.[i], c[k]?.[i] && van?.get(c[k][i]))).join('')}</div></section>`; }).join('')}<section class="gano">${e.menor ? '' : img(to.id)}<b>${campeon ? ficha(campeon).nombre : corto(to)}</b><span>${campeon ? `Campeón ${del(to)}` : e.s ? `${cols} partidos para ganarlo` : `${mil(PUNTOS(to))} puntos al campeón`}</span></section></div>`;
   const caj = caja.querySelector<HTMLElement>('.cuadro')!, mios = caj.querySelectorAll<HTMLElement>('.mio'), u = e.listo ? caj.querySelector<HTMLElement>('.gano')! : mios[mios.length - 1];
   const centrar = (q: HTMLElement, suave = false) => { const a = q.getBoundingClientRect(), b = caj.getBoundingClientRect(); caj.scrollTo({ left: caj.scrollLeft + a.left - b.left - b.width / 2 + a.width / 2, top: caj.scrollTop + a.top - b.top - b.height / 2 + a.height / 2, behavior: suave ? 'smooth' : 'auto' }); };
   if (u) centrar(u); const sitio = Math.max(0, c[0].findIndex((p) => p.a === e.yo || p.b === e.yo));

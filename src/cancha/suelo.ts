@@ -52,7 +52,7 @@ export class Suelo {
     uSup: { value: 0 }, uCol: { value: liso(102, 102, 102) as THREE.Texture }, uDat: { value: liso(128, 128, 200) as THREE.Texture }, uEsc: { value: 1 },
     uRuido: { value: ruidoGrande() }, uMarcas: { value: null as THREE.Texture | null },
     uSol: { value: new THREE.Vector3(0, 1, 0) }, uNoche: { value: 0 }, uCielo: { value: new THREE.Color() },
-    uDentro: { value: new THREE.Color() }, uFuera: { value: new THREE.Color() }, uLetra: { value: liso(0, 0, 0) as THREE.Texture }, uHayLetra: { value: 0 },
+    uDentro: { value: new THREE.Color() }, uFuera: { value: new THREE.Color() }, uLetra: { value: liso(0, 0, 0) as THREE.Texture }, uHayLetra: { value: 0 }, uTierra: { value: new THREE.Color(1, 1, 1) }, uRadio: { value: MURO_R },
   };
 
   constructor() {
@@ -66,7 +66,7 @@ export class Suelo {
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
 varying vec3 vM;
-uniform int uSup; uniform sampler2D uCol, uDat, uRuido, uMarcas; uniform float uEsc, uNoche; uniform vec3 uSol, uCielo, uDentro, uFuera; uniform sampler2D uLetra; uniform float uHayLetra;
+uniform int uSup; uniform sampler2D uCol, uDat, uRuido, uMarcas; uniform float uEsc, uNoche; uniform vec3 uSol, uCielo, uDentro, uFuera, uTierra; uniform sampler2D uLetra; uniform float uHayLetra, uRadio;
 vec2 gInc; float gRug, gBrillo;
 ${GLSL_RED}
 // Ruido que no se repite a la vista: dos lecturas giradas y de tamanos que no calzan entre si.
@@ -93,8 +93,8 @@ float sombraRed(vec3 P, vec3 S, vec2 w){
   return c*dentro;
 }
 float muro(vec2 p){
-  vec2 q = abs(p) - vec2(${f(MURO_X - MURO_R)}, ${f(MURO_Z - MURO_R)});
-  return ${f(MURO_R)} - (length(max(q,0.)) + min(max(q.x,q.y),0.));
+  vec2 q = abs(p) - vec2(${f(MURO_X)}, ${f(MURO_Z)}) + uRadio;
+  return uRadio - (length(max(q,0.)) + min(max(q.x,q.y),0.));
 }`)
         .replace('#include <map_fragment>', `
 vec2 p = vM.xz;
@@ -113,7 +113,7 @@ float al = dot(foto, vec3(.3,.5,.2)), grano = clamp(al*.5, 0., 1.);
 if (uSup == 0) {
   vec3 mk = texture2D(uMarcas, vec2((p.x+11.)/22., (p.y+19.)/38.)).rgb;
   col = mix(vec3(.37,.082,.02), vec3(.50,.135,.038), clamp(r1.r*.9+r2.g*.5-.2, 0., 1.));
-  col *= mix(vec3(1.), foto, .85); col *= .55 + mk.b*.9;
+  col *= uTierra; col *= mix(vec3(1.), foto, .85); col *= .55 + mk.b*.9;
   gInc = gInc*.8 + (mk.rg-.5)*2.2; gRug = .78 + dat.b*.22;
   lin *= smoothstep(.12, .42, r2.b*.55 + grano*.45 + .08);
   col = mix(col, vec3(.80,.74,.68)*(.75+al*.25), lin*.93);
@@ -136,7 +136,8 @@ if (uSup == 0) {
   col = mix(col, col*1.22+.006, exp(-dot(q,q))*r2.r);
   gInc *= .5; gRug = .42 + r2.g*.12 + dat.b*.2; gBrillo = .22;
   col = mix(col, vec3(.84), lin*.97);
-
+}
+if (uHayLetra > .5) {
   float sz = cameraPosition.z < 0. ? -1. : 1., dz = p.y*sz; vec2 LT = vec2(10.4, 2.1), lu = vec2(p.x*sz/LT.x + .5, .5 - (dz - sign(dz)*15.)/LT.y), lx = dFdx(p.xy)*sz/LT, ly = dFdy(p.xy)*sz/LT;
   float le = textureGrad(uLetra, lu, vec2(lx.x, -lx.y), vec2(ly.x, -ly.y)).r * step(abs(lu.x-.5), .5) * step(abs(lu.y-.5), .5) * uHayLetra;
   col = mix(col, vec3(.82)*(.8+al*.2), le*.94);
@@ -160,8 +161,8 @@ diffuseColor.rgb = col;`)
   }
 
   private letras = new Map<string, THREE.Texture>();
-  poner(sup: Superficie, sede: Sede) {
-    this.u.uDentro.value.set(sede.dentro); this.u.uFuera.value.set(sede.fuera); this.u.uHayLetra.value = sede.letra && sup === 'dura' ? 1 : 0;
+  poner(sup: Superficie, sede: Sede, radio = MURO_R) {
+    this.u.uDentro.value.set(sede.dentro); this.u.uFuera.value.set(sede.fuera); this.u.uRadio.value = radio; this.u.uTierra.value.setRGB(...(sede.tierra ?? [1, 1, 1])); this.u.uHayLetra.value = sede.letra && sup === 'dura' ? 1 : 0;
     if (sede.letra) { let t = this.letras.get(sede.letra); if (!t) this.letras.set(sede.letra, (t = rotulo(sede.letra))); this.u.uLetra.value = t; }
     let q = this.pisos.get(sup);
     if (!q) {

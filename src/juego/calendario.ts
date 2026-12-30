@@ -77,7 +77,20 @@ export const CALENDARIO: Torneo[] = [
 export const COPA: Torneo = { id: 'paises', nombre: 'Copa Davis', lugar: '', pais: '', mes: 'noviembre', sem: 47, dura: 1, cat: 'finales', sup: 'dura', tam: 8 };
 export const POR: Record<string, Torneo> = Object.fromEntries(CALENDARIO.map((x) => [x.id, x]));
 export const SEMANAS: Torneo[][] = [...new Set(CALENDARIO.map((x) => x.sem))].map((s) => CALENDARIO.filter((x) => x.sem === s));
+/** Donde recibe cada pais en la Copa: su torneo en ese piso, o nada si no tiene. */
+export const casaDe = (pais: string, sup: Superficie) => CALENDARIO.filter((x) => x.pais === pais && x.sup === sup).sort((a, b) => Math.abs(AFORO[a.id][0] - 8000) - Math.abs(AFORO[b.id][0] - 8000))[0];
+export const ciudadDe = (x: Torneo) => (x.cat === 'slam' || ['queens', 'canada', 'finales'].includes(x.id) ? x.lugar : x.nombre);
 export const turnoDe = (id: string) => SEMANAS.findIndex((s) => s.some((x) => x.id === id));
 export const CERCA = ['Burnie', 'Numea', 'Canberra', 'Tenerife', 'Amberes', 'Concepción', 'Temuco', 'Phoenix', 'Monterrey', 'Nápoles', 'Niza', 'Tarragona', 'Valencia', 'Perugia', 'Burdeos', 'Oeiras', 'Heilbronn', 'Nottingham', 'Ilkley', 'Surbiton', 'Salzburgo', 'Zug', 'Lexington', 'Granby', 'Vancouver', 'Como', 'Génova', 'Sevilla', 'Busan', 'Shenzhen', 'Antofagasta', 'Lima', 'Bratislava', 'Montevideo', 'Villa María'];
 export const SLAMS = ['australia', 'rolandgarros', 'wimbledon', 'usopen'], MILES = CALENDARIO.filter((x) => x.cat === 'mil').map((x) => x.id);
+/** Los que se juegan bajo techo. */
+export const TECHADOS = ['montpellier', 'roterdam', 'dallas', 'estocolmo', 'lyon', 'almaty', 'viena', 'basilea', 'paris', 'bruselas', 'finales', 'paises'];
+/** Cuanta gente cabe, mas o menos, en cada cancha con estadio, de la central hacia abajo. Las que siguen son las numeradas. */
+export const AFORO: Record<string, number[]> = {
+  brisbane: [5500], hongkong: [3600], adelaida: [6000], auckland: [3500], australia: [15000, 10000, 7500], montpellier: [7500], roterdam: [10500], dallas: [6000], buenosaires: [5500], rio: [6200], doha: [7000], delray: [8200], dubai: [5000], acapulco: [10000], santiago: [5300],
+  indianwells: [16100, 8000], miami: [13800, 5000], houston: [3000], bucarest: [5000], marrakech: [3500], montecarlo: [10200, 2000], barcelona: [7800], munich: [6500], madrid: [12400, 2900], roma: [10400, 7000], hamburgo: [10000], ginebra: [3700], rolandgarros: [15000, 10000, 5000],
+  stuttgart: [6500], hertogenbosch: [5000], queens: [10000], halle: [11500], mallorca: [4000], eastbourne: [8000], wimbledon: [15000, 12300, 4000], gstaad: [4500], bastad: [4300], umag: [4000], kitzbuhel: [5400], estoril: [3500],
+  washington: [7500], loscabos: [3500], canada: [11700, 4300], cincinnati: [12000, 5000], winston: [3500], usopen: [23800, 14000, 8100], chengdu: [6000], hangzhou: [8000], tokio: [10000], pekin: [15000, 10000], shanghai: [15000, 5000],
+  estocolmo: [5000], lyon: [11000], almaty: [5900], viena: [9000], basilea: [9000], paris: [17500, 4000], bruselas: [12000], finales: [13500], paises: [11000],
+};
 export const VIENTO: Record<string, number> = { indianwells: 4.5, miami: 4, usopen: 3.5, australia: 3, santiago: 3, loscabos: 3, eastbourne: 4.5, estoril: 4 };

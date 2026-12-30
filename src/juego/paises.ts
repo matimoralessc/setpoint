@@ -1,5 +1,5 @@
 import type { Superficie } from '../sim/pelota';
-import { COPA } from './calendario';
+import { casaDe, ciudadDe, COPA } from './calendario';
 import { borrar, escribir, leer } from './guardado';
 import { RETIRADOS } from './inscritos';
 import { ficha } from './jugadores';
@@ -27,9 +27,9 @@ export const rivalDe = (c: Copa, l: Llave) => (l.a === c.pais ? l.b : l.a);
 export const cuenta = (l: Llave): [number, number] => [0, 1].map((k) => l.partidos.filter((p) => p.g === (k ? p.b : p.a)).length) as [number, number];
 export const miCuenta = (c: Copa, l: Llave): [mia: number, suya: number] => { const [a, b] = cuenta(l); return l.a === c.pais ? [a, b] : [b, a]; };
 const mejorPiso = (pais: string, l: boolean) => PISOS.map((s) => [equipo(pais, l).slice(0, 3).reduce((t, id) => t + enSuPiso(id, s), 0), s] as const).sort((a, b) => b[0] - a[0])[0][1];
-export function sede(c: Copa, l: Llave): { sup: Superficie; donde: string; elijo: boolean } {
+export function sede(c: Copa, l: Llave): { sup: Superficie; donde: string; elijo: boolean; pais: string; ciudad: string } {
   const r = c.rondas.length, mia = l.a === c.pais || l.b === c.pais, local = r > 2 ? '' : !mia ? l.a : r > 1 ? rivalDe(c, l) : c.pais;
-  return { sup: l.sup ?? (local ? mejorPiso(local, c.leyendas) : 'dura'), donde: !local ? 'en sede neutral' : local === c.pais ? 'en casa' : 'de visita', elijo: local === c.pais && !l.partidos.length };
+  const sup = l.sup ?? (local ? mejorPiso(local, c.leyendas) : 'dura'), casa = casaDe(local, sup); return { sup, donde: !local ? 'en sede neutral' : local === c.pais ? 'en casa' : 'de visita', elijo: local === c.pais && !l.partidos.length, pais: local, ciudad: !local ? 'Bolonia' : casa ? ciudadDe(casa) : '' };
 }
 export function elegirPiso(c: Copa, s: Superficie) { const l = miLlave(c); if (l && sede(c, l).elijo) l.sup = s; }
 const enCancha = (id: string, s: Superficie) => nivelBase(id) + enSuPiso(id, s), mejores = (pais: string, c: Copa, s: Superficie) => equipo(pais, c.leyendas).sort((a, b) => enCancha(b, s) - enCancha(a, s));
@@ -49,9 +49,9 @@ export function elegirHombre(c: Copa, l: Llave, id: string) { if (!esDobles(l)) 
 export function chanceDobles(mios: string[], suyos: string[], s: Superficie) { const f = (p: string[]) => p.reduce((t, id) => t + enCancha(id, s), 0) / p.length; return 1 / (1 + Math.exp(-0.9 * (f(mios) - f(suyos)))); }
 
 export function partido(c: Copa, a: string, b: string, l: Llave, alAnotar?: (gane: boolean, marcador: string) => void): Temporada {
-  const n = RONDA[c.rondas.length - 1], [x, y] = miCuenta(c, l), fin = n === 1 && x === 2 && y === 2, va = !x && !y ? '' : x === y ? `van ${x} a ${y}` : x > y ? `ganas ${x} a ${y}` : `pierdes ${x} a ${y}`;
+  const s = sede(c, l), n = RONDA[c.rondas.length - 1], [x, y] = miCuenta(c, l), fin = n === 1 && x === 2 && y === 2, va = !x && !y ? '' : x === y ? `van ${x} a ${y}` : x > y ? `ganas ${x} a ${y}` : `pierdes ${x} a ${y}`;
   return { v: 2, s: true, yo: a, ano: 2027, n: 0, semilla: c.semilla, suerte: c.semilla, games: c.games, sets: c.sets, antes: {}, ahora: {}, puestos: {}, hice: {}, ganados: 0, perdidos: 0, titulos: [], mejor: 9999, historia: [],
-    copa: { ...COPA, sup: sede(c, l).sup }, ronda: [`punto ${l.partidos.length + 1} de ${PUNTOS.length}`, va].filter(Boolean).join(', '), cuadro: [Array.from({ length: n === 1 && !fin ? 2 : n }, (_, i) => (i ? { a: '', b: '' } : { a, b }))], alAnotar };
+    copa: { ...COPA, sup: s.sup, pais: s.pais, lugar: s.ciudad }, ronda: [`punto ${l.partidos.length + 1} de ${PUNTOS.length}`, va].filter(Boolean).join(', '), cuadro: [Array.from({ length: n === 1 && !fin ? 2 : n }, (_, i) => (i ? { a: '', b: '' } : { a, b }))], alAnotar };
 }
 function simular(c: Copa, l: Llave, x: string[], y: string[]): Punto {
   const p: Punto = { a: x[0], b: y[0] }, s = sede(c, l).sup; if (x[1] && y[1]) { const q = chanceDobles(x, y, s), gana = azar(c) < q; p.a2 = x[1]; p.b2 = y[1]; p.marcador = inventar(partido(c, p.a, p.b, l), p, gana ? p.a : p.b, q); } else p.marcador = inventar(partido(c, p.a, p.b, l), p); return p;

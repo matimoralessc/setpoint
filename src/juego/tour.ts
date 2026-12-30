@@ -38,7 +38,8 @@ export const chance = (e: Temporada, a: string, b: string, x: Pick<Torneo, 'cat'
 
 export interface Fila { id: string; puntos: number; sube: number; puesto: number }
 const CONTAR = [...Object.keys(POR).filter((id) => id !== 'finales'), ...SEMANAS.map((_, i) => `ch${i}`)];
-const enCarrera = (e: Temporada) => { const l = e.fuera ? [...ORDEN.filter((id) => !e.fuera!.includes(id)), ...Object.keys(e.nuevos ?? {})] : ORDEN; return l.includes(e.yo) ? l : [...l, e.yo]; };
+const vuelven = (e: Temporada) => (e.c || e.s ? [] : RETIRADOS.filter((id) => id !== e.yo));
+const enCarrera = (e: Temporada) => { const l = [...(e.fuera ? [...ORDEN.filter((id) => !e.fuera!.includes(id)), ...Object.keys(e.nuevos ?? {})] : ORDEN), ...vuelven(e)]; return l.includes(e.yo) ? l : [...l, e.yo]; };
 function contar(e: Temporada, de: (t: string) => Record<string, number> | undefined) {
   const l: Record<string, number[]> = {}, van = enCarrera(e); for (const id of van) l[id] = []; for (const t of CONTAR) { const x = de(t); if (x) for (const id in x) l[id]?.push(x[id]); }
   const fin = de('finales') ?? {}, aj = de('aj') ?? {}, o = van.map((id) => ({ id, puntos: sumar(l[id], fin[id], aj[id]) })); return o.sort((a, b) => b.puntos - a.puntos || (a.id === e.yo ? 1 : b.id === e.yo ? -1 : (e.puestos[a.id] ?? 999) - (e.puestos[b.id] ?? 999)));
@@ -115,28 +116,29 @@ function jugarSolo(e: Temporada, x: Torneo, ids: string[], sello: Record<string,
 const ausente = (e: Temporada, id: string) => suerteDe(`${e.suerte}|${id}|${e.ano}|${Math.floor(e.n / 3)}`) < 0.05;
 const ganas = (e: Temporada, id: string, x: Torneo, i: number) => (e.antes[x.id]?.[id] !== undefined ? 1.1 : 0) + (F[id].pais === x.pais ? 0.5 : 0) + 2 * enSuPiso(id, x.sup) + (x.cat === 'quinientos' ? (i < 40 ? 0.35 : 0.1) : i < 12 ? -0.5 : 0) + dado(e) * 0.9;
 const minimo = (i: number) => (i < 5 ? 1.35 : i < 12 ? 1.2 : i < 30 ? 1.05 : i < 60 ? 0.95 : 0.8);
-const CUPO: Record<number, [directos: number, invitados: number]> = { 128: [104, 8], 96: [79, 5], 56: [45, 4], 48: [40, 4], 32: [25, 3], 28: [21, 3], 8: [8, 0] };
+const CUPO: Record<number, [directos: number, invitados: number, vuelven: number]> = { 128: [104, 8, 5], 96: [79, 5, 3], 56: [45, 4, 2], 48: [40, 4, 2], 32: [25, 3, 2], 28: [21, 3, 1], 8: [8, 0, 0] };
 interface Nomina { ids: string[]; sello: Record<string, string> }
 function repartir(e: Temporada, voy?: string): { listas: Record<string, Nomina>; libres: string[] } {
-  const sem = semana(e), r = ranking(e), lugar = new Map(r.map((x, i) => [x.id, i])), otros = r.map((x) => x.id).filter((id) => id !== e.yo), sanos = otros.filter((id) => !ausente(e, id)), listas: Record<string, Nomina> = {}, quiere: Record<string, string[]> = {}, usados = new Set<string>([e.yo]);
+  const sem = semana(e), r = ranking(e), lugar = new Map(r.map((x, i) => [x.id, i])), otros = r.map((x) => x.id).filter((id) => id !== e.yo), sanos = otros.filter((id) => !ausente(e, id)), listas: Record<string, Nomina> = {}, quiere: Record<string, string[]> = {}, usados = new Set<string>([e.yo]), viejos = vuelven(e), activo = (id: string) => !viejos.includes(id);
   const orden = (id: string) => lugar.get(id) ?? 200 - Math.round(60 * (nivelBase(id) + 2.1)), porOrden = (a: string, b: string) => orden(a) - orden(b); for (const x of sem) quiere[x.id] = x.id === voy ? [e.yo] : [];
-  if (sem[0].cat === 'finales') { const ocho = aTurin(e).filter((id) => id !== e.yo || voy), m = turin(e).map((x) => x.id).filter((id) => !ocho.includes(id) && id !== e.yo); while (ocho.length < 8) ocho.push(m.shift() ?? otros.find((id) => !ocho.includes(id))!); return { listas: { finales: { ids: ocho, sello: Object.fromEntries(ocho.map((id, i) => [id, `${i + 1}`])) } }, libres: otros.filter((id) => !ocho.includes(id)) }; }
+  if (sem[0].cat === 'finales') { const ocho = aTurin(e).filter((id) => id !== e.yo || voy), m = turin(e).map((x) => x.id).filter((id) => !ocho.includes(id) && id !== e.yo); while (ocho.length < 8) ocho.push(m.shift() ?? otros.find((id) => !ocho.includes(id))!); return { listas: { finales: { ids: ocho, sello: Object.fromEntries(ocho.map((id, i) => [id, `${i + 1}`])) } }, libres: otros.filter((id) => activo(id) && !ocho.includes(id)) }; }
   sanos.forEach((id, i) => {
     if (sem[0].cat === 'slam' || sem[0].cat === 'mil') { const viejo = (REAL[id]?.edad ?? 25) + e.ano - 2027; if (sem[0].cat === 'slam' || dado(e) > (viejo > 35 ? 0.4 : 0.05)) quiere[sem[0].id].push(id); return; }
     const m = sem.map((x) => [ganas(e, id, x, i), x.id] as const).sort((a, b) => b[0] - a[0])[0]; if (m[0] >= minimo(i)) quiere[m[1]].push(id);
   });
   const inventados = libresDeRanking(e);
   for (const x of [...sem].sort((a, b) => tablaDe(b)[0] - tablaDe(a)[0])) {
-    const [dir, inv] = CUPO[x.tam], l = quiere[x.id].sort(porOrden), sello: Record<string, string> = {}, libre = (id: string) => !usados.has(id), van = l.filter((id) => id === e.yo || libre(id)).slice(0, dir), pon = (id: string, s?: string) => { van.push(id); usados.add(id); if (s) sello[id] = s; };
+    const [dir, inv, vueltas] = CUPO[x.tam], l = quiere[x.id].sort(porOrden), sello: Record<string, string> = {}, libre = (id: string) => !usados.has(id), van = l.filter((id) => id === e.yo || libre(id)).slice(0, dir), pon = (id: string, s?: string) => { van.push(id); usados.add(id); if (s) sello[id] = s; };
     van.forEach((id) => usados.add(id)); if (x.id === voy && !van.includes(e.yo)) { van.push(e.yo); sello[e.yo] = 'WC'; }
-    const quietos = sanos.filter((id) => libre(id) && !Object.values(quiere).some((q) => q.includes(id))).slice(15).sort((a, b) => orden(a) - orden(b) + (dado(e) - 0.5) * 70); while (van.length < dir && quietos.length) pon(quietos.shift()!); const base = van.length;
-    for (const id of [...sanos, ...inventados].filter((id) => libre(id) && F[id].pais === x.pais).slice(0, inv)) pon(id, 'WC');
-    const bolsa = [...l, ...sanos.slice(55), ...inventados].filter((id, i, a) => libre(id) && a.indexOf(id) === i).map((id) => [id, orden(id) + dado(e) * 90] as const).sort((a, b) => a[1] - b[1]).map((y) => y[0]);
+    const quietos = sanos.filter((id) => activo(id) && libre(id) && !Object.values(quiere).some((q) => q.includes(id))).slice(15).sort((a, b) => orden(a) - orden(b) + (dado(e) - 0.5) * 70); while (van.length < dir && quietos.length) pon(quietos.shift()!); const base = van.length;
+    for (const [, id] of viejos.filter((id) => libre(id) && l.includes(id)).map((id) => [nivelBase(id) + 2 * enSuPiso(id, x.sup) + (F[id].pais === x.pais ? 1.5 : 0) + dado(e), id] as const).sort((a, b) => b[0] - a[0]).slice(0, vueltas)) pon(id, 'WC');
+    for (const id of [...sanos, ...inventados].filter((id) => activo(id) && libre(id) && F[id].pais === x.pais).slice(0, base + inv - van.length)) pon(id, 'WC');
+    const bolsa = [...l, ...sanos.slice(55), ...inventados].filter((id, i, a) => activo(id) && libre(id) && a.indexOf(id) === i).map((id) => [id, orden(id) + dado(e) * 90] as const).sort((a, b) => a[1] - b[1]).map((y) => y[0]);
     while (van.length < x.tam && bolsa.length) pon(bolsa.shift()!, van.length < base + inv && dado(e) < 0.5 ? 'WC' : 'Q');
-    for (const id of otros) { if (van.length >= x.tam) break; if (libre(id)) pon(id, 'Q'); }
+    for (const id of otros) { if (van.length >= x.tam) break; if (activo(id) && libre(id)) pon(id, 'Q'); }
     van.sort(porOrden); van.slice(0, SIEMBRA[x.tam]).forEach((id, i) => (sello[id] = `${i + 1}`)); listas[x.id] = { ids: van, sello };
   }
-  return { listas, libres: sanos.filter((id) => !usados.has(id)) };
+  return { listas, libres: sanos.filter((id) => activo(id) && !usados.has(id)) };
 }
 const libresDeRanking = (e: Temporada) => INVENTADOS.map((j) => j.id).filter((id) => id !== e.yo && !e.nuevos?.[id]);
 const NIVELES = [[125, -0.25], [100, -0.4], [75, -0.6], [50, -0.85]], POR_RONDA = [0, 0.07, 0.14, 0.25, 0.5, 1];
@@ -147,7 +149,7 @@ function menores(e: Temporada, libres: string[], fuera: string[]) {
 }
 function rivalesMenores(e: Temporada): string[] {
   const inv = libresDeRanking(e).sort((a, b) => nivelBase(b) - nivelBase(a)); if (e.menor === 'futuro') return mezclar(e, inv.slice(Math.min(16, inv.length - 10))).slice(0, 7);
-  const r = ranking(e).filter((x) => x.id !== e.yo && x.puesto > 100 && !ausente(e, x.id)).map((x) => x.id), usa = new Set(Object.values(e.aparte ?? {}).flatMap((p) => Object.keys(p))); return [...mezclar(e, r.filter((id) => !usa.has(id))).slice(0, 7), ...mezclar(e, inv.slice(0, 22))].slice(0, 15).sort((a, b) => nivelBase(b) - nivelBase(a));
+  const r = ranking(e).filter((x) => x.id !== e.yo && x.puesto > 100 && !vuelven(e).includes(x.id) && !ausente(e, x.id)).map((x) => x.id), usa = new Set(Object.values(e.aparte ?? {}).flatMap((p) => Object.keys(p))); return [...mezclar(e, r.filter((id) => !usa.has(id))).slice(0, 7), ...mezclar(e, inv.slice(0, 22))].slice(0, 15).sort((a, b) => nivelBase(b) - nivelBase(a));
 }
 
 export function inventar(e: Temporada, p: Partida, g?: string, c = chance(e, p.a, p.b, torneo(e))) {

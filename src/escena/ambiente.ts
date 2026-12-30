@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import type { Suelo } from '../cancha/suelo';
 
-export type Luz = 'atardecer' | 'dia' | 'noche';
+export type Luz = 'atardecer' | 'dia' | 'noche' | 'nublado' | 'interior';
 const L = {
   atardecer: { sol: [-0.72, 0.6, -0.5], c: '#ffb27a', i: 4.2, cielo: '#d9b4bd', piso: '#8a5a40', h: 1.5, hor: '#ffb469', med: '#e58f7d', cen: '#5c6ea6', disco: [-0.62, 0.17, -0.77], nube: '#ffc7a8', exp: 1.0 },
   dia: { sol: [-0.5, 0.95, -0.42], c: '#fff1d6', i: 4.0, cielo: '#cfe2ff', piso: '#7f8a58', h: 1.7, hor: '#cfe4f5', med: '#6fb0ec', cen: '#2468bd', disco: [-0.5, 0.95, -0.42], nube: '#ffffff', exp: 1.0 },
   noche: { sol: [0.3, 1, 0.42], c: '#eef4ff', i: 3.0, cielo: '#a9bbdf', piso: '#26402f', h: 1.25, hor: '#141f3b', med: '#0a1024', cen: '#04060f', disco: [0, -1, 0], nube: '#1b2442', exp: 1.05 },
+  nublado: { sol: [-0.42, 1, -0.36], c: '#f3f1ec', i: 2.5, cielo: '#e3e9f0', piso: '#7d846c', h: 2.35, hor: '#dfe4e8', med: '#bcc7d1', cen: '#8fa0b3', disco: [-0.42, 1, -0.36], nube: '#eef1f3', exp: 1.02 },
+  interior: { sol: [0.16, 1, 0.24], c: '#f5f7ff', i: 3.1, cielo: '#aeb9d2', piso: '#2b3440', h: 1.2, hor: '#0b0e14', med: '#07090d', cen: '#040507', disco: [0, -1, 0], nube: '#0b0e14', exp: 1.05 },
 } as const;
 
 export class Ambiente {
@@ -49,7 +51,8 @@ void main(){
 
   simple(si: boolean) { const s = this.sol.shadow, n = si ? 2048 : 4096; if (s.mapSize.x === n) return; s.mapSize.set(n, n); s.map?.dispose(); s.map = null; s.needsUpdate = true; }
 
-  poner(luz: Luz) {
+  /** Con lejos se corre la neblina: los cerros altos quedan a mas de 200 m. */
+  poner(luz: Luz, lejos = 420) {
     const l = L[luz];
     this.dirSol.fromArray(l.sol).normalize();
     this.sol.position.copy(this.dirSol).multiplyScalar(70);
@@ -57,11 +60,11 @@ void main(){
     this.hemi.color.set(l.cielo); this.hemi.groundColor.set(l.piso); this.hemi.intensity = l.h;
     this.u.uHor.value.set(l.hor); this.u.uMed.value.set(l.med); this.u.uCen.value.set(l.cen);
     this.u.uNube.value.set(l.nube); this.u.uDisco.value.fromArray(l.disco); this.u.uSolC.value.set(l.c);
-    this.u.uNoche.value = this.suelo.u.uNoche.value = luz === 'noche' ? 1 : 0;
+    this.u.uNoche.value = this.suelo.u.uNoche.value = luz === 'noche' || luz === 'interior' ? 1 : 0;
     this.suelo.u.uSol.value.copy(this.dirSol);
     this.suelo.u.uCielo.value.set(l.med).lerp(new THREE.Color(l.hor), 0.5);
     this.exposicion = l.exp;
-    this.escena.fog = new THREE.Fog(l.hor, 90, 420);
+    this.escena.fog = new THREE.Fog(l.hor, 90 + (lejos - 420) * 0.4, lejos);
     this.sol.shadow.needsUpdate = true;
   }
 }
