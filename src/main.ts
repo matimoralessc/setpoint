@@ -65,7 +65,7 @@ function ponerCancha(o: Pick<typeof ui.o, 'sup' | 'luz'> = elegido()) {
   r.toneMappingExposure = luz.exposicion; ponerSombra(luz.dirSol, l === 'noche' ? 0.34 : 0.4);
 }
 let figs: Figura[] = [], sombras: THREE.Mesh[][] = [[], []], quienes: string[] = [];
-const mia = (id: string) => { const c = enGira ? ui.gira?.c : undefined, f = ficha(id); return equipar(c ? fichaDeCarrera(f, c) : f, ui.o.ropa, ui.o.raqueta); };
+const mia = (id: string) => { const c = enGira ? ui.gira?.c : undefined, f = ficha(id); return equipar(c ? fichaDeCarrera(f, c) : f, ui.o.ropa, c ? 'propia' : ui.o.raqueta); };
 const traje = (x: Ficha) => `${x.id} ${x.camiseta}${x.short}${x.raqueta}`;
 function ponerFiguras(...fs: [Ficha, Ficha]) {
   fs.forEach((x, i) => {

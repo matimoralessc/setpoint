@@ -1,3 +1,4 @@
+import type { Carrera } from './carrera';
 import { CALENDARIO, POR, tablaDe, turnoDe } from './calendario';
 import { CIEN, PROTEGIDOS, RETIRADOS } from './inscritos';
 import { DE_PARTIDA, puntosReales, REAL } from './puntos';
@@ -18,7 +19,7 @@ export function convertir(v: any): Temporada | undefined {
   const pone = (o: Puntos, t: string, p: number, fase?: string) => { const m = menor(t, p, fase), k = m ? `ch${turnoDe(t)}` : t; if (!m && p >= tablaDe(POR[t])[0]) for (const id in o[t]) if (o[t][id] >= tablaDe(POR[t])[0] - (t === 'finales' ? 700 : 0)) o[t][id] = tablaDe(POR[t])[1]; (o[k] ??= {})[yo] = p; if (fase && o === ahora) hice[k] = fase.replace('Semis', 'Semifinal'); };
   for (const t of VIEJO) { const a = v.antes?.[t]?.[yo], b = v.ahora?.[t]?.[yo]; if (a !== undefined && POR[t]) pone(antes, t, a); if (pasados.has(t)) { ahora[t] = { ...antes[t] }; delete ahora[t][yo]; if (b !== undefined) pone(ahora, t, b, v.c ? v.c.hice?.[t] : FASE[[2000, 1000, 500, 250, 1500].includes(b) ? 0 : tablaDe(POR[t]).indexOf(b)]); viejo[t] = b ?? 0; } else viejo[t] = a ?? 0; }
   for (const t of pasados) ahora[t] ??= Object.fromEntries(Object.entries(antes[t] ?? {}).filter(([id]) => id !== yo)); for (let i = 0; i < n + (v.listo ? 1 : 0); i++) { const k = `ch${i}`; ahora[k] = { ...Object.fromEntries(Object.entries(antes[k] ?? {}).filter(([id]) => id !== yo)), ...ahora[k] }; }
-  const e: Temporada = { ...base, antes, ahora, hice, listo: v.listo, ...(v.cuadro ? { donde, cuadro: v.cuadro, menor: v.menor } : {}), ...(v.c ? { c: { quien: yo, notas: v.c.notas, xp: v.c.xp } } : {}) };
+  const e: Temporada = { ...base, antes, ahora, hice, listo: v.listo, ...(v.cuadro ? { donde, cuadro: v.cuadro, menor: v.menor } : {}), ...(v.c ? { c: { quien: yo, notas: v.c.notas, xp: v.c.xp } as Carrera } : {}) };
   const lo = (t: string) => (ahora[t] ?? antes[t])?.[yo], claves = [...new Set([...Object.keys(antes), ...Object.keys(ahora)])], suma = sumar(claves.filter((t) => t !== 'finales' && t !== 'aj').map((t) => lo(t) ?? 0), lo('finales'));
   if (parte ? total(viejo) > suma : total(viejo) !== suma) (antes.aj ??= {})[yo] = (parte && REAL[yo] ? antes.aj[yo] ?? 0 : 0) + total(viejo) - suma; return e;
 }
