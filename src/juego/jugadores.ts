@@ -77,9 +77,14 @@ export const JUGADORES: Ficha[] = [
   j(['jugador24', 'Jugador 24', 'CHI', 0, 2, 185, 2024, 0.056, 0.046, 0.63, 0.72, 0.49], [0.7, 0.72, 0.68, 0.25, 0.2, 0.8], ['driveCruzado', 'driveInvertido'], { piel: P.moreno, pelo: '#1f1611', camiseta: '#e9e4d6', short: '#8f2f35', gorro: '#8f2f35', diseno: 5, camiseta2: '#8f2f35', munequera: '#e9e4d6', zapatilla: '#8f2f35', zapatilla2: '#e9e4d6', peinado: 'corto' }),
 ];
 const TELAS = ['#d8483c', '#2f7d5b', '#f0b429', '#3b5bb5', '#7a3f8f', '#e9e9e4', '#1d8a99', '#c65f2a'], PELOS = ['#1d1511', '#33241a', '#7d5c36', '#a8522a', '#c9a86a'], PIELES = [P.claro, P.medio, P.moreno, P.oscuro], CORTES = ['corto', 'medio', 'rizado', 'copete'] as const;
+export const calidad = (i: number) => (i < 16 ? i / 15 : ((i * 7) % 32) / 31);
 export const INVENTADOS: Ficha[] = ([['Iván Retamales', 'CHI'], ['Bruno Salvatierra', 'ARG'], ['Caio Montenegro', 'BRA'], ['Pietro Lombardi', 'ITA'], ['Jonas Brandt', 'GER'], ['Tyler Brennan', 'USA'], ['Alexis Karras', 'GRE'], ['Harry Whitcombe', 'GBR'], ['Mateo Quiroga', 'ARG'],
-  ['Marko Jelavić', 'SRB'], ['Felix Hohenberg', 'AUT'], ['Kasper Nygaard', 'NOR'], ['Unai Berasategi', 'ESP'], ['Dmitri Volkonski', 'RUS'], ['Lachlan Moore', 'AUS'], ['Loris Zurbriggen', 'SUI']] as const).map(([n, pais], i) => {
-  const q = i / 15, v = (k: number) => ((i * k) % 7) / 7, e = (a: number, k: number) => Math.min(1, a + 0.16 * q + 0.18 * v(k));
+  ['Marko Jelavić', 'SRB'], ['Felix Hohenberg', 'AUT'], ['Kasper Nygaard', 'NOR'], ['Unai Berasategi', 'ESP'], ['Dmitri Volkonski', 'RUS'], ['Lachlan Moore', 'AUS'], ['Loris Zurbriggen', 'SUI'], ['Nahuel Echeverri', 'ARG'], ['Thibault Marchandeau', 'FRA'],
+  ['Enzo Carpentras', 'FRA'], ['Guilherme Prates', 'BRA'], ['Hiroki Tanemura', 'JPN'], ['Kenta Morisaki', 'JPN'], ['Owen Fairbairn', 'GBR'], ['Callum Ridgeway', 'AUS'], ['Derek Hollins', 'USA'], ['Marcus Whitfield', 'USA'], ['Zsombor Halmágyi', 'HUN'],
+  ['Vojtěch Drahota', 'CZE'], ['Krzysztof Walicki', 'POL'], ['Andrei Melnikov', 'RUS'], ['Luka Tomašek', 'CRO'], ['Nikola Radenković', 'SRB'], ['Sander Vermeiren', 'BEL'], ['Joost Dijkhuizen', 'NED'], ['Tobias Rauscher', 'AUT'], ['Lennart Vossberg', 'GER'],
+  ['Gianmarco Belforte', 'ITA'], ['Davide Ronchetti', 'ITA'], ['Iker Arrizabala', 'ESP'], ['Hugo Casanueva', 'ESP'], ['Tiago Bragança', 'POR'], ['Stelian Petkov', 'BUL'], ['Aleksi Rantanen', 'FIN'], ['Mikkel Thorsen', 'DEN'], ['Étienne Boisclair', 'CAN'],
+  ['Wei Lingfeng', 'CHN'], ['Thabo Nkosana', 'RSA'], ['Benjamín Arriagada', 'CHI']] as const).map(([n, pais], i) => {
+  const q = calidad(i), v = (k: number) => ((i * k) % 7) / 7, e = (a: number, k: number) => Math.min(1, a + 0.16 * q + 0.18 * v(k));
   return j([`inv${i}`, n, pais, i % 6 === 4 ? 1 : 0, i % 5 === 2 ? 1 : 2, 178 + ((i * 5) % 18), 0, 0.03 + 0.04 * v(3), 0.05, 0.58 + 0.03 * q, 0.64 + 0.06 * q, 0.47 + 0.04 * q], [e(0.5, 3), e(0.45, 2), e(0.42, 5), e(0.2, 4), e(0.15, 6), e(0.45, 5)], [(['driveCruzado', 'revesParalelo', 'saque', 'cortado'] as Arma[])[i % 4]],
     { piel: PIELES[(i * 3) % 4], pelo: PELOS[(i * 2) % 5], camiseta: TELAS[i % 8], camiseta2: B, short: i % 3 ? '#1b2233' : B, diseno: i % 5, peinado: CORTES[i % 4], raqueta: TELAS[(i + 3) % 8], ...(i % 4 === 1 ? { gorro: TELAS[(i + 5) % 8] } : i % 4 === 3 ? { vincha: B } : {}) });
 });

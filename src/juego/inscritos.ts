@@ -108,7 +108,6 @@ export const FILAS: Fila[] = [
 ];
 export const CIEN = 'jugador4 jugador2 jugador1 jugador7 jugador5 jugador25 jugador26 jugador27 jugador8 jugador28 jugador13 jugador3 jugador29 jugador30 jugador31 jugador32 jugador33 jugador19 jugador34 jugador35 jugador36 jugador37 jugador38 jugador39 jugador40 jugador41 jugador6 jugador42 jugador43 jugador44 jugador22 jugador45 jugador46 jugador47 jugador48 jugador9 jugador49 jugador50 jugador51 jugador52 jugador53 jugador54 jugador55 jugador56 jugador57 jugador12 jugador58 jugador59 jugador60 jugador61 jugador62 jugador63 jugador64 jugador65 jugador66 jugador67 jugador68 jugador69 jugador70 jugador71 jugador72 jugador73 jugador74 jugador75 jugador76 jugador77 jugador78 jugador79 jugador80 jugador81 jugador82 jugador83 jugador84 jugador85 jugador86 jugador87 jugador88 jugador89 jugador90 jugador91 jugador92 jugador93 jugador94 jugador95 jugador96 jugador97 jugador98 jugador99 jugador100 jugador101 jugador102 jugador103 jugador104 jugador105 jugador106 jugador107 jugador108 jugador109 jugador110 jugador111'.split(' ');
 export const PROTEGIDOS = ['jugador113', 'jugador114', 'jugador115', 'jugador116'];
-export const QUALY = 'jugador112 jugador117 jugador118 jugador119 jugador120 jugador121 jugador122 jugador123 jugador124 jugador125 jugador126 jugador127 jugador128 jugador16 jugador23 jugador24'.split(' ');
 export const RETIRADOS = ['jugador11', 'jugador10', 'jugador17', 'jugador18', 'jugador14', 'jugador15', 'jugador20', 'jugador21'];
 
 const lim = (x: number) => Math.round(Math.min(96, Math.max(48, x)));

@@ -1,25 +1,21 @@
 import { ATR, type Atributos } from './atributos';
 import type { Ficha } from './jugadores';
-export type Menor = 'challenger' | 'futuro';
-export interface Carrera { notas: Atributos; xp: number; hice: Record<string, string>; mejor: number }
+export interface Carrera { quien: string; notas: Atributos; xp: number }
 export const INICIO: Atributos = { derecha: 62, reves: 54, saque: 60, resto: 54, volea: 54, slice: 50, toque: 52, piernas: 60, fondo: 56, mente: 55 };
 export const TOPE = 99;
-export const CORTE = { slam: 110, mil: 70, quinientos: 90, doscientos: 150, finales: 8, challenger: 500, futuro: 9999 };
-const CURVA: [puntos: number, puesto: number][] = [[0, 900], [3, 780], [16, 640], [25, 590], [60, 480], [120, 380], [200, 290], [300, 215], [450, 150], [600, 110], [800, 80], [1000, 60], [1300, 42], [1700, 28], [2500, 16], [3500, 9], [5000, 5], [7500, 3], [10000, 1]];
-export function puestoDelMundo(puntos: number, entreLosMejores: number) {
-  if (entreLosMejores === 1) return 1; let i = 1; while (i < CURVA.length - 1 && CURVA[i][0] < puntos) i++;
-  const [a, x] = CURVA[i - 1], [b, y] = CURVA[i], u = Math.min(1, Math.max(0, (puntos - a) / (b - a))); return Math.max(entreLosMejores, Math.round(x + (y - x) * u));
-}
 export const costo = (n: number) => (n < 70 ? 1 : n < 80 ? 2 : n < 90 ? 3 : 4);
 export function mejorar(c: Carrera, k: keyof Atributos) { const p = costo(c.notas[k]); if (c.notas[k] >= TOPE || c.xp < p) return false; c.xp -= p; c.notas[k]++; return true; }
-export const MIOS: Record<string, number[]> = { slam: [2000, 1200, 600, 200, 50], mil: [1000, 500, 220, 90, 25], quinientos: [500, 250, 110, 45, 15], doscientos: [250, 120, 50, 15], finales: [1500, 800, 400, 100] };
 export const GANA: Record<string, number> = { futuro: 2, challenger: 3, doscientos: 5, quinientos: 5, mil: 6, slam: 8, finales: 8 };
-export const nuevaCarrera = (): Carrera => ({ notas: { ...INICIO }, xp: 4, hice: {}, mejor: 900 });
+const BASE: Record<string, Atributos> = Object.fromEntries(Object.entries(ATR).map(([id, n]) => [id, { ...n }]));
+export const nuevaCarrera = (quien: string): Carrera => ({ quien, notas: { ...(quien === 'matias' ? INICIO : BASE[quien]) }, xp: 4 });
+const PESO: Atributos = { derecha: 1.3, reves: 1.1, saque: 1.5, resto: 1.2, volea: 0.5, slice: 0.4, toque: 0.5, piernas: 1.2, fondo: 1, mente: 1.1 }, CLAVES = Object.keys(PESO) as (keyof Atributos)[], TOTAL = CLAVES.reduce((s, k) => s + PESO[k], 0);
+const media = (n: Atributos) => CLAVES.reduce((s, k) => s + n[k] * PESO[k], 0) / TOTAL;
+export const crecio = (c: Carrera) => 0.115 * (media(c.notas) - media(BASE[c.quien]));
 
-const MIAS = { ...ATR.matias };
-export function ponerNotas(c?: Carrera) { Object.assign(ATR.matias, c?.notas ?? MIAS); }
+let puesto = '';
+export function ponerNotas(c?: Carrera) { if (puesto) Object.assign(ATR[puesto], BASE[puesto]); puesto = c?.quien ?? ''; if (c) Object.assign(ATR[c.quien], c.notas); }
 export function fichaDeCarrera(f: Ficha, c: Carrera): Ficha {
-  const n = c.notas, d = (k: keyof Atributos) => (n[k] - MIAS[k]) / 100, lim = (x: number) => Math.min(1, Math.max(0.2, x)), s = f.estilo;
+  const n = c.notas, b = BASE[c.quien], d = (k: keyof Atributos) => (n[k] - b[k]) / 100, lim = (x: number) => Math.min(1, Math.max(0.2, x)), s = f.estilo;
   return { ...f, ace: Math.max(0.02, f.ace + 0.2 * d('saque')), primero: f.primero + 0.25 * d('saque'), gana1: f.gana1 + 0.3 * d('saque'), gana2: f.gana2 + 0.3 * d('saque'),
     estilo: { potencia: lim(s.potencia + 0.9 * d('derecha')), efecto: lim(s.efecto + 0.5 * d('derecha')), seguridad: lim(s.seguridad + 0.5 * (d('derecha') + d('reves'))), red: s.red, cortado: s.cortado, piernas: lim(s.piernas + 1.1 * d('piernas')) } };
 }
