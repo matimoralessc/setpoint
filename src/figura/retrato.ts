@@ -14,7 +14,7 @@ interface Melena { x: [number, number]; y: [number, number]; z: [number, number]
 interface Mono { c: [number, number, number]; r: [number, number, number]; a: [number, number]; e: [number, number]; n: number }
 interface Visera { a: [number, number, number][]; o: [number, number, number][] }
 interface Coleta extends Melena { e?: number; q: [number, number]; r: [number, number, number, number][] }
-interface Ficha { ojos: [number, number, number, number][]; el: number; piel: string; me?: Mechas; nr?: number; b?: [number[], number[]]; vc?: string; vd?: string; nu?: Nudo; ma?: Melena; co?: Coleta; mo?: Mono; vi?: Visera; pr?: number; pi?: number; ar?: [number, number, number, number][] }
+interface Ficha { ojos: [number, number, number, number][]; el: number; piel: string; me?: Mechas; nr?: number; b?: [number[], number[]]; vc?: string; vd?: string; nu?: Nudo; ma?: Melena; co?: Coleta; mo?: Mono; vi?: Visera; pr?: number; pi?: number; cu?: number; ar?: [number, number, number, number][] }
 interface Meta { tir: Record<string, [number, number]>; n: number; nb: number; na: number; nr: number; sube: number[]; o: [number, number, number]; m: [number, number, number]; kn: number; j: Record<string, Ficha> }
 let M: Meta | undefined, D: Uint8Array, V: Uint16Array, W: Uint16Array, F: Int32Array, media: Int32Array;
 const entero = (n: string) => { const [o, k] = M!.tir[n], h = k / 2, r = new Int32Array(h); for (let i = 0; i < h; i++) { const z = D[o + i] | (D[o + h + i] << 8); r[i] = (z >>> 1) ^ -(z & 1); } return r; };
@@ -33,7 +33,7 @@ function suavizar(N: Float32Array) {
   for (let i = 0; i < N.length; i++) N[i] = N[i] * (1 - k) + A[i] * k; unir(N);
 }
 export function armarRetrato(a: Aspecto, banda: (y: number, z: number) => number): Rostro {
-  const k = a.cara ?? NORMAL, id = k.retrato!, f = M!.j[id], { nb, na, sube, o, m } = M!, nr = f.nr ?? M!.nr, d = suma(entero('x' + id)), P = new Float32Array(nb * 3), Q = new Float32Array(nb * 3), N = new Float32Array(nb * 3), B = puntos(), ne = (k.cuello ?? 1) - 1, p = [0, 0, 0], cenir = () => encuellar(p, ne, true);
+  const k = a.cara ?? NORMAL, id = k.retrato!, f = M!.j[id], { nb, na, sube, o, m } = M!, nr = f.nr ?? M!.nr, d = suma(entero('x' + id)), P = new Float32Array(nb * 3), Q = new Float32Array(nb * 3), N = new Float32Array(nb * 3), B = puntos(), ne = (k.cuello ?? 1) - 1, p = [0, 0, 0], cenir = () => { if (!f.cu) encuellar(p, ne, true); };
   for (let i = 0; i < nb; i++) { for (let e = 0; e < 3; e++) p[e] = P[i * 3 + e] = (media[e * nb + i] + d[e * nb + i]) / 1e4 + m[e]; cenir(); Q.set(p, i * 3); }
   const lo = suma(entero('l' + id)), rs = suma(entero('s' + id), na), gr = suma(entero('g' + id), na), tb = M!.tir['t' + id][0], tapado = (i: number) => (D[tb + (i >> 3)] >> (i & 7)) & 1, ult = sube.length - 1, fe = M!.tir['e' + id] && suma(entero('e' + id), na), alto = (j: number, i: number) => { if (fe) return fe[j * na + i] / 50; const l = lo[i] / 100; if (j <= ult) return l + sube[j]; const b = l + sube[ult]; return b + ((90 - b) * (j - ult)) / (nr - 1 - ult); };
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], qu: number[] = [], idx: number[] = [], cab: number[] = [], w = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), nn0 = new THREE.Vector3();
