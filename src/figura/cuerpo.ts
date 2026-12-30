@@ -216,7 +216,7 @@ export function crearCuerpo(a: Aspecto) {
     else if (a.vincha && !casco.propio) toalla(cenir(casco.radio, pl.banda / 1000, 0.0066), a.vincha, 'cabeza');
     for (const l of ['I', 'D'] as const) { const m = munequera(l); if (m && !nuevo) toalla(anillo(0.029, 0.0345, 0.062, 0.0065).translate(REPOSO[`cod${l}`][1], estira(1.022), REPOSO[`cod${l}`][3]), m, `cod${l}`); }
     if (a.vincha && a.nudo && !casco.propio) { const at = casco.radio(Math.PI, 0) + 0.008, y = bandaY(-at); toalla(new THREE.SphereGeometry(0.013, 8, 6).scale(1.1, 1, 0.8).translate(0, y, -at), a.vincha, 'cabeza'); for (const [s, lar] of [[-1, 0.085], [1, 0.07]]) { const c = cinta(s, lar).translate(0, -1.77, 0.112).rotateY(s * 0.8).translate(0, y, -at - 0.004); toalla(c, a.vincha, 'cabeza'); const o = c.clone(); o.index!.array.reverse(); o.computeVertexNormals(); toalla(o, a.vincha, 'cabeza'); } }
-    if (a.polo) toalla(solapa(gordo).translate(0, -BAJA, 0.012).scale(0.92, 1, 0.92).translate(0, 0, -0.012), a.cuello ?? a.camiseta, 'pecho');
+    if (a.polo && !nuevo) toalla(solapa(gordo).translate(0, -BAJA, 0.012).scale(0.92, 1, 0.92).translate(0, 0, -0.012), a.cuello ?? a.camiseta, 'pecho');
     if (r.length) { const t = mergeGeometries(r.map((x) => { x.deleteAttribute('uv'); return x.index ? x.toNonIndexed() : x; })); poner(t, toallaMat()); }
   }
   return { raiz, h, punta, mallas, esq, abre, mueve, aprieta, cap };
