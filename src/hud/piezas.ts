@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const AMARILLO = '#ddf247', CREMA = '#f4f7fb', CLARO = '#edf3ec', TINTA = '#12291f';
+export const AMARILLO = '#ddf247', CREMA = '#f4f7fb';
 export const plano = (w: number, h: number, mat: THREE.Material) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
 export function lienzo(w: number, h: number, k = 3) {
   const c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k); const x = c.getContext('2d')!; x.scale(k, k);

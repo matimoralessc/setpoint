@@ -12,8 +12,8 @@ export class Hud {
   rapido = false; private escena = new THREE.Scene(); private cam = new THREE.OrthographicCamera(0, 1, 1, 0, -400, 400);
   private boton = new Boton(); private palanca = new Palanca(); private tablero = new Tablero(); private med = new Medidor(); private cortina = new Cortina();
   private W = 0; private H = 0; private el = (id: string) => document.getElementById(id)!; private ui = this.el('ui'); private golpe = this.el('golpe'); private base = this.el('base');
-  constructor(private r: THREE.WebGLRenderer) { this.escena.add(this.boton.pelota.malla, this.med.grupo, this.cortina.grupo); }
-  vestir(_marco: string, sup: string) { this.cortina.vestir(sup); }
+  constructor(private r: THREE.WebGLRenderer) { this.escena.add(this.boton.pelota.malla, this.med.grupo); }
+  vestir(_marco: string, _sup: string) {}
   sede(acento: string) { this.tablero.vestir(acento); }
   pasar(detalle = '') { this.cortina.pasar(detalle); }
   aliento(a: number, b: number) { this.tablero.aliento(a, b); }
@@ -30,7 +30,7 @@ export class Hud {
     const bt = document.body.classList.contains('bt'), clave = `${this.ui.className}${this.golpe.className.includes('oculto')}`; if (clave !== this.clave || (this.tM -= dt) < 0) { this.clave = clave; this.tM = 0.5; this.sG = this.sitio(this.golpe); this.sB = this.sitio(this.base); }
     const viendo = this.ui.classList.contains('viendo'), g = viendo || bt ? undefined : this.sG, b = viendo || bt ? undefined : this.sB, k = r.getPixelRatio();
     this.boton.pelota.malla.visible = !!g; if (g) this.boton.mover(g[0], H - g[1], g[2], v, dt, k); if (b) this.palanca.mover(b[0], b[1], b[2], v, dt);
-    this.med.grupo.visible = !viendo && !!this.sG; this.med.tic(dt); const pasa = this.cortina.tic(dt, W, H, k); if (!g && !pasa && !(this.med.grupo.visible && this.med.grupo.children.some((o) => o.visible))) return;
+    this.med.grupo.visible = !viendo && !!this.sG; this.med.tic(dt); this.cortina.tic(dt, W, H); if (!g && !(this.med.grupo.visible && this.med.grupo.children.some((o) => o.visible))) return;
     r.autoClear = false; r.render(this.escena, c); r.autoClear = true;
   }
 }

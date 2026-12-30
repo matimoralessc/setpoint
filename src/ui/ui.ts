@@ -66,6 +66,7 @@ const AJUSTES: [titulo: string, icono: Icono, lista: Op[]][] = [
 const MAQ: Op = ['nivel', 'Pelotas de la máquina', [['facil', 'Lentas'], ['medio', 'Medias'], ['dificil', 'Rápidas']]];
 const NOTA: Record<Nota, string> = { perfecto: 'Perfecto', temprano: 'Temprano', justo: 'Muy bien', bien: 'Bien', tarde: 'Tarde', nada: 'Mantén la pelota' };
 const MENOS = ['Dobles faltas', 'Errores no forzados'], CLAVE = ['Aces', 'Dobles faltas', 'Primer saque adentro', 'Winners', 'Errores no forzados', 'Quiebres', 'Puntos ganados'];
+const CLARO: Record<string, string> = { 'Puntos cortos, hasta 4 golpes': 'Puntos de hasta 4 golpes', 'Puntos medios, de 5 a 8': 'Puntos de 5 a 8 golpes', 'Puntos largos, 9 o más': 'Puntos de 9 o más' };
 type Filas = ReturnType<typeof tabla>;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const pct = (x: number) => `${(x * 100).toFixed(x < 0.2 ? 1 : 0).replace('.', ',')} %`;
@@ -97,7 +98,7 @@ export class UI {
 <div id="acc"><div id="vel"></div><div id="ejer" class="oculto"></div><button id="bchal" class="pl lima oculto"><strong></strong><span></span></button><button id="brepe" class="pl oculto"><i>${ICONO.repetir}</i>Repetición</button><button id="brompe" class="pl oculto">Romper raqueta</button></div>
 <button id="bpausa" aria-label="Pausa">${ICONO.pausa}</button><div id="fps"></div>
 <div id="repe" class="oculto"><div id="rtit">Repetición</div><div id="ojo"><strong></strong><span></span></div><p>Toca para seguir</p></div>
-<div id="velo"></div><div id="menu"></div><div id="pausa" class="oculto"></div><div id="paso" aria-hidden="true"><i></i></div><div id="gira"><i>${ICONO.telefono}</i>Gira el teléfono para jugar</div>`;
+<div id="velo"></div><div id="menu"></div><div id="pausa" class="oculto"></div><div id="telon" aria-hidden="true"><img alt="" src="${LOGO}" width="1200" height="248"><strong></strong>${bola('bola-telon')}</div><div id="paso" aria-hidden="true"><i></i></div><div id="gira"><i>${ICONO.telefono}</i>Gira el teléfono para jugar</div>`;
     $('bpausa').onclick = () => this.alPausar(); $('brepe').onclick = () => this.alRepetir(); $('brompe').onclick = () => this.alRomper(); $('bchal').onpointerdown = (e) => { e.stopPropagation(); this.alChallenge(); }; $('repe').onpointerdown = () => this.alSaltar();
     addEventListener('resize', () => this.lugar()); void document.fonts.load('700 20px "Barlow Condensed"').then(() => this.lugar()); this.medida(); this.inicio();
   }
@@ -182,7 +183,7 @@ export class UI {
     if (this.casa) { this.inicio(); return; }
     const m = $('menu'), v = this.vista; this.mostrar('menu'); if (v !== 'duo') { this.elegir(v); return; }
     const lado = (k: 'yo' | 'rival') => { const f = ficha(this.o[k]); return `<button class="lado ${k}" data-k="${k}" aria-label="Cambiar ${k === 'yo' ? 'tu jugador' : 'rival'}: ${f.nombre}"><small>${k === 'yo' ? 'Tú' : 'Rival'}</small><strong>${f.nombre}</strong><span><img alt="" src="${bandera(f.id)}">${PAIS[f.pais] ?? f.pais}</span><b>Cambiar</b></button>`; };
-    m.className = 'duo'; m.innerHTML = `${cab('dvol', 'Partido rápido')}${lado('yo')}${lado('rival')}<div class="barra-b">${this.fichas(MENU)}${grande('jugar', 'jugar', 'Jugar')}</div>`;
+    m.className = 'duo'; m.innerHTML = `<button id="dvol" class="vol">Volver</button>${lado('yo')}${lado('rival')}<div class="barra-b">${this.fichas(MENU)}${grande('jugar', 'jugar', 'Jugar')}</div>`;
     m.querySelectorAll<HTMLElement>('.lado').forEach((b) => (b.onclick = () => this.ver(b.dataset.k as 'yo' | 'rival'))); this.atar(m, MENU, () => this.menu());
     $('jugar').onclick = () => this.barrer(() => this.alJugar()); $('dvol').onclick = () => this.barrer(() => this.inicio(), true);
   }
@@ -208,23 +209,24 @@ export class UI {
       const e = ATR[f.id], hab = HABILIDAD[f.id];
       p.innerHTML = `<p class="hab"><b>${hab.nombre}.</b> ${hab.texto}.</p><div class="es">${(Object.keys(NOMBRE_ATR) as (keyof Atributos)[]).map((x) => `<span>${NOMBRE_ATR[x]}</span><b>${e[x]}</b><div class="barra"><i style="width:${e[x]}%"></i></div>`).join('')}</div>`; return;
     }
-    const ps = PISO_REAL[f.id], dato = (t: string, v: string) => `<div><span>${t}</span><b>${v}</b></div>`;
-    p.innerHTML = `${ps ? `<h4>Partidos que gana en cada cancha</h4><div class="pis">${(['Arcilla', 'Dura', 'Pasto'] as const).map((t, i) => `<div class="p${i}"><b>${Math.round(ps[i] as number)} %</b><span>${t}</span></div>`).join('')}</div>` : ''}<div class="nu">${dato('Primer saque adentro', pct(f.primero))}${dato('Puntos con saque directo', pct(f.ace))}${dato('Gana con el primer saque', pct(f.gana1))}${dato('Gana con el segundo saque', pct(f.gana2))}${dato('Estatura', `${f.altura.toFixed(2).replace('.', ',')} m`)}${dato('Mano', f.zurdo ? 'Zurdo' : 'Diestro')}${dato('Revés', f.reves === 1 ? 'A una mano' : 'A dos manos')}${dato('País', PAIS[f.pais] ?? f.pais)}</div>`;
+    const ps = PISO_REAL[f.id], dato = (t: string, v: number) => `<div><span>${t}</span><b>${pct(v)}</b></div>`;
+    p.innerHTML = `<p class="hab"><b>${f.zurdo ? 'Zurdo' : 'Diestro'}</b>, revés a ${f.reves === 1 ? 'una mano' : 'dos manos'}. ${PAIS[f.pais] ?? f.pais}, ${f.altura.toFixed(2).replace('.', ',')} m.</p><div class="nu">${dato('Primer saque adentro', f.primero)}${dato('Gana con el primer saque', f.gana1)}${dato('Gana con el segundo saque', f.gana2)}${dato('Saques directos', f.ace)}</div>${ps ? `<h4>Partidos que gana en cada cancha</h4><div class="pis">${(['Arcilla', 'Dura', 'Pasto'] as const).map((t, i) => `<div class="p${i}"><b>${Math.round(ps[i] as number)} %</b><span>${t}</span></div>`).join('')}</div>` : ''}`; this.largo(p);
   }
+  private largo(p: HTMLElement) { p.classList.toggle('largo', p.scrollHeight > p.clientHeight + 2); }
   private ropa(p: HTMLElement) {
     const o = this.o; p.innerHTML = `<div class="ropa" role="group" aria-label="Ropa">${ROPA.map((x) => `<button data-r="${x.id}" aria-pressed="${x.id === o.ropa}"><i style="${x.c ? `--a:${x.c.camiseta};--z:${x.c.short}` : '--a:#ffffff;--z:#c5d3c7'}"></i>${x.nombre}</button>`).join('')}</div><div class="raqs" role="group" aria-label="Raqueta">${RAQUETA.map((x) => `<button data-q="${x.id}" aria-pressed="${x.id === o.raqueta}" style="--a:${x.color ?? '#8fa196'}"><i></i><b>${x.nombre}</b><span>${x.texto}</span></button>`).join('')}</div>`;
-    p.querySelectorAll<HTMLElement>('button').forEach((b) => (b.onclick = () => { if (b.dataset.r) this.poner('ropa', b.dataset.r); else this.poner('raqueta', b.dataset.q!); const y = p.scrollTop; this.ropa(p); p.scrollTop = y; }));
+    p.querySelectorAll<HTMLElement>('button').forEach((b) => (b.onclick = () => { if (b.dataset.r) this.poner('ropa', b.dataset.r); else this.poner('raqueta', b.dataset.q!); const y = p.scrollTop; this.ropa(p); p.scrollTop = y; })); this.largo(p);
   }
 
   tablaStats(filas: Filas, n: [string, string]) { this.nums = filas; this.nombres = n; return this.stats(filas); }
   private stats(filas: Filas) {
-    const [a, b] = this.nombres.map((x) => partir(x)[1]); return `<div class="stats"><div class="nn"><b>${a}</b><b>${b}</b></div>${filas.map((f) => { const [x, y] = f.n, s = x + y, mas = f.t === 'Distancia corrida' || x === y ? -1 : x > y === !MENOS.includes(f.t) ? 0 : 1, c = (i: number) => (mas === i ? ' class="mas"' : ''), barra = (i: number) => `<i${c(i)} style="width:${s ? (f.n[i] / s) * 50 : 0}%"></i>`; return `<div><b${c(0)}>${f.v[0]}</b><span>${f.t}<u>${barra(0)}${barra(1)}</u></span><b${c(1)}>${f.v[1]}</b></div>`; }).join('')}</div>`;
+    const [a, b] = this.nombres.map((x) => partir(x)[1]); return `<div class="stats"><div class="nn"><b>${a}</b><b>${b}</b></div>${filas.map((f) => { const [x, y] = f.n, s = x + y, mas = f.t === 'Distancia corrida' || x === y ? -1 : x > y === !MENOS.includes(f.t) ? 0 : 1, c = (i: number) => (mas === i ? ' class="mas"' : ''), barra = (i: number) => `<i${c(i)} style="width:${s ? (f.n[i] / s) * 50 : 0}%"></i>`; return `<div><b${c(0)}>${f.v[0]}</b><span>${CLARO[f.t] ?? f.t}<u>${barra(0)}${barra(1)}</u></span><b${c(1)}>${f.v[1]}</b></div>`; }).join('')}</div>`;
   }
   private encima(clase: string, titulo: string, dentro = '') { const d = document.createElement('section'); d.className = `encima ${clase}`; d.innerHTML = `${cab('bvol', titulo)}${dentro}`; $('pausa').append(d); d.querySelector<HTMLElement>('#bvol')!.onclick = () => d.remove(); return d; }
   private numeros() { this.alStats(); this.encima('numeros', 'Estadísticas', `<div class="par">${this.stats(this.nums.slice(0, 8))}${this.stats(this.nums.slice(8))}</div>`); }
   private como() {
     const c = (t: string, x: string, d: string) => `<div><div class="dib">${d}</div><h3>${t}</h3><p>${x}</p></div>`, f = (id: string, baja = '') => `<span><img alt="" src="${bandera(id)}">${nom(id)}<s class="${baja}"></s></span>`;
-    this.encima('como', 'Cómo se juega', `<div class="pasos">${c('Muévete', 'Lleva la palanca al borde para correr. Al pegar, apunta hacia donde la tengas.', '<div class="palo ap corre"><i></i><b></b></div>')}${c('Pega a tiempo', 'Mantén la pelota cuando viene hacia ti. Suéltala cuando la barra esté en <b>verde</b>.', ARCO)}${c('Elige el golpe', 'Desliza la pelota o toca el golpe que quieres. Sin deslizar, sale plano.', `<div class="rueda">${RUEDA}${bola('bola-como')}</div>`)}${c('Cuida la energía', 'Es la línea <b>verde</b> bajo tu nombre. Correr la gasta. Si se acaba, fallas más.', `<div class="mini">${f(this.o.yo)}${f(this.o.rival, 'bajo')}</div>`)}</div>`);
+    this.encima('como', 'Cómo se juega', `<div class="pasos">${c('Muévete', 'Lleva la palanca al borde para correr. Al pegar, apunta hacia donde la tengas.', '<div class="palo ap corre"><i></i><b></b></div>')}${c('Pega a tiempo', 'Mantén la pelota cuando viene hacia ti. Suéltala cuando la barra esté en <b>verde</b>.', ARCO)}${c('Elige el golpe', 'Desliza la pelota o toca el golpe que quieres. Sin deslizar, sale plano.', `<div class="rueda">${RUEDA}${bola('bola-como')}</div>`)}${c('Tu energía', 'Es la línea <b>verde</b> bajo tu nombre. Correr la gasta. Si se acaba, fallas más.', `<div class="mini">${f(this.o.yo)}${f(this.o.rival, 'bajo')}</div>`)}</div>`);
   }
   private donde(gira: boolean) { const e = gira ? this.gira : undefined, n = (k: Op) => k[2].find((x) => x[0] === this.o[k[0]])?.[1] ?? ''; return this.red ? 'En línea' : e ? `${torneo(e).nombre}${e.cuadro ? `, ${nombreRonda(e.cuadro.at(-1)!.length).toLowerCase()}` : ''}` : `${n(MENU[0])}, ${n(MENU[3]).toLowerCase()}`; }
   private placar() { return `<table class="placar">${this.placa.map((x) => `<tr><th>${x.nombre}</th><td>${x.saca ? '<i aria-label="saca"></i>' : ''}</td>${x.celdas.map((c) => `<td class="${c.tipo}">${c.v}</td>`).join('')}</tr>`).join('')}</table>`; }
@@ -242,7 +244,7 @@ export class UI {
   }
 
   cuenta(p: Practica) {
-    const c = p.cuenta, e = $('ejer'), n = EJERCICIOS.find(([k]) => k === p.ejercicio)![1]; this.prac = p; this.hud?.marcador([{ nombre: 'Adentro', celdas: [{ v: `${c.adentro} de ${c.tiros}`, tipo: 'punto' }] }, { nombre: 'A tiempo', celdas: [{ v: `${c.justos}`, tipo: 'game' }] }]); this.lugar();
+    const c = p.cuenta, e = $('ejer'), n = EJERCICIOS.find(([k]) => k === p.ejercicio)![1]; this.prac = p; this.hud?.marcador([{ nombre: 'Adentro', celdas: [{ v: `${c.adentro} de ${c.tiros}`, tipo: 'punto' }] }, { nombre: 'A tiempo', celdas: [{ v: `${c.justos}`, tipo: 'punto' }] }]); this.lugar();
     if (e.dataset.e === p.ejercicio) return; e.dataset.e = p.ejercicio; e.innerHTML = `<button class="pl" aria-haspopup="listbox" aria-label="Ejercicio: ${n}. Toca para cambiar"><strong>${n}</strong>${ICONO.abre}</button>`; const b = e.firstElementChild as HTMLElement;
     b.onclick = () => this.abrir(b, 'Ejercicio', EJERCICIOS.map(([k, t]) => [k, t]), p.ejercicio, (v) => { this.o.ejercicio = v as Ejercicio; guardar(this.o); this.alEjercicio(); }, 'nueve');
   }
