@@ -12,7 +12,11 @@ export const COSAS: Cosa[] = [
   { id: 'video', nombre: 'Análisis de video', texto: 'Más 1 punto por cada partido', precio: 14000 },
   { id: 'gimnasio', nombre: 'Gimnasio propio', texto: 'Más 1 en resistencia y 1 punto por entrenar', precio: 45000 },
   { id: 'cancha', nombre: 'Cancha en casa', texto: 'Más 2 puntos por semana de entrenamiento', precio: 160000 },
+  { id: 'frio', nombre: 'Cámara de frío', texto: 'Recuperas 3 de energía más por semana', precio: 320000 },
   { id: 'centro', nombre: 'Centro de entrenamiento', texto: 'Tu techo sube 1 en todo', precio: 900000 },
+  { id: 'laboratorio', nombre: 'Laboratorio de golpes', texto: 'Más 3 puntos por semana de entrenamiento', precio: 2500000 },
+  { id: 'avion', nombre: 'Avión privado', texto: 'Viajar te cansa la mitad', precio: 6000000 },
+  { id: 'academia', nombre: 'Academia con tu nombre', texto: 'Te deja US$ 30.000 por semana', precio: 9000000 },
 ];
 export const CALIDAD = [{ nombre: 'De serie', precio: 0, error: 1 }, { nombre: 'Profesional', precio: 1800, error: 0.975 }, { nombre: 'Hecha a medida', precio: 12000, error: 0.95 }];
 export interface Cuerda { id: string; nombre: string; texto: string; precio: number; m: Marco }

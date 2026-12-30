@@ -2,7 +2,7 @@ export type Ramo = 'ropa' | 'raqueta' | 'marca';
 export const RAMO: Record<Ramo, string> = { ropa: 'Ropa', raqueta: 'Raqueta', marca: 'Marca' };
 type Meta = { tipo: 'puesto' | 'titulos' | 'torneos'; n: number };
 export interface Contrato { ramo: Ramo; marca: string; semana: number; bono: number; meta: Meta; ano: number }
-const MARCAS: Record<Ramo, string[]> = { ropa: ['Veltrax', 'Andesur', 'Tairiku', 'Norrvik'], raqueta: ['Korvanta', 'Névora', 'Brisalto', 'Orvélis'], marca: ['Banco Névora', 'Relojes Orvélis', 'Vuela Tramontana', 'Café Quillay'] }, REPARTE: Record<Ramo, number> = { ropa: 0.45, raqueta: 0.25, marca: 0.3 };
+const MARCAS: Record<Ramo, string[]> = { ropa: ['Veltrax', 'Zynqo', 'Quelmar', 'Norrvik'], raqueta: ['Korvanta', 'Névora', 'Brisalto', 'Orvélis'], marca: ['Banco Névora', 'Relojes Orvélis', 'Vuela Tramontana', 'Café Quillay'] }, REPARTE: Record<Ramo, number> = { ropa: 0.45, raqueta: 0.25, marca: 0.3 };
 export const anual = (puesto: number, edad: number) => (14e6 / Math.max(1, puesto) ** 1.15) * (edad < 23 ? 1.35 : edad > 32 ? 0.8 : 1);
 export const metaTexto = (m: Meta) => (m.tipo === 'puesto' ? `Terminar el año entre los ${m.n} primeros` : m.tipo === 'titulos' ? (m.n > 1 ? `Ganar ${m.n} títulos en el año` : 'Ganar un título en el año') : `Jugar ${m.n} torneos en el año`);
 const redondo = (n: number) => (n < 12 ? Math.max(1, Math.round(n)) : n < 60 ? Math.round(n / 5) * 5 : n < 300 ? Math.round(n / 10) * 10 : Math.round(n / 50) * 50), plata = (n: number) => { const k = n < 1000 ? 10 : n < 10000 ? 100 : 1000; return Math.max(10, Math.round(n / k) * k); };

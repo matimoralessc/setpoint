@@ -69,17 +69,17 @@ export function fichaDeCarrera(f: Ficha, c: Carrera): Ficha {
 
 const suma = (o: Cuentas, k: string, n: number) => { if (n) o[k] = (o[k] ?? 0) + Math.round(n); };
 export const zonaDeTorneo = (c: Carrera, x: Pick<Torneo, 'pais'>): Zona => zonaDe(x.pais || ficha(c.quien).pais);
-export const irA = (c: Carrera, x: Pick<Torneo, 'pais' | 'cat'>, semanas: number) => viaje(x, c.zona, zonaDeTorneo(c, x), viajan(c.equipo), semanas, c.ejecutiva);
+export const irA = (c: Carrera, x: Pick<Torneo, 'pais' | 'cat'>, semanas: number) => { const v = viaje(x, c.zona, zonaDeTorneo(c, x), viajan(c.equipo), semanas, c.ejecutiva); return tiene(c, 'avion') ? { ...v, energia: Math.round(v.energia / 2) } : v; };
 export const frena = (c: Carrera, x: Pick<Torneo, 'id' | 'pais' | 'cat' | 'tam'>, semanas: number) => { if (c.lesion) return `Lesionado: ${c.lesion.nombre.toLowerCase()}`; const v = irA(c, x, semanas); return v.plata > c.plata + premioMinimo(x) * 0.9 ? `El viaje cuesta ${usd(v.plata)} y no te alcanza` : ''; };
 export function salir(c: Carrera, x: Torneo, semanas: number) { const v = irA(c, x, semanas); c.salio = c.energia; c.plata -= v.plata; c.viaje = v.plata; c.energia = Math.max(0, c.energia - v.energia); c.zona = zonaDeTorneo(c, x); c.partidos = c.gano = 0; c.hace = undefined; }
 export function quedarse(c: Carrera, hace: Hace) { c.salio = c.energia; c.viaje = undefined; c.partidos = c.gano = 0; c.hace = c.lesion ? 'descansa' : hace; }
-export const cansaPartido = (c: Carrera, cat: string, semanas: number) => ((cat === 'slam' ? 10.5 : 8.5) - (semanas > 1 ? 3 : 0)) * (1 - 0.03 * rol(c, 'preparador')) * (tiene(c, 'hielo') ? 0.92 : 1) * (c.edad > 29 ? 1 + 0.03 * (c.edad - 29) : 1) * (1.25 - 0.4 * (c.notas.fondo / 100));
+export const cansaPartido = (c: Carrera, cat: string, semanas: number) => ((cat === 'slam' ? 11.5 : 9.5) - (semanas > 1 ? 2 : 0)) * (1 - 0.03 * rol(c, 'preparador')) * (tiene(c, 'hielo') ? 0.92 : 1) * (c.edad > 29 ? 1 + 0.03 * (c.edad - 29) : 1) * (1.25 - 0.4 * (c.notas.fondo / 100));
 export function partidoJugado(c: Carrera, cat: string, gane: boolean, final: boolean, solo: boolean, semanas: number) {
   const x = (gane ? GANA[cat] : 2) + (final ? GANA[cat] : 0), n = Math.round(x * (solo ? 0.45 : 1) * (1 + 0.08 * rol(c, 'entrenador')) + (tiene(c, 'video') ? 1 : 0)); c.xp += n; c.gano = (c.gano ?? 0) + n; c.partidos++; c.energia = Math.max(0, c.energia - cansaPartido(c, cat, semanas));
 }
 export const costoCuerdas = (c: Carrera, partidos: number) => Math.round((cuerdaDe(c.cuerda.tipo).precio + (rol(c, 'encordador') ? 0 : MANO)) * RAQUETAS * (c.cuerda.siempre ? partidos : Math.min(1, partidos)));
-export const entrenar = (c: Carrera) => Math.round((2 + 1.2 * rol(c, 'entrenador') + (tiene(c, 'maquina') ? 1 : 0) + (tiene(c, 'gimnasio') ? 1 : 0) + (tiene(c, 'cancha') ? 2 : 0)) * (c.edad < 22 ? 1.2 : 1));
-export const recupera = (c: Carrera) => 11 + 1.7 * rol(c, 'kine') + (tiene(c, 'bandas') ? 1 : 0) + (tiene(c, 'botas') ? 2 : 0) - (c.edad > 31 ? c.edad - 31 : 0), CLASES = 1100, DEUDA = -1500;
+export const entrenar = (c: Carrera) => Math.round((2 + 1.2 * rol(c, 'entrenador') + (tiene(c, 'maquina') ? 1 : 0) + (tiene(c, 'gimnasio') ? 1 : 0) + (tiene(c, 'cancha') ? 2 : 0) + (tiene(c, 'laboratorio') ? 3 : 0)) * (c.edad < 22 ? 1.2 : 1));
+export const recupera = (c: Carrera) => 10 + 1.3 * rol(c, 'kine') + (tiene(c, 'bandas') ? 1 : 0) + (tiene(c, 'botas') ? 2 : 0) + (tiene(c, 'frio') ? 3 : 0) - (c.edad > 31 ? c.edad - 31 : 0), CLASES = 1100, DEUDA = -1500, ACADEMIA = 30000;
 const LESIONES: [nombre: string, semanas: number, gasto: number, hasta: number][] = [['Molestia en el hombro', 1, 600, 0.3], ['Esguince de tobillo', 2, 1200, 0.5], ['Contractura en la espalda', 2, 900, 0.7], ['Desgarro abdominal', 4, 3500, 0.85], ['Tendinitis en la muñeca', 5, 4200, 0.95], ['Lesión en la rodilla', 9, 18000, 1]];
 export const riesgo = (c: Carrera, energia = c.energia) => (0.012 + (energia < 50 ? ((50 - energia) / 100) * 0.9 : 0)) * (1 - 0.1 * rol(c, 'kine')) * (tiene(c, 'reloj') ? 0.8 : 1) * (c.edad > 30 ? 1 + 0.04 * (c.edad - 30) : 1);
 export interface Semana { nombre: string; jugue: boolean; premio: number; semanas: number; puesto: number; ano: number; azar: () => number }
@@ -87,7 +87,7 @@ export function cerrarSemana(c: Carrera, d: Semana) {
   const entra: Cuentas = {}, sale: Cuentas = {}, notas: string[] = [], antes = c.salio ?? c.energia, corta = Math.min(2, d.semanas); let xp = c.gano ?? 0;
   if (d.jugue) { c.torneos++; suma(entra, 'Premios', d.premio); suma(sale, 'Viaje y hotel', c.viaje ?? 0); suma(sale, 'Comisión del entrenador', d.premio * COMISION[rol(c, 'entrenador')]); suma(sale, 'Cuerdas', costoCuerdas(c, c.partidos)); const p = d.azar(); if (p < riesgo(c)) { const q = d.azar(), l = LESIONES.find((z) => q < z[3])!, s = Math.max(1, Math.round(l[1] * (1 - 0.08 * rol(c, 'kine')))); c.lesion = { nombre: l[0], semanas: s + d.semanas }; suma(sale, 'Médico', l[2]); notas.push(`${l[0]}: ${s === 1 ? 'una semana' : `${s} semanas`} sin jugar.`); } }
   else if (c.hace === 'entrena') { const n = entrenar(c) * corta; c.xp += n; xp += n; c.energia = Math.max(0, c.energia - 6 * corta); } else if (c.hace === 'clases') { suma(entra, 'Clases', CLASES * corta); c.energia = Math.max(0, c.energia - 5 * corta); }
-  suma(entra, 'Auspicios', c.contratos.reduce((s, x) => s + x.semana, 0) * d.semanas); suma(sale, 'Sueldos', sueldos(c.equipo) * d.semanas); c.energia = entre(c.energia + recupera(c) * d.semanas * (!d.jugue && c.hace !== 'entrena' && c.hace !== 'clases' ? 1.8 : 1), 0, 100);
+  if (tiene(c, 'academia')) suma(entra, 'Academia', ACADEMIA * d.semanas); suma(entra, 'Auspicios', c.contratos.reduce((s, x) => s + x.semana, 0) * d.semanas); suma(sale, 'Sueldos', sueldos(c.equipo) * d.semanas); c.energia = entre(c.energia + recupera(c) * d.semanas * (!d.jugue && c.hace !== 'entrena' && c.hace !== 'clases' ? 1.8 : 1), 0, 100);
   if (c.lesion && (c.lesion.semanas -= d.semanas) <= 0) { c.lesion = undefined; notas.push('Ya estás recuperado de la lesión.'); }
   const total = (o: Cuentas) => Object.values(o).reduce((s, x) => s + x, 0), queda = c.plata + total(entra) - total(sale) + (d.jugue ? c.viaje ?? 0 : 0);
   if (queda < 0) { if (Object.keys(c.equipo).length) { c.equipo = {}; notas.push('Te quedaste sin plata y tu cuerpo técnico se fue.'); } if (queda < DEUDA) { suma(entra, 'Ayuda recibida', DEUDA - queda); notas.push('La federación pagó parte de tu deuda.'); } }
@@ -116,7 +116,7 @@ export function cerrarAnoCarrera(c: Carrera, d: { puesto: number; titulos: numbe
 function cumplirAnos(c: Carrera, azar: () => number) {
   const e = c.edad, sube: string[] = [], baja: string[] = [], mueve = (k: keyof Atributos, n: number) => { const a = c.notas[k]; if (n > 0) c.notas[k] = Math.max(a, Math.min(techoDe(c, k), a + n)); else { c.notas[k] = Math.max(35, a + n); c.techo[k] = Math.max(35, c.techo[k] + n); } const d = c.notas[k] - a; if (d) (d > 0 ? sube : baja).push(NOMBRE_ATR[k].toLowerCase()); };
   if (e < 24) for (const k of ['piernas', 'fondo', 'saque', 'derecha'] as const) mueve(k, e < 21 ? 2 : 1); if (e < 34) mueve('mente', 1);
-  if (e > 29) c.peso += (e > 34 ? 0.22 : e > 31 ? 0.13 : 0.05) * (1 - 0.07 * rol(c, 'preparador'));
+  if (e > 29) c.peso = Math.min(3, c.peso + (e > 36 ? 0.38 : e > 34 ? 0.3 : e > 31 ? 0.18 : 0.07) * (1 - 0.06 * rol(c, 'preparador')));
   const cae = (n: number) => { let q = n; for (let i = 0; i < n; i++) if (azar() < 0.12 * rol(c, 'preparador')) q--; return -q; }; if (e > 29) { const n = e > 35 ? 3 : e > 32 ? 2 : 1; for (const k of ['piernas', 'fondo'] as const) mueve(k, cae(n)); if (e > 32) for (const k of ['saque', 'derecha', 'resto'] as const) mueve(k, cae(e > 35 ? 2 : 1)); }
   return `Cumpliste ${e} años.${sube.length ? ` Mejoran: ${unir(sube)}.` : ''}${baja.length ? ` Bajan: ${unir(baja)}.` : ''}`;
 }

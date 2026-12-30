@@ -28,4 +28,4 @@ export function viaje(x: Pick<Torneo, 'cat'>, de: Zona, a: Zona, gente: number, 
   return { plata: Math.round((pasajes + mio + suyos) / 10) * 10, energia: Math.round(CANSA[d] * (ejecutiva ? 0.45 : 1)), gente };
 }
 const miles = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '.');
-export const usd = (n: number) => { const a = Math.abs(Math.round(n)), s = n < 0 && a ? '−' : ''; return a >= 1e6 ? `${s}US$ ${(a / 1e6).toFixed(a < 1e7 ? 2 : 1).replace('.', ',')} M` : `${s}US$ ${miles(a)}`; };
+export const usd = (n: number) => { const a = Math.abs(Math.round(n)), s = n < 0 && a ? '−' : ''; return a >= 1e6 ? `${s}US$\u00a0${(a / 1e6).toFixed(a < 1e7 ? 2 : 1).replace('.', ',')}\u00a0M` : `${s}US$\u00a0${miles(a)}`; };
