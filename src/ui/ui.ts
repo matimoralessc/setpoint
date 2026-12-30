@@ -76,6 +76,7 @@ export const PAIS: Record<string, string> = { CHI: 'Chile', ESP: 'España', ITA:
 const FOTOS = import.meta.glob('./caras/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const BANDERAS = import.meta.glob('./banderas/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const nom = (id: string) => partir(ficha(id).nombre)[1], cara = (id: string) => FOTOS[`./caras/${id}.webp`] ?? '', bandera = (id: string) => BANDERAS[`./banderas/${ficha(id).pais}.webp`] ?? '';
+const llama = (n: [string, string]) => n.map((x, i) => (!i && x === n[1] ? 'Tú' : partir(x)[1])) as [string, string];
 const cab = (id: string, titulo: string) => `<header class="cab"><button id="${id}" class="vol">Volver</button><h2>${titulo}</h2></header>`;
 const teja = (id: string, icono: Icono, titulo: string, clase = '') => `<button id="${id}" class="teja ${clase}"><i>${ICONO[icono]}</i><strong>${titulo}</strong></button>`;
 const grande = (id: string, icono: Icono, titulo: string) => `<button id="${id}" class="pl lima"><i>${ICONO[icono]}</i><strong>${titulo}</strong></button>`;
@@ -220,9 +221,9 @@ export class UI {
     p.querySelectorAll<HTMLElement>('button').forEach((b) => (b.onclick = () => { this.poner(ropa ? 'ropa' : 'raqueta', b.dataset.v!); this.equipo(p); }));
   }
 
-  tablaStats(filas: Filas, n: [string, string]) { this.nums = filas; this.nombres = n; return this.stats(filas); }
+  tablaStats(filas: Filas, n: [string, string]) { this.nums = filas; this.nombres = llama(n); return this.stats(filas); }
   private stats(filas: Filas) {
-    const [a, b] = this.nombres.map((x) => partir(x)[1]); return `<div class="stats"><div class="nn"><b>${a}</b><b>${b}</b></div>${filas.map((f) => { const [x, y] = f.n, s = x + y, mas = f.t === 'Distancia corrida' || x === y ? -1 : x > y === !MENOS.includes(f.t) ? 0 : 1, c = (i: number) => (mas === i ? ' class="mas"' : ''), barra = (i: number) => `<i${c(i)} style="width:${s ? (f.n[i] / s) * 50 : 0}%"></i>`; return `<div><b${c(0)}>${f.v[0]}</b><span>${CLARO[f.t] ?? f.t}<u>${barra(0)}${barra(1)}</u></span><b${c(1)}>${f.v[1]}</b></div>`; }).join('')}</div>`;
+    const [a, b] = this.nombres; return `<div class="stats"><div class="nn"><b>${a}</b><b>${b}</b></div>${filas.map((f) => { const [x, y] = f.n, s = x + y, mas = f.t === 'Distancia corrida' || x === y ? -1 : x > y === !MENOS.includes(f.t) ? 0 : 1, c = (i: number) => (mas === i ? ' class="mas"' : ''), barra = (i: number) => `<i${c(i)} style="width:${s ? (f.n[i] / s) * 50 : 0}%"></i>`; return `<div><b${c(0)}>${f.v[0]}</b><span>${CLARO[f.t] ?? f.t}<u>${barra(0)}${barra(1)}</u></span><b${c(1)}>${f.v[1]}</b></div>`; }).join('')}</div>`;
   }
   private encima(clase: string, titulo: string, dentro = '') { const d = document.createElement('section'); d.className = `encima ${clase}`; d.innerHTML = `${cab('bvol', titulo)}${dentro}`; $('pausa').append(d); d.querySelector<HTMLElement>('#bvol')!.onclick = () => d.remove(); return d; }
   private numeros() { this.alStats(); this.encima('numeros', 'Estadísticas', `<div class="par">${this.stats(this.nums.slice(0, 8))}${this.stats(this.nums.slice(8))}</div>`); }
@@ -270,8 +271,8 @@ export class UI {
     if (q !== 'juego') { this.repeticion(); this.puedeRepetir(false); this.challenge(); this.rabia(false); this.condicion(); $('aviso').classList.remove('on'); $('vel').classList.remove('on'); } this.lugar();
   }
   marcador(m: Marcador, n: [string, string], ids: [string, string]) {
-    const p = textoPuntos(m), sigue = m.ganador === undefined;
-    this.placa = [0, 1].map((i) => ({ nombre: partir(n[i])[1], foto: bandera(ids[i]), saca: sigue && m.sacador === i, celdas: [...m.cerrados.map((c): Celda => ({ v: `${c.games[i]}`, tipo: c.games[i] > c.games[1 - i] ? 'set' : 'perdido' })), ...(sigue ? [{ v: `${m.games[i]}`, tipo: 'game' } as Celda, { v: p[i], tipo: 'punto' } as Celda] : [])] }));
+    const p = textoPuntos(m), sigue = m.ganador === undefined, q = llama(n);
+    this.placa = [0, 1].map((i) => ({ nombre: q[i], foto: bandera(ids[i]), saca: sigue && m.sacador === i, celdas: [...m.cerrados.map((c): Celda => ({ v: `${c.games[i]}`, tipo: c.games[i] > c.games[1 - i] ? 'set' : 'perdido' })), ...(sigue ? [{ v: `${m.games[i]}`, tipo: 'game' } as Celda, { v: p[i], tipo: 'punto' } as Celda] : [])] }));
     this.hud?.marcador(this.placa, sigue ? importante(m) ?? '' : ''); this.lugar();
   }
   aviso(t: string, d = '', seg = 1.9) { const a = $('aviso'); a.children[0].textContent = t; a.children[1].textContent = d; a.classList.toggle('on', !!t); this.tA = seg; }
