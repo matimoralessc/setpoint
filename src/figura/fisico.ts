@@ -84,7 +84,7 @@ const ARTICULA = `
 #ifdef COMUN
 varying vec3 vR; varying float vCa;
 #endif
-attribute vec2 zona, giro; attribute vec3 abre, abren; uniform vec2 uAbre, uAprieta, uSuelta; uniform vec4 uMueve, uG[18]; uniform vec3 uCo[4]; varying float vZo;
+attribute vec2 zona, giro; attribute vec3 abre, abren; uniform vec2 uAbre, uAprieta, uSuelta; uniform vec4 uMueve, uG[20]; uniform vec3 uCo[4]; varying float vZo;
 vec3 gira(vec4 q, vec3 v){ return v+2.*cross(q.xyz, cross(q.xyz, v)+q.w*v); }
 void dobla(vec4 q, float w, vec3 c, inout vec3 p, inout vec3 n){ float s = length(q.xyz); if (w < .002 || s < 1e-4) return; float a = atan(s, q.w)*w; q = vec4(q.xyz/s*sin(a), cos(a)); p = c+gira(q, p-c); n = gira(q, n); }
 void brazoDobla(inout vec3 p, inout vec3 n, float y, float lado, float w, float suelta){
@@ -92,7 +92,7 @@ void brazoDobla(inout vec3 p, inout vec3 n, float y, float lado, float w, float 
   dobla(uG[k+5], ka, m, p, n); dobla(uG[k+4], smoothstep(.997, .917, y)*u, m, p, n); dobla(uG[k+3], ka, c, p, n); dobla(uG[k+2], smoothstep(1.2436, 1.1506, y)*u, c, p, n);
   dobla(uG[k+1], smoothstep(1.47, 1.24, y)*suelta*u, h, p, n); dobla(vec4(uQ0.x, lado*uQ0.y, lado*uQ0.z, uQ0.w), w, h, p, n); dobla(uG[k], w, h, p, n); p += uCo[lado > 0. ? 0 : 1]*w; }
 void piernaDobla(inout vec3 p, inout vec3 n, float y, float lado, float w){
-  int k = lado > 0. ? 12 : 15; dobla(uG[k+2], zona.x > 3.5 && zona.x < 4.5 ? smoothstep(.2, .105, y) : smoothstep(.18, .09, y), ${eje('pieI')}, p, n); dobla(uG[k+1], smoothstep(.62, .44, y), ${eje('rodI')}, p, n); dobla(uG[k], w, ${eje('musI')}, p, n); p += uCo[lado > 0. ? 2 : 3]*w; }
+  int k = lado > 0. ? 12 : 15; bool zapato = zona.x > 3.5 && zona.x < 4.5; if (zapato) dobla(uG[lado > 0. ? 18 : 19], smoothstep(.074, .11, position.z), vec3(0., .018, .092), p, n); dobla(uG[k+2], zapato ? smoothstep(.2, .105, y) : smoothstep(.18, .09, y), ${eje('pieI')}, p, n); dobla(uG[k+1], smoothstep(.62, .44, y), ${eje('rodI')}, p, n); dobla(uG[k], w, ${eje('musI')}, p, n); p += uCo[lado > 0. ? 2 : 3]*w; }
 `;
 const NORMAL_V = `
 #ifdef COMUN
@@ -156,11 +156,11 @@ export type Giros = { uG: { value: THREE.Vector4[] }; uCo: { value: THREE.Vector
 const CENTRO = new THREE.Vector3(0.6, 0, 0.8), ABAJO = new THREE.Vector3(0, -1, 0), Q0 = new THREE.Quaternion().setFromUnitVectors(ABAJO, CENTRO), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion(), va = new THREE.Vector3(), vb = new THREE.Vector3();
 const corto = (q: THREE.Quaternion, o: THREE.Vector4) => { const s = q.w < 0 ? -1 : 1; o.set(q.x * s, q.y * s, q.z * s, q.w * s); };
 const torcer = (q: THREE.Quaternion, sw: THREE.Vector4, tw: THREE.Vector4) => { const l = Math.hypot(q.y, q.w); if (l > 1e-5) qa.set(0, q.y / l, 0, q.w / l); else qa.identity(); corto(qa, tw); corto(qb.copy(q).multiply(qa.invert()), sw); };
-export const nuevosGiros = (): Giros => ({ uG: { value: Array.from({ length: 18 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uCo: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) } });
+export const nuevosGiros = (): Giros => ({ uG: { value: Array.from({ length: 20 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uCo: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) } });
 export function articular(h: Record<Hueso, THREE.Bone>, { uG: { value: g }, uCo: { value: o } }: Giros) {
   LADOS.forEach((l, e) => {
     const k = e * 6, s = e ? -1 : 1, q = h[`hom${l}`].quaternion; va.set(CENTRO.x * s, CENTRO.y, CENTRO.z); vb.copy(ABAJO).applyQuaternion(q); qa.setFromUnitVectors(va, vb); corto(qa, g[k]); qb.set(Q0.x, Q0.y * s, Q0.z * s, Q0.w); qc.copy(qa).multiply(qb).invert().multiply(q); { const n = Math.hypot(qc.y, qc.w) || 1; qc.set(0, qc.y / n, 0, qc.w / n); } corto(qc, g[k + 1]);
-    torcer(h[`cod${l}`].quaternion, g[k + 2], g[k + 3]); torcer(h[`man${l}`].quaternion, g[k + 4], g[k + 5]); (['mus', 'rod', 'pie'] as const).forEach((n, j) => corto(h[`${n}${l}`].quaternion, g[12 + e * 3 + j]));
+    torcer(h[`cod${l}`].quaternion, g[k + 2], g[k + 3]); torcer(h[`man${l}`].quaternion, g[k + 4], g[k + 5]); (['mus', 'rod', 'pie'] as const).forEach((n, j) => corto(h[`${n}${l}`].quaternion, g[12 + e * 3 + j])); const punta = h[`pie${l}`].children.find((x) => (x as THREE.Bone).isBone); if (punta) corto(punta.quaternion, g[18 + e]);
     const [, hx, hy, hz] = REPOSO[`hom${l}`], [, px, py, pz] = REPOSO.pecho, [, mx, my, mz] = REPOSO[`mus${l}`], [, cx, cy, cz] = REPOSO.cadera; o[e].copy(h[`hom${l}`].position); o[e].x -= hx - px; o[e].y -= hy - py; o[e].z -= hz - pz; o[2 + e].copy(h[`mus${l}`].position); o[2 + e].x -= mx - cx; o[2 + e].y -= my - cy; o[2 + e].z -= mz - cz;
   });
 }
