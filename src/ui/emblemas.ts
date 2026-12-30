@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
-import { CALENDARIO, type Categoria, type Torneo } from '../juego/calendario';
+import { CALENDARIO, COPA, type Categoria, type Torneo } from '../juego/calendario';
 import { COLORES, DIBUJOS } from './dibujos';
 import { A, arco, aro, C, estrella, L, olas, P, palma, R, raqueta, rayos, rep } from './trazos';
 
@@ -51,7 +51,7 @@ export class Estudio {
     this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1; const s = new THREE.DirectionalLight('#fff', 1.5); s.position.set(-60, 110, 140); this.luz.position.set(60, 60, 90); this.esc.add(s, this.luz); this.cam.position.z = 330;
   }
   private medalla(to: Torneo) {
-    let g = this.hechas.get(to.id + to.cat); if (g) return g; g = new THREE.Group(); this.hechas.set(to.id + to.cat, g); const f = MARCO[to.cat], [c1, c2] = COLOR[to.id];
+    let g = this.hechas.get(to.id + to.cat); if (g) return g; g = new THREE.Group(); this.hechas.set(to.id + to.cat, g); const f = { ...MARCO[to.cat], ...(to.id === COPA.id ? { m: 'Países' } : {}) }, [c1, c2] = COLOR[to.id];
     const metal = new THREE.MeshStandardMaterial({ color: f.claro, metalness: 1, roughness: 0.24 }), extr = (d: string, k: number, alto: number, bi: number) => new THREE.ExtrudeGeometry(formas(d, k), { depth: alto, bevelEnabled: true, bevelSize: bi, bevelThickness: bi, bevelSegments: 4, curveSegments: 40 });
     const cuerpo = new THREE.Mesh(extr(f.p, 1, 7, 1.6), metal); cuerpo.position.z = -8;
     const x = document.createElement('canvas'); x.width = x.height = 256; const q = x.getContext('2d')!, gr = q.createLinearGradient(40, 0, 216, 256); gr.addColorStop(0, c1); gr.addColorStop(1, c2); q.fillStyle = gr; q.fillRect(0, 0, 256, 256);
@@ -95,4 +95,4 @@ let est: Estudio | undefined; export const estudio = () => (est ??= new Estudio(
 export const NADA = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 export const EMBLEMA: Record<string, string> = {};
 let armando: Promise<void> | undefined;
-export const retratar = () => (armando ??= (async () => { await document.fonts.load('italic 800 40px "Barlow Condensed"'); for (const to of CALENDARIO) { EMBLEMA[to.id] = await estudio().retrato(to); document.querySelectorAll<HTMLImageElement>(`img[data-em="${to.id}"]`).forEach((i) => { i.src = EMBLEMA[to.id]; }); await new Promise((ok) => setTimeout(ok, 30)); } })());
+export const retratar = () => (armando ??= (async () => { await document.fonts.load('italic 800 40px "Barlow Condensed"'); for (const to of [...CALENDARIO, COPA]) { EMBLEMA[to.id] = await estudio().retrato(to); document.querySelectorAll<HTMLImageElement>(`img[data-em="${to.id}"]`).forEach((i) => { i.src = EMBLEMA[to.id]; }); await new Promise((ok) => setTimeout(ok, 30)); } })());

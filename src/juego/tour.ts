@@ -18,13 +18,13 @@ export interface Temporada {
   donde?: string; menor?: Menor; cuadro?: Partida[][]; sello?: Record<string, string>; grupos?: string[][]; aparte?: Puntos; listo?: boolean; fin?: boolean;
   antes: Puntos; ahora: Puntos; puestos: Record<string, number>; hice: Record<string, string>;
   ganados: number; perdidos: number; este?: [number, number]; titulos: { id: string; ano: number; menor?: Menor }[]; mejor: number; desde?: number; historia: Ano[]; fuera?: string[]; nuevos?: Record<string, number>;
-  c?: Carrera; s?: true;
+  c?: Carrera; s?: true; copa?: Torneo; ronda?: string; alAnotar?: (gane: boolean, marcador: string) => void;
 }
 const F = Object.fromEntries([...JUGADORES, ...INVENTADOS, ...INSCRITOS].map((j) => [j.id, j]));
 export const existe = (id: string) => !!F[id];
 export const semana = (e: Temporada) => SEMANAS[e.n];
 export function torneo(e: Temporada): Torneo {
-  const x = POR[e.donde ?? ''] ?? semana(e)[0]; if (!e.menor) return x;
+  if (e.copa) return e.copa; const x = POR[e.donde ?? ''] ?? semana(e)[0]; if (!e.menor) return x;
   return { ...x, cat: e.menor, tam: e.menor === 'challenger' ? 16 : 8, nombre: `${CATEGORIA[e.menor]} de ${CERCA[e.n]}`, lugar: CERCA[e.n], pais: '', dura: 1, estadio: undefined, vel: undefined };
 }
 const clave = (e: Temporada) => (e.menor ? `ch${e.n}` : torneo(e).id);
@@ -142,7 +142,7 @@ function rivalesMenores(e: Temporada): string[] {
   const r = ranking(e).filter((x) => x.id !== e.yo && x.puesto > 100 && !ausente(e, x.id)).map((x) => x.id), usa = new Set(Object.values(e.aparte ?? {}).flatMap((p) => Object.keys(p))); return [...mezclar(e, r.filter((id) => !usa.has(id))).slice(0, 7), ...mezclar(e, inv.slice(0, 22))].slice(0, 15).sort((a, b) => nivelBase(b) - nivelBase(a));
 }
 
-function inventar(e: Temporada, p: Partida, g?: string) {
+export function inventar(e: Temporada, p: Partida, g?: string) {
   const c = chance(e, p.a, p.b, torneo(e)); p.g = g ?? (dado(e) < c ? p.a : p.b);
   const parejo = 1 - Math.abs(c - 0.5) * 2, set = () => { const g = e.games, x = dado(e) * (0.45 + 0.55 * parejo); return x > 0.82 ? [g + 1, g] : x > 0.66 && g === 6 ? [7, 5] : [g, Math.min(g - 2, Math.floor((x / 0.82) * (g - 1)))]; };
   const s = Array.from({ length: e.sets }, set); if (e.sets === 2 && dado(e) < 0.2 + 0.3 * parejo) s.splice(Math.floor(dado(e) * 2), 0, set().reverse()); return s.map((x) => x.join('-')).join(', ');
@@ -152,7 +152,7 @@ export const miPartida = (e: Temporada) => (e.listo ? undefined : abierta(e)?.fi
 export const rival = (e: Temporada) => { const p = miPartida(e); return p && (p.a === e.yo ? p.b : p.a); };
 const RONDAS = ['Final', 'Semifinal', 'Cuartos de final', 'Octavos de final'], PRIMERAS = ['Primera ronda', 'Segunda ronda', 'Tercera ronda', 'Cuarta ronda'];
 export const nombreRonda = (partidas: number, k = 0, grupos = false) => (grupos && k < 3 ? `Fecha ${k + 1}` : RONDAS[Math.log2(partidas)] ?? PRIMERAS[k]);
-export const rondaDe = (e: Temporada) => nombreRonda(abierta(e)!.length, e.cuadro!.length - 1, !!e.grupos);
+export const rondaDe = (e: Temporada) => e.ronda ?? nombreRonda(abierta(e)!.length, e.cuadro!.length - 1, !!e.grupos);
 const corta = (s: string) => s.toLowerCase().replace(' de final', '').replace('primera ronda', '1.ª ronda').replace('segunda ronda', '2.ª ronda').replace('tercera ronda', '3.ª ronda');
 function llegue(e: Temporada) {
   const c = e.cuadro!; if (c.at(-1)![0].g === e.yo) return 'Campeón'; let i = c.length - 1; while (i > 0 && !c[i].some((p) => juego(e, p))) i--; if (!c[i].some((p) => juego(e, p))) return ''; const t = corta(nombreRonda(c[i].length, i, !!e.grupos)); return e.grupos && i < 3 ? 'Grupos' : t[0].toUpperCase() + t.slice(1);
@@ -178,7 +178,7 @@ export function empezar(e: Temporada, conmigo: boolean) {
   seguir(e);
 }
 export function anotar(e: Temporada, gane: boolean, marcador: string, solo = false) {
-  const p = miPartida(e); if (!p) return; p.g = gane ? e.yo : p.a === e.yo ? p.b : p.a; p.marcador = marcador; if (gane) e.ganados++; else e.perdidos++; if (e.este) e.este[gane ? 0 : 1]++; const cat = torneo(e).cat, fin = gane && abierta(e)!.length === 1;
+  if (e.alAnotar) { e.alAnotar(gane, marcador); return; } const p = miPartida(e); if (!p) return; p.g = gane ? e.yo : p.a === e.yo ? p.b : p.a; p.marcador = marcador; if (gane) e.ganados++; else e.perdidos++; if (e.este) e.este[gane ? 0 : 1]++; const cat = torneo(e).cat, fin = gane && abierta(e)!.length === 1;
   if (e.c) e.c.xp += solo ? (gane ? 1 : 0) + (fin ? 2 : 0) : (gane ? GANA[cat] : 1) + (fin ? GANA[cat] : 0); seguir(e);
 }
 export function simular(e: Temporada) { const p = miPartida(e); if (!p) return; const gane = dado(e) < chance(e, e.yo, p.a === e.yo ? p.b : p.a, torneo(e)); anotar(e, gane, inventar(e, { ...p }, gane ? e.yo : p.a === e.yo ? p.b : p.a), true); }
@@ -223,7 +223,7 @@ function abrir(k: string): Temporada | undefined {
 }
 export function cargarTorneo(): Temporada | undefined { const e = abrir(SUELTO); return e?.s && e.cuadro && conocidos(e) ? e : undefined; }
 export function cargarTemporada(carrera = false): Temporada | undefined { const e = abrir(llave(carrera)); return e && !!e.c === carrera && conocidos(e) ? e : undefined; }
-export function guardarTemporada(e: Temporada) { escribir(e.s ? SUELTO : llave(!!e.c), e); }
+export function guardarTemporada(e: Temporada) { if (!e.copa) escribir(e.s ? SUELTO : llave(!!e.c), e); }
 export function borrarTorneo() { borrar(SUELTO); }
 export function apartar(carrera: boolean) { respaldar(llave(carrera)); }
 export function comoVa(e: Temporada) {

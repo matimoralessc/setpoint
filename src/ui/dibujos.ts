@@ -5,7 +5,7 @@ export const COLORES: Record<string, [string, string]> = {
   dubai: ['#d8a83c', '#6e4210'], acapulco: ['#18b8a0', '#0a4a5c'], houston: ['#e04a30', '#6c1426'], bucarest: ['#3c6cd8', '#5c1a48'], marrakech: ['#d85a34', '#701c24'], munich: ['#3a9ae8', '#123a86'], hamburgo: ['#2c62c8', '#0c1c54'], ginebra: ['#e83848', '#5a1040'],
   hertogenbosch: ['#58b83c', '#14542c'], halle: ['#2fa85c', '#0c4430'], mallorca: ['#28b0d8', '#0c4a80'], eastbourne: ['#40a8e0', '#1c3c7c'], gstaad: ['#e8564a', '#7c1c2c'], bastad: ['#2a7ad8', '#0c2c70'], umag: ['#e86a3c', '#7a2048'], kitzbuhel: ['#d83c44', '#5c1030'],
   estoril: ['#1c98c0', '#0c3c68'], loscabos: ['#ff7c4c', '#a02460'], winston: ['#48a850', '#12482c'], chengdu: ['#44b078', '#0e4c3c'], hangzhou: ['#c04ca8', '#481460'], pekin: ['#e0402c', '#7a1018'], estocolmo: ['#3080e0', '#102c74'], lyon: ['#e04c5c', '#5a1454'],
-  almaty: ['#20b0a8', '#0c4460'], basilea: ['#e0483c', '#6a1020'], bruselas: ['#5868e8', '#201c78'],
+  almaty: ['#20b0a8', '#0c4460'], paises: ['#2f86e8', '#0d1f66'], basilea: ['#e0483c', '#6a1020'], bruselas: ['#5868e8', '#201c78'],
 };
 const corona = (x: number, y: number, s: number) => P(x - 11 * s, y + 9 * s, x - 13 * s, y - 6 * s, x - 6 * s, y + 1 * s, x, y - 10 * s, x + 6 * s, y + 1 * s, x + 13 * s, y - 6 * s, x + 11 * s, y + 9 * s), monte = (x: number, y: number, w: number, h: number) => P(x - w, y, x - w * 0.12, y - h, x + w * 0.1, y - h * 0.94, x + w, y);
 export const DIBUJOS: Record<string, string[]> = {
@@ -43,5 +43,6 @@ export const DIBUJOS: Record<string, string[]> = {
   lyon: [R(14, 36, 72, 4), ...rep(3, (i) => `${R(16 + i * 23, 40, 22, 18)}${arco(19 + i * 23, 43, 16, 15)}`), P(47, 34, 50, 16, 53, 34), ...olas(63)],
   almaty: ['M50 28Q60 20 70 28Q78 40 68 58Q60 70 50 65Q40 70 32 58Q22 40 30 28Q40 20 50 28Z', 'M50 25Q50 14 62 11Q62 23 50 25Z'],
   basilea: [P(30, 46, 36, 14, 42, 46), P(58, 46, 64, 14, 70, 46), R(30, 47, 12, 20), R(58, 47, 12, 20), P(42, 67, 42, 50, 50, 42, 58, 50, 58, 67), R(22, 67, 56, 3)],
+  paises: [aro(50, 39, 23, 3), 'M50 16A11 23 0 0 1 50 62A11 23 0 0 1 50 16Z M50 19A8 20 0 0 0 50 59A8 20 0 0 0 50 19Z', R(28, 37.7, 44, 2.6), R(32, 26, 36, 2.4), R(32, 49.600, 36, 2.4)],
   bruselas: [...[[50, 18], [30, 30], [70, 30], [50, 40], [30, 52], [70, 52], [50, 64]].map(([x, y]) => C(x, y, 6)), ...[[50, 18, 30, 30], [50, 18, 70, 30], [30, 30, 50, 40], [70, 30, 50, 40], [30, 30, 30, 52], [70, 30, 70, 52], [50, 40, 50, 64], [30, 52, 50, 64], [70, 52, 50, 64]].map(([x, y, a, b]) => L(x, y, a, b, 2.2))],
 };

@@ -7,7 +7,7 @@ import { pintarCierre } from './cierre';
 import { estudio, retratar } from './emblemas';
 import { apellido, corto, cuando, cuantos, del, dosToques, elPuesto, img, mil, PISO, retrato, tinte, vasEn, type Con } from './piezas';
 
-type Hoja = 'anio' | 'cuadro' | 'rk' | 'yo' | 'todos';
+type Hoja = 'anio' | 'cuadro' | 'rk' | 'yo' | 'todos' | 'paises';
 let hoja: Hoja = 'anio', ve = '', de = '', celebrada = '', cuadro = 0, tabla = 'rk';
 
 export function animar(caja: HTMLElement, pinta: (t: number, w: number, h: number) => void) {
@@ -21,12 +21,12 @@ export function pintarTemporada(m: HTMLElement, e: Temporada, con: Con) {
   if (e.fin) { cuadro++; pintarCierre(m, e, con, hacer(() => { e.fin = false; hoja = 'anio'; })); return; }
   const to = torneo(e), mia = miPartida(e), c = e.cuadro, clave = `${e.s ? 's' : ''}${e.c ? 'c' : ''}${e.ano}-${e.n}-${c?.length ?? 0}${e.listo ?? ''}`; if (de !== clave) { de = clave; ve = to.id; hoja = c ? 'cuadro' : 'anio'; }
   const gane = !!e.listo && c!.at(-1)![0].g === e.yo, va = !c && clasifica(e), el = rival(e), juega = `Jugar con ${el && apellido(el)}`, boton = mia ? (juega.length > 21 ? apellido(el!) : juega) : e.s ? 'Otro torneo' : e.listo ? (e.n + 1 < SEMANAS.length ? 'Seguir' : 'Cerrar el año') : va ? 'Entrar' : 'Ver quién gana';
-  m.className = 'gira'; const T: [Hoja, string][] = e.s ? [['cuadro', e.grupos ? 'Grupos' : 'Cuadro'], ['todos', `Los ${c![0].flatMap((p) => [p.a, p.b]).filter(Boolean).length}`]] : [['anio', 'Calendario'], ...(c ? [['cuadro', e.grupos ? 'Grupos' : 'Cuadro'] as [Hoja, string]] : []), ['rk', 'Ranking'], ...(e.c ? [['yo', e.c.xp ? `Mejorar, ${e.c.xp}` : 'Mejorar'] as [Hoja, string]] : [])];
+  m.className = 'gira'; const T: [Hoja, string][] = e.s ? [['cuadro', e.grupos ? 'Grupos' : 'Cuadro'], ['todos', `Los ${c![0].flatMap((p) => [p.a, p.b]).filter(Boolean).length}`], ['paises', 'Países']] : [['anio', 'Calendario'], ...(c ? [['cuadro', e.grupos ? 'Grupos' : 'Cuadro'] as [Hoja, string]] : []), ['rk', 'Ranking'], ...(e.c ? [['yo', e.c.xp ? `Mejorar, ${e.c.xp}` : 'Mejorar'] as [Hoja, string]] : [])];
   m.innerHTML = `<header><button id="gvol" class="vol">Volver</button><div role="tablist">${T.map(([k, n]) => `<button role="tab" data-h="${k}" aria-selected="${hoja === k}">${n}</button>`).join('')}</div>${va ? '<button id="gsal">Descansar</button>' : ''}${e.s && mia ? '<button id="gdej">Abandonar</button>' : ''}${mia ? '<button id="gsim">Simular</button>' : ''}<button id="gjug" class="pl lima" aria-label="${mia ? juega : boton}"><strong>${boton}</strong></button></header><main></main>`;
   const $ = (q: string) => m.querySelector<HTMLElement>(q), caja = $('main')!;
   $('#gvol')!.onclick = con.volver; if (va) $('#gsal')!.onclick = () => con.barrer(hacer(() => empezar(e, false))); if ($('#gsim')) dosToques($('#gsim')!, '¿Seguro?', hacer(() => simular(e))); if ($('#gdej')) dosToques($('#gdej')!, 'Toca otra vez', con.nueva);
   $('#gjug')!.onclick = e.s && !mia ? () => con.barrer(con.nueva) : e.listo ? () => con.barrer(hacer(() => pasar(e))) : mia ? con.jugar : () => con.barrer(hacer(() => empezar(e, va)));
-  m.querySelectorAll<HTMLElement>('[data-h]').forEach((b) => (b.onclick = () => { hoja = b.dataset.h as Hoja; if (hoja === 'anio') ve = to.id; otra(); }));
+  m.querySelectorAll<HTMLElement>('[data-h]').forEach((b) => (b.onclick = () => { if (b.dataset.h === 'paises') { con.paises!(); return; } hoja = b.dataset.h as Hoja; if (hoja === 'anio') ve = to.id; otra(); }));
   if (hoja === 'anio') calendario(caja, e, otra, (n) => con.barrer(hacer(() => adelantar(e, n)))); else if (hoja === 'cuadro') (e.grupos ? grupos : llave)(caja, e, con); else if (hoja === 'todos') todos(caja, e, con); else if (hoja === 'yo') mejoras(caja, e, otra); else posiciones(caja, e, con, otra);
   if (gane && celebrada !== clave) copa(m, e, () => { celebrada = clave; otra(); });
 }
@@ -94,14 +94,17 @@ function posiciones(caja: HTMLElement, e: Temporada, con: Con, otra: () => void)
   caja.querySelectorAll<HTMLElement>('[data-t]').forEach((b) => (b.onclick = () => { tabla = b.dataset.t!; otra(); })); caja.querySelector<HTMLElement>('#gnue')!.onclick = con.nueva;
 }
 
-function copa(m: HTMLElement, e: Temporada, sigue: () => void) {
-  const to = torneo(e), d = document.createElement('section'), n = e.grupos ? 5 : e.cuadro!.filter((r) => r.some((p) => p.b && p.g === e.yo)).length; d.className = 'copa'; d.style.cssText = tinte(to.id);
-  d.innerHTML = `<div><h2>Campeón</h2><p>${e.s ? `${to.nombre}. ${ficha(e.yo).nombre} ganó ${e.grupos ? 'las Finales entre los 8 mejores' : `${n} partidos seguidos entre ${to.tam} jugadores`}.` : `${to.nombre}, ${e.ano}. Sumas ${mil(PUNTOS(to))} puntos y quedas en el puesto ${mil(puesto(e))}.`}</p><button class="pl lima"><strong>Seguir</strong></button></div>`; m.append(d);
+export function festejar(m: HTMLElement, to: Torneo, texto: string, sigue: () => void) {
+  const d = document.createElement('section'); d.className = 'copa'; d.style.cssText = tinte(to.id); d.innerHTML = `<div><h2>Campeón</h2><p>${texto}</p><button class="pl lima"><strong>Seguir</strong></button></div>`; m.append(d);
   const l = animar(d, (t, w, h) => estudio().premio(to, w, h, t)); l.onpointerdown = l.onpointermove = null; d.querySelector('button')!.onclick = () => { cuadro++; estudio().finPremio(to); sigue(); };
+}
+function copa(m: HTMLElement, e: Temporada, sigue: () => void) {
+  const to = torneo(e), n = e.grupos ? 5 : e.cuadro!.filter((r) => r.some((p) => p.b && p.g === e.yo)).length;
+  festejar(m, to, e.s ? `${to.nombre}. ${ficha(e.yo).nombre} ganó ${e.grupos ? 'las Finales entre los 8 mejores' : `${n} partidos seguidos entre ${to.tam} jugadores`}.` : `${to.nombre}, ${e.ano}. Sumas ${mil(PUNTOS(to))} puntos y quedas en el puesto ${mil(puesto(e))}.`, sigue);
 }
 
 export const SUELTOS = [...SLAMS, ...CALENDARIO.filter((x) => x.cat === 'mil').map((x) => x.id), 'finales'];
-export function elegirTorneo(m: HTMLElement, cual: string, fichas: string, con: { volver(): void; slam(id: string): void; armar(): void }) {
-  m.className = 'gira torneo'; m.innerHTML = `<header><button id="gvol" class="vol">Volver</button><h2>Elige tu torneo</h2></header><main><div class="slams muchos" role="group" aria-label="Torneo">${SUELTOS.map((id) => { const x = POR[id]; return `<button data-id="${id}" aria-pressed="${id === cual}" style="${tinte(id)}">${img(id)}<b>${corto(x)}</b><span>${x.cat === 'finales' ? 'Los 8 mejores' : `${PISO[x.sup]}, ${x.tam}`}</span></button>`; }).join('')}</div><div class="barra-b">${fichas}<button id="armar" class="pl lima"><strong>Sortear</strong></button></div></main>`;
-  void retratar(); m.querySelector<HTMLElement>('#gvol')!.onclick = con.volver; m.querySelector<HTMLElement>('#armar')!.onclick = con.armar; m.querySelectorAll<HTMLElement>('[data-id]').forEach((b) => (b.onclick = () => con.slam(b.dataset.id!)));
+export function elegirTorneo(m: HTMLElement, cual: string, fichas: string, con: { volver(): void; paises(): void; slam(id: string): void; armar(): void }) {
+  m.className = 'gira torneo'; m.innerHTML = `<header><button id="gvol" class="vol">Volver</button><div role="tablist"><button role="tab" aria-selected="true">Torneos</button><button role="tab" id="gpai" aria-selected="false">Copa por países</button></div></header><main><div class="slams muchos" role="group" aria-label="Torneo">${SUELTOS.map((id) => { const x = POR[id]; return `<button data-id="${id}" aria-pressed="${id === cual}" style="${tinte(id)}">${img(id)}<b>${corto(x)}</b><span>${x.cat === 'finales' ? 'Los 8 mejores' : `${PISO[x.sup]}, ${x.tam}`}</span></button>`; }).join('')}</div><div class="barra-b">${fichas}<button id="armar" class="pl lima"><strong>Sortear</strong></button></div></main>`;
+  void retratar(); m.querySelector<HTMLElement>('#gvol')!.onclick = con.volver; m.querySelector<HTMLElement>('#gpai')!.onclick = con.paises; m.querySelector<HTMLElement>('#armar')!.onclick = con.armar; m.querySelectorAll<HTMLElement>('[data-id]').forEach((b) => (b.onclick = () => con.slam(b.dataset.id!)));
 }

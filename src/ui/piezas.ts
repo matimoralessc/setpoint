@@ -8,7 +8,7 @@ export const apellido = (id: string) => partir(ficha(id).nombre)[1];
 export const mil = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '.'), cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 export const tinte = (id: string) => `--c1:${COLOR[id][0]};--c2:${COLOR[id][1]}`, img = (id: string) => `<img alt="" data-em="${id}" src="${EMBLEMA[id] ?? NADA}">`, corto = (x: Pick<Torneo, 'nombre'>) => x.nombre.replace('Abierto de ', '');
 export const del = (x: Pick<Torneo, 'nombre' | 'cat'>) => (x.cat === 'finales' ? 'de las Finales ATP' : /^(Futuro|Challenger|US)/.test(corto(x)) ? `del ${corto(x)}` : `de ${corto(x)}`);
-export interface Con { bandera(id: string): string; cara(id: string): string; volver(): void; jugar(): void; nueva(): void; barrer(f: () => void): void }
+export interface Con { bandera(id: string): string; cara(id: string): string; volver(): void; jugar(): void; nueva(): void; paises?(): void; barrer(f: () => void): void }
 export function retrato(id: string, con: Pick<Con, 'cara'>) {
   const s = con.cara(id); if (s) return `<img class="foto" alt="" src="${s}">`; const [n, a] = partir(ficha(id).nombre), num = a.match(/\d+$/)?.[0];
   return `<span class="foto letras" aria-hidden="true" style="--t:${ficha(id).camiseta}">${num ?? ((n[0] ?? '') + a[0]).toUpperCase()}</span>`;

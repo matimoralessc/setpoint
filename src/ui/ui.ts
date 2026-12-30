@@ -17,6 +17,8 @@ import type { Hud } from '../hud/hud';
 import type { Celda, Fila } from '../hud/tablero';
 import { RAQUETA, ROPA } from '../juego/equipo';
 import { elegirTorneo, pintarTemporada } from './temporada';
+import { borrarCopa, cargarCopa, crearCopa, duelo, guardarCopa } from '../juego/paises';
+import { comoVaCopa, elegirPais, pintarPaises } from './paises';
 import { pintarPartir } from './partir';
 import { mil } from './piezas';
 import { retratar } from './emblemas';
@@ -90,7 +92,7 @@ export class UI {
   o = cargar();
   alJugar = () => {}; alCambiar = () => {}; alSeguir = () => {}; alSalir = () => {}; alPausar = () => {}; alPracticar = () => {}; alGira = () => {}; alEjercicio = () => {}; alRepetir = () => {}; alSaltar = () => {}; alChallenge = () => {}; alRomper = () => {}; alStats = (): string => ''; alTocar = () => {}; alSala = (_c: string) => {}; alDejarSala = () => {}; alRevancha = () => {}; alGirar = (_px: number) => {}; alPortada = () => {};
   hud?: Hud; haySonido = false; red = false; gira?: Temporada; cerca = false; vista: 'duo' | 'yo' | 'rival' = 'duo'; sitio: 'inicio' | 'partido' | 'temporada' = 'inicio';
-  private tA = 0; private tV = 0; private ant = '-'; private espera = 0; private pasando = false; private seccion = 0; private slam = 'australia'; private elige = '';
+  private tA = 0; private tV = 0; private ant = '-'; private espera = 0; private pasando = false; private seccion = 0; private slam = 'australia'; private elige = ''; private porPaises = false; private pais = 'CHI'; private leyendas = false;
   private casa = true; private mirando = false; private vuelve = () => {}; private previo = { yo: '', rival: '' }; private hoja: 'golpes' | 'numeros' | 'ropa' | 'raqueta' = 'golpes';
   private placa: Fila[] = []; private nums: Filas = []; private nombres: [string, string] = ['', '']; private prac?: Practica;
   constructor(private version: string) {
@@ -135,12 +137,12 @@ export class UI {
 
   inicio() {
     this.casa = true; this.sitio = 'partido'; this.vista = 'duo'; this.gira = undefined; this.mirando = false; const m = $('menu'), o = this.o, e = cargarTemporada(), ca = cargarTemporada(true), su = cargarTorneo(); this.mostrar('menu'); this.primerPlano(false); this.alCambiar(); document.body.classList.add('casa');
-    const nombre = (k: Op) => k[2].find((x) => x[0] === o[k[0]])?.[1] ?? '', torn = !su ? 'Grand Slam' : miPartida(su) ? rondaDe(su).replace(' de final', '') : su.cuadro!.at(-1)![0].g === su.yo ? 'Campeón' : 'Quedaste fuera', va1 = ca && mio(ca);
+    const copa = cargarCopa(), nombre = (k: Op) => k[2].find((x) => x[0] === o[k[0]])?.[1] ?? '', torn = !su ? (copa ? comoVaCopa(copa, PAIS) : 'Slams y Davis') : miPartida(su) ? rondaDe(su).replace(' de final', '') : su.cuadro!.at(-1)![0].g === su.yo ? 'Campeón' : 'Quedaste fuera', va1 = ca && mio(ca);
     const modo = (id: string, i: Icono, t: string, d: string) => `<button id="${id}" class="modo"><i>${ICONO[i]}</i><strong>${t}</strong><span>${d}</span></button>`, pil = (id: string, i: Icono, t: string) => `<button id="${id}" class="pl"><i>${ICONO[i]}</i>${t}</button>`;
     m.className = 'ini'; m.innerHTML = `<h1><img src="${LOGO}" alt="SetPoint" width="1200" height="248"></h1><nav><button id="ijug"><span><strong>Partido rápido</strong><b>${nom(o.yo)} contra ${nom(o.rival)}</b><b>${nombre(MENU[0])}, ${nombre(MENU[3]).toLowerCase()}</b></span>${bola('bola-ini', '<path d="M41 32.5v35c0 1.9 2 3 3.6 2.1l29-17.5c1.6-1 1.6-3.2 0-4.2l-29-17.5c-1.6-.9-3.6.2-3.6 2.1z" fill="#0a3323"/>')}</button><div class="modos">${modo('item', 'temporada', 'Temporada', e ? (e.fin ? `Terminó ${e.ano - 1}` : `Semana ${torneo(e).sem}`) : 'Todo el año')}${modo('icar', 'carrera', 'Carrera', va1 ? (va1.puntos ? `Vas ${mil(va1.puesto)}` : 'Sin ranking') : 'Elige jugador')}${modo('itor', 'torneo', 'Torneo', torn)}</div><div class="links">${pil('ipra', 'practica', 'Práctica')}${pil('ijus', 'jugadores', 'Jugadores')}${pil('icon', 'ajustes', 'Ajustes')}${pil('ilin', 'red', 'En línea')}</div></nav>`;
     setTimeout(() => void retratar(), 900);
     const va = (id: string, f: () => void) => ($(id).onclick = () => this.barrer(() => { this.casa = false; f(); }));
-    va('ijug', () => this.menu()); va('item', () => this.temporada()); va('icar', () => this.temporada(true)); va('itor', () => this.torneo()); va('ilin', () => this.linea()); $('ipra').onclick = () => this.barrer(() => this.alPracticar());
+    va('ijug', () => this.menu()); va('item', () => this.temporada()); va('icar', () => this.temporada(true)); va('itor', () => { this.porPaises = !su && !!copa; this.torneo(); }); va('ilin', () => this.linea()); $('ipra').onclick = () => this.barrer(() => this.alPracticar());
     va('ijus', () => { this.mirando = true; this.vuelve = () => this.inicio(); this.ver('yo'); }); $('icon').onclick = () => { document.body.classList.remove('casa'); m.className = 'conf'; this.ajustes(m, () => this.inicio()); };
   }
   linea(e: EstadoLinea = {}) {
@@ -152,14 +154,25 @@ export class UI {
   }
   espera2(titulo: string, detalle: string) { const p = $('pausa'); this.mostrar('pausa'); p.className = 'final espera'; p.innerHTML = `<h2${titulo.length > 20 ? ' class="extenso"' : ''}>${titulo}</h2><p class="det">${detalle}</p><div class="tejas">${teja('bsal', 'salir', 'Salir del partido')}</div>`; $('bsal').onclick = () => this.barrer(() => this.alSalir(), true); }
   torneo() {
+    if (this.porPaises) { this.paises(); return; }
     const e = cargarTorneo(), m = $('menu'), f = formato(this.o); this.sitio = 'temporada'; this.mostrar('menu');
     if (e) { this.gira = e; this.pintarGira(e, () => { borrarTorneo(); this.torneo(); }); return; }
     this.gira = crearTorneo(this.o.yo, this.slam, f.games, f.sets); const L = MENU.filter(([k]) => k === 'formato' || k === 'nivel');
     elegirTorneo(m, this.slam, this.fichas(L, `<button id="quien" class="giro quien"><span>Juegas con</span><b>${nom(this.o.yo)}</b><em>Cambiar</em></button>`), {
-      volver: () => this.barrer(() => this.inicio(), true), slam: (id) => { this.slam = id; this.torneo(); m.querySelector<HTMLElement>(`[data-id="${id}"]`)!.focus({ preventScroll: true }); },
+      volver: () => this.barrer(() => this.inicio(), true), paises: () => this.aPaises(true), slam: (id) => { this.slam = id; this.torneo(); m.querySelector<HTMLElement>(`[data-id="${id}"]`)!.focus({ preventScroll: true }); },
       armar: () => this.barrer(() => { const g = this.gira!; empezar(g, true); guardarTemporada(g); this.torneo(); }) });
     this.atar(m, L, () => this.torneo());
     $('quien').onclick = () => this.barrer(() => { this.gira = undefined; this.sitio = 'partido'; this.mirando = true; this.vuelve = () => this.torneo(); this.alCambiar(); this.ver('yo'); });
+  }
+  private aPaises(si: boolean) { this.barrer(() => { this.porPaises = si; this.torneo(); }); }
+  private paises() {
+    const c = cargarCopa(), m = $('menu'), f = formato(this.o), L = MENU.filter(([k]) => k === 'formato' || k === 'nivel'); this.sitio = 'temporada'; this.mostrar('menu');
+    const con = { nombres: PAIS, bandera: (p: string) => BANDERAS[`./banderas/${p}.webp`] ?? '', cara, volver: () => { this.barrer(() => this.inicio(), true); }, torneos: () => this.aPaises(false), barrer: (g: () => void) => { this.barrer(g); } };
+    this.gira = (c && duelo(c)) ?? crearTorneo(this.o.yo, 'finales', f.games, f.sets);
+    if (c) { pintarPaises(m, c, { ...con, jugar: () => this.barrer(() => { this.gira = duelo(c); this.alGira(); }), nueva: () => { borrarCopa(); this.torneo(); } }); return; }
+    elegirPais(m, { pais: this.pais, leyendas: this.leyendas }, this.fichas(L), { ...con, pais: (p) => { this.pais = p; this.paises(); m.querySelector<HTMLElement>(`[data-p="${p}"]`)!.focus({ preventScroll: true }); }, leyendas: () => { this.leyendas = !this.leyendas; this.paises(); $('leyendas').focus({ preventScroll: true }); },
+      armar: () => this.barrer(() => { guardarCopa(crearCopa(this.pais, this.leyendas, f.games, f.sets)); this.torneo(); }) });
+    this.atar(m, L, () => this.paises());
   }
   temporada(carrera = false) {
     const e = cargarTemporada(carrera); this.sitio = 'temporada'; this.mostrar('menu'); this.gira = e; if (!e) { this.partir(carrera); return; }
@@ -171,7 +184,7 @@ export class UI {
       empezar: (id) => this.barrer(() => { const f = formato(this.o); apartar(carrera); guardarTemporada(crear(id, f.games, f.sets, carrera)); this.temporada(carrera); }) });
     this.atar(m, L, () => this.partir(carrera));
   }
-  private pintarGira(e: Temporada, nueva: () => void) { pintarTemporada($('menu'), e, { bandera, cara, volver: () => this.barrer(() => this.inicio(), true), jugar: () => this.barrer(() => this.alGira()), nueva, barrer: (f) => this.barrer(f) }); }
+  private pintarGira(e: Temporada, nueva: () => void) { pintarTemporada($('menu'), e, { bandera, cara, volver: () => this.barrer(() => this.inicio(), true), jugar: () => this.barrer(() => this.alGira()), nueva, paises: () => this.aPaises(true), barrer: (f) => this.barrer(f) }); }
 
   private secciones(practica: boolean, menu: boolean) {
     const fuera = (k: string) => (practica && /repe|viento|revision/.test(k)) || (!menu && k === 'viento');

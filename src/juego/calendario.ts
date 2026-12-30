@@ -74,6 +74,7 @@ export const CALENDARIO: Torneo[] = [
   t('bruselas', 'Bruselas', 'Bélgica', 'BEL', 45, 'noviembre', 'doscientos', 'dura', undefined, 1.02),
   t('finales', 'Finales ATP', 'Turín', 'ITA', 46, 'noviembre', 'finales', 'dura', 'Inalpi Arena', 1.04),
 ];
+export const COPA: Torneo = { id: 'paises', nombre: 'Copa por países', lugar: '', pais: '', mes: 'noviembre', sem: 47, dura: 1, cat: 'finales', sup: 'dura', tam: 8 };
 export const POR: Record<string, Torneo> = Object.fromEntries(CALENDARIO.map((x) => [x.id, x]));
 export const SEMANAS: Torneo[][] = [...new Set(CALENDARIO.map((x) => x.sem))].map((s) => CALENDARIO.filter((x) => x.sem === s));
 export const turnoDe = (id: string) => SEMANAS.findIndex((s) => s.some((x) => x.id === id));
