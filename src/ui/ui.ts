@@ -17,6 +17,7 @@ import type { Hud } from '../hud/hud';
 import type { Celda, Fila } from '../hud/tablero';
 import { RAQUETA, ROPA } from '../juego/equipo';
 import { elegirTorneo, pintarTemporada } from './temporada';
+import { estrellas, marca, metaDe } from '../juego/metas';
 import { borrarCopa, cargarCopa, crearCopa, duelo, guardarCopa } from '../juego/paises';
 import { comoVaCopa, elegirPais, pintarPaises } from './paises';
 import { pintarPartir } from './partir';
@@ -98,7 +99,7 @@ export class UI {
   constructor(private version: string) {
     $('ui').innerHTML = `<div id="zona"></div><div id="base" class="palo"><i></i><b></b></div>
 <button id="golpe" class="rueda" aria-label="Golpe. Desliza o toca: arriba globo, abajo dejada, izquierda slice, derecha topspin">${RUEDA}</button>
-<div id="marc" role="img"></div><div id="chips"><div id="gran"></div><div id="cond" aria-live="polite"></div></div>
+<div id="marc" role="img"></div><div id="chips"><div id="gran"></div><div id="cond" aria-live="polite"></div><div id="meta"></div></div>
 <div id="centro"><div id="aviso" role="status"><strong></strong><span></span></div><div id="ayuda"></div></div>
 <div id="acc"><div id="vel"></div><div id="ejer" class="oculto"></div><button id="bchal" class="pl lima oculto"><strong></strong><span></span></button><button id="brepe" class="pl oculto"><i>${ICONO.repetir}</i>Repetición</button><button id="brompe" class="pl oculto">Romper raqueta</button></div>
 <button id="bpausa" aria-label="Pausa">${ICONO.pausa}</button><div id="fps"></div>
@@ -268,9 +269,9 @@ export class UI {
   }
 
   cuenta(p: Practica) {
-    const c = p.cuenta, e = $('ejer'), n = EJERCICIOS.find(([k]) => k === p.ejercicio)![1]; this.prac = p; this.hud?.marcador([{ nombre: 'Adentro', celdas: [{ v: `${c.adentro} de ${c.tiros}`, tipo: 'punto' }] }, { nombre: 'A tiempo', celdas: [{ v: `${c.justos}`, tipo: 'punto' }] }]); this.lugar();
+    const c = p.cuenta, e = $('ejer'), n = EJERCICIOS.find(([k]) => k === p.ejercicio)![1]; this.prac = p; this.hud?.marcador([{ nombre: 'Adentro', celdas: [{ v: `${c.adentro} de ${c.tiros}`, tipo: 'punto' }] }, { nombre: 'A tiempo', celdas: [{ v: `${c.justos}`, tipo: 'punto' }] }]); $('meta').textContent = metaDe(p.ejercicio, c.tiros); this.lugar();
     if (e.dataset.e === p.ejercicio) return; e.dataset.e = p.ejercicio; e.innerHTML = `<button class="pl" aria-haspopup="listbox" aria-label="Ejercicio: ${n}. Toca para cambiar"><strong>${n}</strong>${ICONO.abre}</button>`; const b = e.firstElementChild as HTMLElement;
-    b.onclick = () => this.abrir(b, 'Ejercicio', EJERCICIOS.map(([k, t]) => [k, t]), p.ejercicio, (v) => { this.o.ejercicio = v as Ejercicio; guardar(this.o); this.alEjercicio(); }, 'nueve');
+    b.onclick = () => this.abrir(b, 'Ejercicio', EJERCICIOS.map(([k, t]) => { const s = estrellas(marca(k)); return [k, t, `<i class="est" data-n="${s}" role="img" aria-label="${s} de 3 estrellas"></i>`]; }), p.ejercicio, (v) => { this.o.ejercicio = v as Ejercicio; guardar(this.o); this.alEjercicio(); }, 'nueve');
   }
   tiempo(n: Nota, lejos: boolean, arma?: Arma) {
     const bueno = n === 'justo' || n === 'perfecto', nada = n === 'nada'; this.hud?.nota(nada && lejos ? 'Muy lejos' : NOTA[n], lejos && (n === 'justo' || n === 'bien') ? 'lejos' : n, nada ? '' : lejos ? (bueno || n === 'bien' ? 'pero lejos' : 'y lejos') : arma && bueno ? ARMA[arma].toLowerCase() : '');
@@ -288,7 +289,7 @@ export class UI {
   puedeRepetir(si: boolean) { $('brepe').classList.toggle('oculto', !si); }
   mostrar(q: 'menu' | 'pausa' | 'juego' | 'practica') {
     const c = $('ui').classList, ver = (id: string, si: boolean) => $(id).classList.toggle('oculto', !si); document.body.classList.remove('casa'); c.toggle('prac', q === 'practica'); c.toggle('enmenu', q === 'menu'); c.toggle('enpausa', q === 'pausa'); document.querySelector('.sobre')?.remove();
-    ver('ejer', q === 'practica'); ver('menu', q === 'menu'); ver('pausa', q === 'pausa'); for (const i of ['zona', 'base', 'golpe', 'marc', 'bpausa', 'ayuda']) ver(i, q === 'juego' || q === 'practica'); if (q === 'juego') this.prac = undefined;
+    ver('ejer', q === 'practica'); ver('meta', q === 'practica'); ver('menu', q === 'menu'); ver('pausa', q === 'pausa'); for (const i of ['zona', 'base', 'golpe', 'marc', 'bpausa', 'ayuda']) ver(i, q === 'juego' || q === 'practica'); if (q === 'juego') this.prac = undefined;
     if (q !== 'juego') { this.repeticion(); this.puedeRepetir(false); this.challenge(); this.rabia(false); this.condicion(); $('aviso').classList.remove('on'); $('vel').classList.remove('on'); } this.lugar();
   }
   marcador(m: Marcador, n: [string, string], ids: [string, string]) {
