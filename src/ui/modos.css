@@ -28,3 +28,4 @@
 #ui.prac #ayuda{top:101px}#ui.prac #aviso{top:100px}
 @media (max-width:760px){.slams.muchos b{font-size:16px}.slams.muchos span{font-size:14px}.gira header{gap:2px;padding-right:calc(16px + var(--d))}.gira header [role=tab]{padding:0 9px;font-size:19px}.gira header .pl{padding:0 17px}.gira header .pl strong{font-size:22px}#gsim,#gsal,#gdej{padding:0 8px;font-size:17px}.gira .rotulo{font-size:22px}.partir header [role=tab]{padding:0 7px;font-size:18px}}
 @media (max-height:384px){.nivel{gap:2px}.nivel button{min-height:38px;padding:1px 12px}.hoy p{margin-top:2px}}
+.gira header{background:linear-gradient(180deg,#050f24e6,#050f2466)}.elegido,.rk aside{background:linear-gradient(0deg,#050f24e0,#050f244d)}
