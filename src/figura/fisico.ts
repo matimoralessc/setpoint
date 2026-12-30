@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Aspecto } from './cuerpo';
 import { CODO, estira, HUESOS, REPOSO, type Hueso } from './huesos';
-import { BORDE, TIBIO } from './rostro';
+import { BORDE, natural, TIBIO } from './rostro';
 import { ponerCapsulas } from './tela';
 import url from './fisicos.bin?url';
 
@@ -124,7 +124,7 @@ float rui(vec3 x){ vec3 i = floor(x), t = fract(x); t = t*t*(3.-2.*t);
 float dibujo(int g){
   vec3 P = vR; vec2 q = vMapUv*vec2(1024., 832.); float lado = abs(P.x);
   if (g == 2) return raya(.231, .005, P.y);
-  if (g == 1) return max(raya(.004, .011, P.z)*step(.1, lado), step(vCa, 7.5)*(1.-bor(.009, ((vCa > 6.5 ? 668.5 : 514.6)-q.y)/483.)));
+  if (g == 1) return max(raya(.004, .011, P.z)*step(.1, lado), max(step(vCa, 7.5)*(1.-bor(.009, ((vCa > 6.5 ? 668.5 : 514.6)-q.y)/483.)), step(14.5, vCa)*(1.-bor(.009, (706.1-q.y)/220.))));
   float br = step(11.5, vCa), t = max(br*(1.-bor(.011, ((vCa > 12.5 ? 801.5 : 737.5)-q.y)/472.)), step(1.49, P.y)*(1.-br)*(1.-bor(.012, (length(vec2(P.x/.073, (P.z+.0115)/.056))-1.02)*.06)));
   if (uDis < .5) return max(t, (1.-br)*step(.1, lado)*(1.-bor(.022+.026*smoothstep(1.02, 1.28, P.y), abs(P.z+.006)))*step(P.y, 1.4));
   if (uDis < 1.5) return max(t, raya(1.36, .035, P.y)*(1.-br));
@@ -167,7 +167,7 @@ export function articular(h: Record<Hueso, THREE.Bone>, { uG: { value: g }, uCo:
 export function materialFisico(id: string, a: Aspecto, abre: THREE.Vector2, mueve: THREE.Vector4, aprieta: THREE.Vector2, giros: Giros, cap: Cap, toallas: (string | undefined)[] = []) {
   const s = M!.j[id], comun = !!s.p, { t, hay } = hoja(id), m = new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.75 }), col = (c?: string) => new THREE.Color(c ?? '#fff'), en = (c: Telas) => [c.polera, c.short, c.calceta, c.zapato, c.solapa ?? c.polera], B = en(s.c), X = en(s.o ?? s.c), de = (c?: string, d?: string) => c ?? (comun ? d : c), N = [[a.camiseta, de(a.camiseta2, a.short)], [a.short, de(a.short2, a.camiseta)], [a.calceta ?? '#efefec', de(a.calceta2, a.camiseta2 ?? a.short)], [a.zapatilla, de(a.zapatilla2, a.short)], [a.cuello ?? a.camiseta]];
   const igual = (p?: string, q?: string) => !p || !q || Math.hypot(...col(p).toArray().map((v, i) => Math.sqrt(v) - Math.sqrt(col(q).toArray()[i]))) < 0.14, otro = B.map((b, i) => (!comun && igual(X[i][0], N[i][0]) && igual(X[i][1], N[i][1]) ? 0 : 1));
-  const u = { uHay: hay, uAbre: { value: abre }, uMueve: { value: mueve }, uAprieta: { value: aprieta }, uSuelta: { value: new THREE.Vector2(a.sinMangas ? 0 : 0.5, a.pirata ? 0.21 : 0.6) }, uQ0: { value: new THREE.Vector4(Q0.x, Q0.y, Q0.z, Q0.w) }, ...giros, uPiel: { value: col(a.piel) }, uMun: { value: LADOS.map((_, i) => col(toallas[i])) }, uOtro: { value: otro }, uB0: { value: B.map((b) => col(b[0])) }, uB1: { value: B.map((b) => col(b[1] ?? b[0])) }, uN0: { value: N.map((b) => col(b[0])) }, uN1: { value: N.map((b) => col(b[1] ?? b[0])) } }; if (comun) { const p = col(s.p); m.defines!.COMUN = ''; Object.assign(u, { uDis: { value: a.diseno ?? 0 }, uTono: { value: col(a.piel).multiply(p.setRGB(1 / p.r, 1 / p.g, 1 / p.b)) } }); } m.userData.falta = () => !hay.value;
+  const u = { uHay: hay, uAbre: { value: abre }, uMueve: { value: mueve }, uAprieta: { value: aprieta }, uSuelta: { value: new THREE.Vector2(a.sinMangas ? 0 : 0.5, a.pirata ? 0.21 : 0.6) }, uQ0: { value: new THREE.Vector4(Q0.x, Q0.y, Q0.z, Q0.w) }, ...giros, uPiel: { value: comun ? natural(a.piel) : col(a.piel) }, uMun: { value: LADOS.map((_, i) => col(toallas[i])) }, uOtro: { value: otro }, uB0: { value: B.map((b) => col(b[0])) }, uB1: { value: B.map((b) => col(b[1] ?? b[0])) }, uN0: { value: N.map((b) => col(b[0])) }, uN1: { value: N.map((b) => col(b[1] ?? b[0])) } }; if (comun) { const p = col(s.p); m.defines!.COMUN = ''; Object.assign(u, { uDis: { value: a.diseno ?? 0 }, uTono: { value: natural(a.piel).multiply(p.setRGB(1 / p.r, 1 / p.g, 1 / p.b)) } }); } m.userData.falta = () => !hay.value;
   m.onBeforeCompile = (x) => { Object.assign(x.uniforms, u); ponerCapsulas(x, cap);
     x.vertexShader = x.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uQ0;').replace('void main() {', ARTICULA + 'void main() {').replace('#include <skinnormal_vertex>', NORMAL_V).replace('#include <skinning_vertex>', '#ifdef USE_SKINNING\n  transformed = (matB*vec4(pB, 1.)).xyz;\n#endif');
     x.fragmentShader = x.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vZo; uniform float uHay, uOtro[5]; uniform vec3 uPiel, uMun[2], uB0[5], uB1[5], uN0[5], uN1[5]; float hT(vec2 p){ p = fract(p*.3183099+.1)*17.; return fract(p.x*p.y*(p.x+p.y)); }' + CALMA).replace('#include <uv_pars_fragment>', '#include <uv_pars_fragment>' + DIBUJO).replace('#include <map_fragment>', '').replace('#include <color_fragment>', COLOR).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = !tela ? .62 : zo == 4 ? .55 : zo == 3 || zo == 5 ? .95 : .9;')
