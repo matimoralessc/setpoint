@@ -8,7 +8,7 @@ import { armarRostro, medida, materialOjo, materialPeloMalla, materialPestana, m
 import { armarRetrato, hayRetrato, materialRetrato } from './retrato';
 import { modelo } from './modelo';
 import { BORDE, CAPSULAS, materialCuerpo, toallaMat } from './tela';
-import { armarFisico, articular, fisicoDe, grosor, materialFisico, nuevosGiros } from './fisico';
+import { armarFisico, articular, fisicoDe, materialFisico, nuevosGiros } from './fisico';
 export { HUESOS, LARGO, REPOSO, type Hueso } from './huesos';
 
 export interface Aspecto {
@@ -174,7 +174,7 @@ export function crearCuerpo(a: Aspecto) {
   const poner = (g: THREE.BufferGeometry, m: THREE.Material) => { const s = new THREE.SkinnedMesh(g, m); s.bind(esq, new THREE.Matrix4()); s.frustumCulled = false; mallas.push(s); };
   if (modelo) {
     const d = (datos ??= preparar()), n = d.pos.length / 3, gordo = ((a.contextura ?? 1) - 1) * 0.11, pos = new Float32Array(n * 3), p = new THREE.Vector3(), q = new THREE.Vector3(), M = molde(a.cara ?? NORMAL), cu = (a.cara?.cuello ?? 1) - 1, afinar = (v: THREE.Vector3) => { const an = 1 - 0.17 * S(1.5, 1.545, v.y) * S(1.602, 1.582, v.y); v.x *= an; if (v.z < 0) v.z = -0.012 + (v.z + 0.012) * (an * 0.5 + 0.5); const w = S(1.465, 1.525, v.y) * S(1.625, 1.575, v.y + S(0.0, 0.05, v.z) * 0.035); v.x *= 1 + cu * w; v.z += (v.z + 0.02) * cu * 0.6 * w; v.y -= baja(v.y) * (1 - S(1.5, 1.59, v.y)); }, nor = Float32Array.from(d.nor), quieta = new Float32Array(d.nor.length), sm = a.sinMangas, abreP = sm ? d.abre.slice() : d.abre, si = sm ? d.si.slice() : d.si, sw = sm ? d.sw.slice() : d.sw;
-    const nuevo = fisicoDe(a), giros = nuevosGiros(); if (nuevo) { poner(armarFisico(nuevo, d, musculoBrazo), materialFisico(nuevo, a, abre, mueve, aprieta, giros, cap)); mallas[0].onBeforeRender = () => articular(h, giros); }
+    const munequera = (l: 'I' | 'D') => (l === (a.zurdo ? 'I' : 'D') ? a.munequera : a.munequera2 ?? (a.altura > 1.86 ? a.munequera : '')) || undefined, nuevo = fisicoDe(a), giros = nuevosGiros(); if (nuevo) { const mu = [munequera('I'), munequera('D')]; poner(armarFisico(nuevo, d, musculoBrazo, [1, -1].filter((_, i) => mu[i])), materialFisico(nuevo, a, abre, mueve, aprieta, giros, cap, mu)); mallas[0].onBeforeRender = () => articular(h, giros); }
     for (let i = nuevo ? n : 0; i < n; i++) {
       p.fromArray(d.pos, i * 3); q.fromArray(d.nor, i * 3); const z = d.zona[i * 2], br = d.zona[i * 2 + 1];
       if (z !== 4 && p.y < 1.5 && !(z === 0 && p.y > 0.7)) p.addScaledVector(q, gordo * macizo(z, p.y));
@@ -214,7 +214,7 @@ export function crearCuerpo(a: Aspecto) {
     const r: THREE.BufferGeometry[] = [], toalla = (x: THREE.BufferGeometry, color: string, hu: Hueso) => r.push(rigido(x, color, hu));
     if (a.gorro && !casco.propio) { const x = gorro(a, casco.radio), k = x.attributes.color, y = rigido(x, '#fff', 'cabeza'); y.setAttribute('color', k); r.push(y); }
     else if (a.vincha && !casco.propio) toalla(cenir(casco.radio, pl.banda / 1000, 0.0066), a.vincha, 'cabeza');
-    for (const l of ['I', 'D'] as const) { const m = l === (a.zurdo ? 'I' : 'D') ? a.munequera : a.munequera2 ?? (a.altura > 1.86 ? a.munequera : ''); const gr = nuevo ? grosor(nuevo, 0.968, 1.03) : undefined; if (m) toalla((gr ? anillo(gr.x + 0.0015, gr.z + 0.0015, 0.07, 0.0065).translate(0, 0, gr.c) : anillo(0.029, 0.0345, 0.062, 0.0065)).translate(REPOSO[`cod${l}`][1], estira(1.022), REPOSO[`cod${l}`][3]), m, `cod${l}`); }
+    for (const l of ['I', 'D'] as const) { const m = munequera(l); if (m && !nuevo) toalla(anillo(0.029, 0.0345, 0.062, 0.0065).translate(REPOSO[`cod${l}`][1], estira(1.022), REPOSO[`cod${l}`][3]), m, `cod${l}`); }
     if (a.vincha && a.nudo && !casco.propio) { const at = casco.radio(Math.PI, 0) + 0.008, y = bandaY(-at); toalla(new THREE.SphereGeometry(0.013, 8, 6).scale(1.1, 1, 0.8).translate(0, y, -at), a.vincha, 'cabeza'); for (const [s, lar] of [[-1, 0.085], [1, 0.07]]) { const c = cinta(s, lar).translate(0, -1.77, 0.112).rotateY(s * 0.8).translate(0, y, -at - 0.004); toalla(c, a.vincha, 'cabeza'); const o = c.clone(); o.index!.array.reverse(); o.computeVertexNormals(); toalla(o, a.vincha, 'cabeza'); } }
     if (a.polo) toalla(solapa(gordo).translate(0, -BAJA, 0.012).scale(0.92, 1, 0.92).translate(0, 0, -0.012), a.cuello ?? a.camiseta, 'pecho');
     if (r.length) { const t = mergeGeometries(r.map((x) => { x.deleteAttribute('uv'); return x.index ? x.toNonIndexed() : x; })); poner(t, toallaMat()); }
