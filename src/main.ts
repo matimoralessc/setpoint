@@ -76,7 +76,7 @@ function ponerFiguras(...fs: [Ficha, Ficha]) {
   });
 }
 let rapido = false;
-const corta = (m: THREE.Mesh) => (m.userData.corta ??= resumir(m.geometry, 0.032)) as THREE.BufferGeometry;
+const corta = (m: THREE.Mesh) => (m.userData.corta ??= resumir(m.geometry, m.geometry.attributes.zona ? 0.032 : 0.016)) as THREE.BufferGeometry;
 function sencilla(f: Figura, si: boolean) { if (!!f.grupo.userData.sencilla === si) return; f.grupo.userData.sencilla = si; for (const m of f.mallas) { const e = (m.userData.entera ??= m.geometry) as THREE.BufferGeometry; m.geometry = si ? corta(m) : e; } }
 function sombraSimple(i: number, si: boolean) {
   const f = figs[i]; sencilla(f, false);
