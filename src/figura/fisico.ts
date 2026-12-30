@@ -29,9 +29,10 @@ export function nucaDe(n: number) {
   const a = new THREE.Vector3(), b = new THREE.Vector3(), en = (i: number, j: number, v: THREE.Vector3) => v.fromArray(p, (i * c + ((j + c) % c)) * 3), nor = new Float32Array(f * c * 3);
   for (let i = 0; i < f; i++) for (let j = 0; j < c; j++) { en(i, j + 1, a).sub(en(i, j - 1, b)); const d = en(Math.max(0, i - 1), j, b).clone().sub(en(Math.min(f - 1, i + 1), j, b)); d.cross(a).normalize().toArray(nor, (i * c + j) * 3); }
   let zc = 0; for (let j = 0; j < c; j++) zc += p[(c + j) * 3 + 2] / c; const A = Array.from({ length: c }, (_, j) => [Math.atan2(p[(c + j) * 3], p[(c + j) * 3 + 2] - zc), j]).sort((q, r) => q[0] - r[0]), PI2 = Math.PI * 2;
-  /** Punto (y normal) del anillo donde termina el cuello de la cabeza, en la direccion de x, z. */
-  const borde = (x: number, z: number, o: THREE.Vector3, n: THREE.Vector3) => { const g = Math.atan2(x, z - zc); let k = A.findIndex((t) => t[0] > g); if (k < 0) k = 0; const [a1, j1] = A[k], [a0, j0] = A[(k + c - 1) % c], u = Math.min(1, ((g - a0 + PI2) % PI2) / ((a1 - a0 + PI2) % PI2 || 1)); o.copy(en(1, j0, a)).lerp(en(1, j1, b), u); n.fromArray(nor, (c + j0) * 3).lerp(b.fromArray(nor, (c + j1) * 3), u).normalize(); };
-  return { p, nor, f, c, borde };
+  const tela = (j: number) => p[((f - 3) * c + j) * 3 + 1];
+  /** Punto (y normal) del anillo donde termina el cuello de la cabeza, en la direccion de x, z. Devuelve la altura del cuello de la polera ahi. */
+  const borde = (x: number, z: number, o: THREE.Vector3, n: THREE.Vector3) => { const g = Math.atan2(x, z - zc); let k = A.findIndex((t) => t[0] > g); if (k < 0) k = 0; const [a1, j1] = A[k], [a0, j0] = A[(k + c - 1) % c], u = Math.min(1, ((g - a0 + PI2) % PI2) / ((a1 - a0 + PI2) % PI2 || 1)); o.copy(en(1, j0, a)).lerp(en(1, j1, b), u); n.fromArray(nor, (c + j0) * 3).lerp(b.fromArray(nor, (c + j1) * 3), u).normalize(); return tela(j0) + (tela(j1) - tela(j0)) * u; };
+  return { p, nor, f, c, borde, tela };
 }
 
 const HX = REPOSO.homI[1], HZ = REPOSO.homI[3], ih = (h: Hueso) => HUESOS.indexOf(h), LADOS = ['I', 'D'] as const, TOALLA = [[-1, 0], [-0.92, 0.8], [-0.5, 1], [0.5, 1], [0.92, 0.8], [1, 0]], VUELTA = 28;
@@ -54,7 +55,7 @@ export function armarFisico(id: string, d: Manos, flexion: (a: number, y: number
     at.uv[i * 2] = to0 ? Math.abs((((g - N0) % VUELTA) / VUELTA) * 2 - 1) * 0.1 : (uv[i] * 2) / 65535; at.uv[i * 2 + 1] = to0 ? y : (uv[v0 + i] * 2) / 65535; at.zona[i * 2] = to0 && x < 0 ? 5.25 : !to0 && !mano && zo[g] & 32 ? 1.25 : zz; at.zona[i * 2 + 1] = to0 ? 0 : ca[i]; at.giro[i * 2] = w; at.giro[i * 2 + 1] = al;
     if (mano) { const k = ma[g - n]; for (let e = 0; e < 3; e++) { at.abre[o + e] = d.abre[k * 3 + e]; at.abren[o + e] = d.abren[k * 3 + e]; } for (let e = 0; e < 4; e++) { si[i * 4 + e] = d.si[k * 4 + e]; at.skinWeight[i * 4 + e] = d.sw[k * 4 + e]; } continue; }
     const uy = y >= CODO ? y : CODO - (CODO - y) / 1.126; W.fill(0);
-    if (zz === 6) { const an = Math.atan2(z - HZ, Math.abs(x) - HX), h = (flexion(an, uy, 1) - flexion(an, uy, 0)) * S(1.43, 1.36, y); at.abre[o] = Math.sign(x) * Math.cos(an) * h; at.abre[o + 2] = Math.sin(an) * h; }
+    if (zz === 6 || (zz === 1 && w > 0.5)) { const an = Math.atan2(z - HZ, Math.abs(x) - HX), h = (flexion(an, uy, 1) - flexion(an, uy, 0)) * S(1.43, 1.36, y) * S(0.5, 1, w); at.abre[o] = Math.sign(x) * Math.cos(an) * h; at.abre[o + 2] = Math.sin(an) * h; }
     if (zz === 1 || zz === 5 || zz === 6) {
       const cd = S(1.13, 0.985, y), pe = S(1.15, 1.33, y) * (1 - cd), cu = w > 0 ? 0 : 0.3 * S(0.105, 0.075, Math.abs(x)) * S(1.545, 1.585, y), wc = S(1.239, 1.161, uy), wm = S(1.02, 0.945, uy);
       W[0] = cd * (1 - w); W[1] = (1 - cd - pe) * (1 - w); W[2] = pe * (1 - w) - cu; W[3] = cu; W[ih(`hom${s}`)] = w * (1 - wc); W[ih(`cod${s}`)] = w * wc * (1 - wm); W[ih(`man${s}`)] = w * wc * wm;
@@ -98,10 +99,10 @@ const NORMAL_V = `
 vR = position; vCa = zona.y;
 #endif
 vZo = zona.x; float zo = zona.x, lado = position.x < 0. ? -1. : 1., yb = position.y; bool enPierna = zo > 1.5 && zo < 4.5 || zo > 6.5; vec3 pB = position, nB = objectNormal;
-{ vec2 qa = zo > 5.5 ? uAprieta : uAbre; float cu = lado > 0. ? qa.x : qa.y; pB += abre*cu; nB += abren*cu;
+{ vec2 qa = zo > 5.5 || zo > .5 && zo < 1.5 ? uAprieta : uAbre; float cu = lado > 0. ? qa.x : qa.y; pB += abre*cu; nB += abren*cu;
   float su = zo > .5 && zo < 1.5 ? mix(smoothstep(1.36, .98, yb), uSuelta.x*smoothstep(1.42, 1.27, yb), giro.x) : zo > 1.5 && zo < 2.5 ? uSuelta.y*smoothstep(.88, .62, yb) : 0.;
   if (su > 0.) { vec3 mv = uMueve.xyz+uMueve.w*(1.-giro.x)*vec3(position.z+.01, 0., -position.x), nm = normal*giro.y; mv -= min(dot(mv, nm), 0.)*nm; pB += mv*su; } }
-if (!enPierna && giro.x > 0.) brazoDobla(pB, nB, yb, lado, giro.x, zo < 1.5 && zo > .5 ? .4 : 1.);
+if (!enPierna && giro.x > 0.) brazoDobla(pB, nB, yb, lado, giro.x, zo < 1.5 && zo > .5 ? mix(.4, .85, smoothstep(1.41, 1.31, yb)) : 1.);
 else if (enPierna || yb < .995) { float wh = zo > 2.5 ? 1. : pow(smoothstep(.995, .775, yb), 1.15), li = zo > 2.5 ? step(0., position.x) : smoothstep(-.03, .03, position.x); vec3 p0 = pB, n0 = nB, p1 = pB, n1 = nB; if (li > .001) piernaDobla(p0, n0, yb, 1., wh); if (li < .999) piernaDobla(p1, n1, yb, -1., wh); pB = mix(p1, p0, li); nB = mix(n1, n0, li); }
 #ifdef USE_SKINNING
   vec4 pesoB = skinWeight*(1.-step(4.5, skinIndex)); float suB = dot(pesoB, vec4(1.)); mat4 matB; if (suB < .002) matB = getBoneMatrix(enPierna ? 0. : 2.); else { pesoB /= suB; matB = pesoB.x*boneMatX+pesoB.y*boneMatY+pesoB.z*boneMatZ+pesoB.w*boneMatW; }

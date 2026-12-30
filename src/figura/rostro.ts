@@ -65,6 +65,9 @@ function vestir(m: THREE.MeshStandardMaterial, clave: string, u: Uni, cap: Cap, 
 }
 const col = (c: THREE.ColorRepresentation) => new THREE.Color(c), claro = (h: string) => { const c = col(h); return 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; };
 const BASE = '#include <common>\nattribute vec3 quieta; varying vec3 vB;', PASA = '#include <begin_vertex>\nvB = quieta;';
+/** La piel del cuello junto a la polera se dibuja un poco mas atras: al mirar arriba la nuca no atraviesa el cuello de la polera. */
+export const DETRAS = `#include <project_vertex>
+{ float kc = .012*smoothstep(.045, .012, position.y-1.54+.45*(position.z-.02))*(1.-step(11., quieta.y)); if (kc > 0.) { vec4 pz = projectionMatrix*(mvPosition-vec4(0., 0., kc, 0.)); gl_Position.z = pz.z*gl_Position.w/pz.w; } }`;
 const CEJA = new THREE.Vector4(0.5203 - 0.0045, 0.3735, 0.5711 - 0.0045, 0.5559);
 const CLARA = new THREE.Vector3(0.8351, 0.4487, 0.2674), OSCURA = new THREE.Vector3(0.0741, 0.0327, 0.0188);
 export function materialPiel(a: Aspecto, k: Cara, co: Corte, cap: Cap) {
@@ -72,7 +75,7 @@ export function materialPiel(a: Aspecto, k: Cara, co: Corte, cap: Cap) {
   const gruesa = k.cejaGrosor > 1.15 ? [8, 11, 0] : k.cejaGrosor < 0.8 ? [7, 9] : [0, 11], ce = k.cejaForma ?? gruesa[h % gruesa.length];
   const u: Uni = { uPiel: col(a.piel), uPelo: col(a.pelo), uLab: col(k.labio || a.piel).lerp(col(a.piel).multiply(new THREE.Color(0.9, 0.5, 0.46)), k.labio ? 0.6 : 1), uBarC: col(k.barbaColor || a.pelo), uCejC: col(k.cejaColor || a.pelo), uMed: os ? OSCURA : CLARA, uBar: new THREE.Vector4(k.bigote, k.perilla, Math.max(k.mejillas, (k.quijada ?? 0) * 0.55), k.pecas), uMas: new THREE.Vector4(k.patillas, ce, k.rubor + 0.25, Math.min(1.2, k.cejaGrosor)), uPinta: co.pinta, uRalo: Math.max(co.ralo ?? 0, k.pelo?.ralo ?? 0), uEntra: Math.max(a.entradas ?? 0, k.pelo?.entradas ?? 0), uCeja: CEJA, uCejas: textura('cejas', false) };
   return vestir(new THREE.MeshStandardMaterial({ map: textura(os ? 'piel-oscura' : 'piel-clara'), roughness: 0.5 }), 'rostro', u, cap, (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', BASE).replace('#include <begin_vertex>', PASA);
+    s.vertexShader = s.vertexShader.replace('#include <common>', BASE).replace('#include <begin_vertex>', PASA).replace('#include <project_vertex>', DETRAS);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL).replace('#include <color_fragment>', PIEL).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rug, .05, 1.);').replace('#include <aomap_fragment>', '#include <aomap_fragment>\n' + TIBIO).replace('#include <opaque_fragment>', BORDE.replace('FUERZA', '.2') + '#include <opaque_fragment>'); });
 }
 export const materialOjo = (k: Cara, cap: Cap) => vestir(new THREE.MeshStandardMaterial({ map: textura('ojo'), roughness: 0.12 }), 'ojo', { uOjo: col(k.ojos || '#4a2e18') }, cap, (s) => {
@@ -119,10 +122,13 @@ function alisar(g: THREE.BufferGeometry) { g.computeVertexNormals(); const Q = g
 const ESCOTE = [[1.562, 0.064, -0.058, 0.032], [1.535, 0.0655, -0.058, 0.0355], [1.51, 0.072, -0.062, 0.043], [1.485, 0.086, -0.072, 0.052]];
 function escote() {
   const n = 28, pos: number[] = [], si: number[] = [], sw: number[] = [], idx: number[] = [], [ip, iu] = (['pecho', 'cuello'] as const).map((h) => HUESOS.indexOf(h)), g = new THREE.BufferGeometry(), F = THREE.Float32BufferAttribute;
-  ESCOTE.forEach(([y, rx, a, b], j) => { for (let i = 0; i < n; i++) { const an = (i / n) * Math.PI * 2, w = S(1.56, 1.52, y), p = j * n + i, q = j * n + ((i + 1) % n); pos.push(Math.sin(an) * rx, y, (a + b) / 2 + (Math.cos(an) * (b - a)) / 2 - ADELANTE); si.push(ip, iu, 0, 0); sw.push(w, 1 - w, 0, 0); if (j < ESCOTE.length - 1) idx.push(p, p + n, q, q, p + n, q + n); } });
+  ESCOTE.forEach(([y, rx, a, b], j) => { for (let i = 0; i < n; i++) { const an = (i / n) * Math.PI * 2, p = j * n + i, q = j * n + ((i + 1) % n), x = Math.sin(an) * rx, z = (a + b) / 2 + (Math.cos(an) * (b - a)) / 2 - ADELANTE, w = pesaCuello(0, S(1.56, 1.52, y), x, y - TELA(z), TELA(z)); pos.push(x, y, z); si.push(iu, ip, 0, 0); sw.push(w[1], w[2], 0, 0); if (j < ESCOTE.length - 1) idx.push(p, p + n, q, q, p + n, q + n); } });
   const m = n * ESCOTE.length, quieta = new Float32Array(m * 3); for (let i = 1; i < m * 3; i += 3) quieta[i] = 6;
   g.setAttribute('position', new F(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.setAttribute('uv', new F(new Float32Array(m * 2).fill(0.5), 2)); g.setAttribute('quieta', new F(quieta, 3)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new F(sw, 4)); return g;
 }
+/** Pesos de la piel del cuello [cabeza, cuello, pecho]: junto a la polera se mueve con ella y mas arriba con la cabeza. `alto` es cuanto sobresale de la polera, que ahi llega hasta `tela`. */
+export function pesaCuello(wc: number, wp: number, x: number, alto: number, tela: number) { const k = S(0.002, 0.04, alto), u = 0.3 * S(0.105, 0.075, Math.abs(x)) * S(1.545, 1.585, tela); return [wc * k, Math.max(0, 1 - wc - wp) * k + u * (1 - k), wp * k + (1 - u) * (1 - k)]; }
+const TELA = (z: number) => 1.54 - 0.45 * (z + ADELANTE - 0.02);
 const MENTON = 3510;
 export const medida = (alto: number, altura: number) => Math.min(1, Math.max(0.82, (0.247 + 0.06 * (altura - 1.8)) / (alto * (altura / 1.85))));
 export interface Rostro { alto: number; piel: THREE.BufferGeometry; ojos?: THREE.BufferGeometry; pestanas?: THREE.BufferGeometry; pelo?: THREE.BufferGeometry; radio(az: number, el: number): number; corte: Corte; propio?: boolean; fija?: boolean }
@@ -137,7 +143,7 @@ export function armarRostro(a: Aspecto, banda: (y: number, z: number) => number)
   const poner = (g: THREE.BufferGeometry, v?: number[]) => { const p = g.attributes.position as THREE.BufferAttribute, A = p.array as Float32Array, n = p.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), [ip, iu, ic] = (['pecho', 'cuello', 'cabeza'] as const).map((h) => HUESOS.indexOf(h));
     for (let i = 0; i < n; i++) { const q = i * 3; let x = A[q] * c.s + c.x, y = A[q + 1] * c.s + c.y, z = A[q + 2] * c.s + c.z; if (z < -0.02) z = -0.02 + (z + 0.02) * 0.94;
       if (v) { const c = encuellar([x, y, z], ne); x = c[0]; y = c[1]; z = c[2]; }
-      A[q] = x; A[q + 1] = y; A[q + 2] = z; const wc = v ? S(1.568, 1.622, y + 0.5 * Math.max(0, z - 0.045)) : 1, wp = v ? S(1.56, 1.52, y) * (1 - wc) : 0; si.set([ic, iu, ip, 0], i * 4); sw.set([wc, Math.max(0, 1 - wc - wp), wp, 0], i * 4); }
+      A[q] = x; A[q + 1] = y; A[q + 2] = z; const wc = v ? S(1.568, 1.622, y + 0.5 * Math.max(0, z - 0.045)) : 1, wp = v ? S(1.56, 1.52, y) * (1 - wc) : 0; si.set([ic, iu, ip, 0], i * 4); sw.set(v ? pesaCuello(wc, wp, x, y - TELA(z), TELA(z)) : [1, 0, 0], i * 4); }
     g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); return g; };
   const base = (n: string, g: THREE.BufferGeometry) => g.setAttribute('quieta', parte(n, B).attributes.position), sola = parte('cabeza', P); base('cabeza', sola); poner(sola, []); alisar(sola); const piel = mergeGeometries([sola, escote()]);
   const ojos = parte('ojos', P); base('ojos', ojos); poner(ojos); const pestanas = poner(parte('pestanas', P));
