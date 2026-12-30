@@ -2,7 +2,7 @@ import { alturaRed, RADIO_PELOTA as R } from './medidas';
 
 export type Superficie = 'arcilla' | 'pasto' | 'dura';
 export interface Vec { x: number; y: number; z: number }
-export interface Pelota { pos: Vec; vel: Vec; giro: Vec; viento?: { x: number; z: number } }
+export interface Pelota { pos: Vec; vel: Vec; giro: Vec; viento?: { x: number; z: number }; pica?: number }
 export type Hecho =
   | { tipo: 'bote'; x: number; z: number; t: number }
   | { tipo: 'red'; x: number; y: number; t: number };
@@ -13,11 +13,13 @@ const MASA = 0.0577;
 export const K = (0.5 * 1.2 * Math.PI * R * R) / MASA;
 export const CD = 0.55;
 
-export const SUPERFICIES: Record<Superficie, { rebote: number; roce: number }> = {
-  arcilla: { rebote: 0.85, roce: 0.8 },
-  dura: { rebote: 0.8, roce: 0.65 },
-  pasto: { rebote: 0.7, roce: 0.5 },
+export const SUPERFICIES: Record<Superficie, { rebote: number; alza: number; roce: number; agarre: number; hunde: number }> = {
+  arcilla: { rebote: 0.775, alza: 0.1, roce: 0.6, agarre: 1, hunde: 0.1 },
+  dura: { rebote: 0.795, alza: 0.035, roce: 0.65, agarre: 1, hunde: 0 },
+  pasto: { rebote: 0.68, alza: 0.035, roce: 0.5, agarre: 0.6, hunde: 0 },
 };
+export const FUERTE = { desde: 6, pierde: 0.012 };
+export const IRREGULAR = { cada: 0.08, alto: 0.1, lado: 0.03 };
 
 export function avanzar(p: Pelota, sup: Superficie, t = 0): Hecho[] {
   const { pos, vel: v, giro: w } = p;
@@ -59,19 +61,22 @@ export function avanzar(p: Pelota, sup: Superficie, t = 0): Hecho[] {
     const x = a.x + (pos.x - a.x) * u;
     const z = a.z + (pos.z - a.z) * u;
     const s = SUPERFICIES[sup];
-    const caida = -v.y;
+    const caida = -v.y, rasante = Math.hypot(v.x, v.z) / Math.hypot(v.x, v.y, v.z);
+    const e = s.rebote + s.alza * rasante - FUERTE.pierde * Math.max(0, caida - FUERTE.desde);
+    const sigue = 1 - s.hunde * Math.min(1, caida / FUERTE.desde);
     const sx = v.x + w.z * R;
     const sz = v.z - w.x * R;
     const desl = Math.hypot(sx, sz);
     if (desl > 1e-6) {
       const alfa = 0.55;
-      const dv = Math.min(s.roce * (1 + s.rebote) * caida, (desl * alfa) / (1 + alfa));
+      const dv = Math.min(s.roce * (1 + e) * caida, (s.agarre * desl * alfa) / (1 + alfa));
       const ix = (-sx / desl) * dv;
       const iz = (-sz / desl) * dv;
       v.x += ix; v.z += iz;
       w.z += ix / (alfa * R); w.x -= iz / (alfa * R);
     }
-    v.y = caida * s.rebote;
+    v.x *= sigue; v.z *= sigue; v.y = caida * e;
+    if (p.pica) { const k = p.pica * IRREGULAR.lado, vx = v.x; v.x += v.z * k; v.z -= vx * k; v.y *= 1 + IRREGULAR.alto * (1 - 2 * Math.abs(p.pica)); p.pica = 0; }
     pos.x = x; pos.y = R; pos.z = z;
     if (caida > 0.3) hechos.push({ tipo: 'bote', x, z, t: t + u * PASO });
     else v.y = 0;
