@@ -2,7 +2,7 @@ import { alturaRed, RADIO_PELOTA as R } from './medidas';
 
 export type Superficie = 'arcilla' | 'pasto' | 'dura';
 export interface Vec { x: number; y: number; z: number }
-export interface Pelota { pos: Vec; vel: Vec; giro: Vec; viento?: { x: number; z: number }; pica?: number }
+export interface Pelota { pos: Vec; vel: Vec; giro: Vec; viento?: { x: number; z: number }; pica?: number; muere?: number }
 export type Hecho =
   | { tipo: 'bote'; x: number; z: number; t: number }
   | { tipo: 'red'; x: number; y: number; t: number };
@@ -77,6 +77,7 @@ export function avanzar(p: Pelota, sup: Superficie, t = 0): Hecho[] {
     }
     v.x *= sigue; v.z *= sigue; v.y = caida * e;
     if (p.pica) { const k = p.pica * IRREGULAR.lado, vx = v.x; v.x += v.z * k; v.z -= vx * k; v.y *= 1 + IRREGULAR.alto * (1 - 2 * Math.abs(p.pica)); p.pica = 0; }
+    if (p.muere) { v.y *= 1 - p.muere; p.muere = 0; }
     pos.x = x; pos.y = R; pos.z = z;
     if (caida > 0.3) hechos.push({ tipo: 'bote', x, z, t: t + u * PASO });
     else v.y = 0;

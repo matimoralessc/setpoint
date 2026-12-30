@@ -46,10 +46,10 @@ export type Suceso =
   | { tipo: 'red'; x: number; y: number; fuerza: number }
   | { tipo: 'fallo'; fallo: A.Fallo; texto: string; detalle: string; voz?: A.Llamada }
   | { tipo: 'practica'; ok?: boolean; texto: string; x?: number; z?: number }
-  | { tipo: 'tiempo'; nota: Nota; lejos: boolean; arma?: Arma }
+  | { tipo: 'tiempo'; nota: Nota; lejos: boolean; arma?: Arma; pista?: string }
   | { tipo: 'cambio'; consejo?: string } | { tipo: 'fin' } | { tipo: 'turno'; coloca: boolean };
 
-export interface Salida { fuerza: number; calidad: number; saque: boolean; tipoSaque?: TipoSaque | 'abajo'; kmh: number; pica?: number }
+export interface Salida { fuerza: number; calidad: number; saque: boolean; tipoSaque?: TipoSaque | 'abajo'; kmh: number; pica?: number; muere?: number }
 interface Muestra { t: number; x: number; y: number; z: number; vy: number; botes: number }
 interface Plan { golpe: NombreGolpe; t: number; x: number; z: number; p: Vec; costo: number; volea: boolean; apretado: number }
 export interface Jugador {
@@ -101,6 +101,16 @@ const CINTA = 0.22;
 export const NUEVAS = { rapidez: 0.035, dura: 5 };
 export const usadas = (games: number) => (games < 7 ? games : (games - 7) % 9);
 const ATRAS = { rapidez: 0.1, angulo: 0.16 };
+export const LINEA = { arcilla: 1.7, dura: 0.9, pasto: 0.3, estilo: 0.8, lejos: 0.25, sube: 0.7, corta: 0.6, alta: 0.16, adelanta: 1.4, cede: 2.2, vuelve: 0.55 };
+export const RESTA = { arcilla: 2.2, dura: 1.1, pasto: 0.8 };
+export const REMATA = { desde: 11.8, hasta: 9.6, rapidez: 0.2, margen: 0.16, efecto: 110, error: 0.4, espera: 0.3, engano: 0.05, volea: 0.04 };
+export const TOCA = { corto: 2.6, largo: 1.8, margen: 0.13, flota: 0.55, efecto: 230, corta: 110, engano: 0.14, huele: 0.4, olvida: 0.85, muere: 0.17, volea: 0.1 };
+export const PISTA = { parado: 'mal parado', lenta: 'venía muy rápida', adentro: 'estabas muy atrás', alto: 'muy baja' };
+export function fina(apuro: number, corre: number, llega: number, z: number, alto: number, toque: number, aire = false) {
+  const q = { parado: (1 - (aire ? 0.4 : 0.8) * apuro) * (1 - (aire ? 0.25 : 0.6) * suave(1.2, 4.8, corre)), lenta: 1 - (aire ? 0.4 * suave(24, 34, llega) : 0.75 * suave(13.5, 19.5, llega)), adentro: 1 - 0.65 * suave(10.6, 13.6, z), alto: 1 - 0.5 * suave(0.5, 0.25, alto) - 0.3 * suave(1.25, 1.65, alto) };
+  const mal = (Object.keys(q) as (keyof typeof q)[]).reduce((a, b) => (q[b] < q[a] ? b : a));
+  return { v: (q.parado * q.lenta * q.adentro * q.alto) ** (1 - 0.35 * toque), pista: q[mal] > 0.72 ? undefined : mal === 'alto' && alto > 1 ? 'muy alta' : PISTA[mal] };
+}
 export const HABITO = { olvida: 0.22, corre: 1.5, lee: 0.09 };
 
 export const PELOTEO = { rapida: 0.6, alta: 0.3, baja: 0.8, resto: 2, humano: 0.3, leer: 0.18, error: 0.8, ataque: 0.35, saque: 1.06, piso: 0.15 };
@@ -150,7 +160,7 @@ export class Partido {
   protected espera = 0;
   private conQue?: 'derecha' | 'reves';
   protected habito: [number, number] = [0, 0]; protected lectura = new Lectura();
-  private lee = 0;
+  private lee = 0; private engano = 0; private muere = 0; private huele: [number, number] = [0, 0];
 
   constructor(a: Ficha, b: Ficha, readonly sup: Superficie, formato: A.Formato, public aj: Ajustes, auto: [boolean, boolean], protected azar: () => number = Math.random, saca?: Lado) {
     const mk = (f: Ficha, au: boolean): Jugador => ({ f, x: 0, z: 0, vx: 0, vz: 0, auto: au, tImp: 0, clip: 0, salto: -9, armado: false, tPress: -9, tSuelta: -9, pegado: false, reaccion: 0, dejar: false, mirar: 0, paso: -9, aliento: 1, desliza: -9, desl: 0 });
@@ -169,9 +179,8 @@ export class Partido {
 
   protected lugares() {
     const s = this.sacador, d = A.sacaDesdeDerecha(this.marcador), cs = this.campo(s), cr = -cs, lado = cs * (d ? 1 : -1);
-    const atras = this.sup === 'arcilla' ? 1.5 : 0.9;
-    const saca = { x: lado * 0.95, z: cs * (LARGO_MEDIO + SALTO.raya) }, resta = { x: -lado * 3.55, z: cr * (LARGO_MEDIO + atras) };
-    const rj = this.j?.[A.otro(s)]; if (rj?.auto) resta.z += cr * ((JUEGO[rj.f.id]?.atras ?? 0) - 2.6 * (this.sorpresa?.[s] ?? 0));
+    const saca = { x: lado * 0.95, z: cs * (LARGO_MEDIO + SALTO.raya) }, resta = { x: -lado * 3.55, z: cr * (LARGO_MEDIO + RESTA[this.sup]) };
+    const rj = this.j?.[A.otro(s)]; if (rj) resta.z += cr * ((JUEGO[rj.f.id]?.atras ?? 0) - (rj.auto ? 2.6 * (this.sorpresa?.[s] ?? 0) : 0));
     return s === 0 ? [saca, resta] : [resta, saca];
   }
   protected prepararPunto(colocar = false) {
@@ -330,27 +339,27 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
   protected duelo = { error: 1, viene: PELOTEO.humano };
   protected pegar(l: Lado, p: Vec, r: { dir: { x: number; z: number }; rapidez: number; elev: number }, efecto: number, eEl: number, eAz: number, fuerza: number, calidad: number, saque: boolean, curva?: Curva, tipoSaque?: TipoSaque | 'abajo') {
     const c = Math.cos(eAz), s = Math.sin(eAz), dir = { x: r.dir.x * c - r.dir.z * s, z: r.dir.x * s + r.dir.z * c };
-    this.lanzada(l, p, lanzar(dir, r.rapidez, r.elev + eEl, efecto, curva), { fuerza, calidad, saque, tipoSaque, kmh: Math.round(r.rapidez * 3.6), pica: this.pica() });
+    this.lanzada(l, p, lanzar(dir, r.rapidez, r.elev + eEl, efecto, curva), { fuerza, calidad, saque, tipoSaque, kmh: Math.round(r.rapidez * 3.6), pica: this.pica(), muere: this.muere });
   }
   private pica() { if (this.sup !== 'arcilla') return 0; const u = this.azar() / IRREGULAR.cada; return u < 1 ? 2 * u - 1 : 0; }
-  protected lanzada(l: Lado, p: Vec, o: { vel: Vec; giro: Vec }, { fuerza, calidad, saque, tipoSaque, kmh, pica }: Salida) {
-    Object.assign(this.pelota.pos, p); Object.assign(this.pelota.vel, o.vel); Object.assign(this.pelota.giro, o.giro); this.pelota.pica = pica;
+  protected lanzada(l: Lado, p: Vec, o: { vel: Vec; giro: Vec }, { fuerza, calidad, saque, tipoSaque, kmh, pica, muere }: Salida) {
+    Object.assign(this.pelota.pos, p); Object.assign(this.pelota.vel, o.vel); Object.assign(this.pelota.giro, o.giro); this.pelota.pica = pica; this.pelota.muere = muere; this.muere = 0;
     this.golpes++; this.ultimo = l; this.tUlt = this.t;
     this.avisar(saque ? { tipo: 'saque' } : { tipo: 'golpe', quien: l, z: p.z });
     this.limpio = calidad > 0.55; if (saque) this.stats[l].rapido = Math.max(this.stats[l].rapido, kmh);
     this.sucesos.push({ tipo: 'golpe', quien: l, pos: { ...p }, fuerza, kmh, calidad, saque, tipoSaque });
     this.predecir();
     const riv = this.j[A.otro(l)];
-    riv.plan = undefined; riv.pegado = false; riv.dejar = false; riv.willy = riv.auto && !saque && Math.abs(riv.z) < 9 && (WILLY[riv.f.id] ?? 0) > 0 && this.azar() < WILLY[riv.f.id]; riv.reaccion = this.t + (riv.auto ? this.niv(riv).reaccion + (saque ? PELOTEO.leer * (1 - 0.35 * nivelDe(riv.f.id, 'resto')) : -this.lee) : 0.05); riv.mirar = 0;
+    riv.plan = undefined; riv.pegado = false; riv.dejar = false; riv.willy = riv.auto && !saque && Math.abs(riv.z) < 9 && (WILLY[riv.f.id] ?? 0) > 0 && this.azar() < WILLY[riv.f.id]; riv.reaccion = this.t + (riv.auto ? this.niv(riv).reaccion + this.engano + (saque ? PELOTEO.leer * (1 - 0.35 * nivelDe(riv.f.id, 'resto')) : -this.lee) : 0.05); riv.mirar = 0;
     if (!riv.auto && this.mando.boton) { riv.armado = true; riv.tPress = this.t; riv.tSuelta = -9; } else riv.armado = false;
     if (saque && !this.j[0].auto && this.bote1) {
       const ab = (Math.abs(this.bote1.x) - 2.06) / 1.4; if (l === 0) { const e = this.lectura.saco((this.marcador.puntos[0] + this.marcador.puntos[1]) % 2 ? 1 : 0, ab); if (riv.auto) riv.reaccion -= LECTURA.saque * e * this.niv(riv).aprende; }
       else this.lectura.resto(Math.sign(this.bote1.x - this.j[0].x) === this.ladoDrive(0) ? -1 : 1);
     }
-    const yo = this.j[l]; yo.plan = undefined; yo.armado = false; yo.pegado = true;
+    this.engano = 0; const yo = this.j[l]; yo.plan = undefined; yo.armado = false; yo.pegado = true;
   }
   protected predecir(ya = 0) {
-    const b: Pelota = { pos: { ...this.pelota.pos }, vel: { ...this.pelota.vel }, giro: { ...this.pelota.giro }, viento: this.pelota.viento, pica: this.pelota.pica };
+    const b: Pelota = { pos: { ...this.pelota.pos }, vel: { ...this.pelota.vel }, giro: { ...this.pelota.giro }, viento: this.pelota.viento, pica: this.pelota.pica, muere: this.pelota.muere };
     this.tray = []; if (!ya) this.bote1 = undefined; let botes = ya;
     for (let i = 1; i < 4.5 / PASO; i++) {
       for (const h of avanzar(b, this.sup)) if (h.tipo === 'bote') { botes++; this.bote1 ??= { x: h.x, z: h.z }; }
@@ -484,6 +493,7 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
     const rev: NombreGolpe = j.f.reves === 1 ? 'reves1' : 'reves2';
     let mejor: Plan | undefined;
     const cerca = Math.abs(j.z) < (j.auto && !j.sube ? 6.3 : VOLEA.zona), res = this.resbalon(j), apuro = !j.auto && this.entraba(l);
+    const honda = this.bote1 && !resto ? suave(6.4, 8.6, Math.abs(this.bote1.z)) : 0, corta = this.bote1 && !resto ? 1 - honda : 0, ideal = this.fondo(j);
     for (let i = 0; i < this.tray.length; i += 2) {
       const m = this.tray[i], T = m.t - this.t;
       if (T < 0.03 || m.z * c < 0.35) continue;
@@ -499,7 +509,8 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
         for (const ap of g === 'smash' ? [0] : [0, 0.5, 1]) {
           const x = m.x - k.x * (1 - 0.7 * ap); if (Math.abs(x) > 9.6) continue;
           const d = Math.hypot(x - j.x, z - j.z), falta = Math.max(0, (j.auto ? (d - (aire ? 0 : res * 0.22)) / vm + 0.1 : this.tardanza(j, x, z, Math.max(0, d - 0.35 - (aire ? 0 : res * 0.16)), vm)) - T);
-          const costo = inv + falta * 14 + ap * 2.4 + Math.abs(dy + (g === 'smash' ? 0.1 : 0)) * 1.1 + d * 0.13 + T * 0.35 + (g === rev ? 0.16 + (j.auto ? 0.35 * (JUEGO[j.f.id]?.invierte ?? 0) : 0) : 0) + (g === 'smash' ? -0.4 : 0) + Math.max(0, z * c - 14.4) * 0.35 + (j.plan?.golpe === g ? -0.3 : 0) + (g === 'willy' ? -4 : 0);
+          const peloteo = !aire && g !== 'smash' ? honda * (LINEA.lejos * Math.abs(z * c - ideal) + LINEA.sube * suave(0.2, 2.8, m.vy)) + corta * LINEA.corta * T : 0;
+          const costo = inv + peloteo + falta * 14 + ap * 2.4 + Math.abs(dy + (g === 'smash' ? 0.1 : aire ? 0 : -LINEA.alta * corta)) * 1.1 + d * 0.13 + T * 0.35 + (g === rev ? 0.16 + (j.auto ? 0.35 * (JUEGO[j.f.id]?.invierte ?? 0) : 0) : 0) + (g === 'smash' ? -0.4 : 0) + Math.max(0, z * c - 14.4) * 0.35 + (j.plan?.golpe === g ? -0.3 : 0) + (g === 'willy' ? -4 : 0);
           if (!mejor || costo < mejor.costo) mejor = { golpe: g, t: m.t, x, z, p: { x: m.x, y: m.y, z: m.z }, costo, volea: aire, apretado: ap };
           if (falta === 0) break;
         }
@@ -507,6 +518,7 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
     }
     return mejor;
   }
+  private fondo(j: Jugador) { return LARGO_MEDIO + LINEA[this.sup] + LINEA.estilo * (JUEGO[j.f.id]?.atras ?? 0); }
   private tardanza(j: Jugador, x: number, z: number, d: number, vm: number) {
     const D = Math.hypot(x - j.x, z - j.z) || 1, u = (j.vx * (x - j.x) + j.vz * (z - j.z)) / D, fr = u < 0 ? -u / 13 : 0, dd = d + (u < 0 ? (u * u) / 26 : 0), v0 = Math.min(vm, Math.max(0, u)), a = 9.5, da = (vm * vm - v0 * v0) / (2 * a);
     return fr + (dd <= da ? (Math.sqrt(v0 * v0 + 2 * a * dd) - v0) / a : (vm - v0) / a + (dd - da) / vm);
@@ -576,7 +588,7 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
     const vp = this.pelota.vel, llega = Math.hypot(vp.x, vp.z), inc = p.volea && g !== 'smash' ? incomoda(lejos, p.p.y, llega, rap, p.apretado) * (1 - 0.2 * nivelDe(j.f.id, 'volea')) : 0;
     let paz = 0, pasa = false; const baja = !j.auto && !p.volea && g !== 'smash' && !j.gesto ? agachado(p.p.y) : 0;
     let empuje = 1, fuerza: number, x: number, z: number, elev: number | undefined, rapidez: number, efecto: number, margen = 0.35;
-    let zDej = 2.7, mDej = 0.4, modo: 'normal' | 'dejada' | 'globo' = 'normal'; const cambio = { rap: 1, ef: 0, mar: 0 };
+    let zDej: number = TOCA.corto + 0.2, mDej = 0, modo: 'normal' | 'dejada' | 'globo' = 'normal'; const cambio = { rap: 1, ef: 0, mar: 0 };
     const cort = g === 'cortado' || g === 'cortadoDrive';
     const tiene = (a: Arma) => j.f.armas.includes(a);
     if (j.auto) {
@@ -593,7 +605,7 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
       if (!red && !p.volea) {
         w.alto = (0.12 + 0.3 * e.efecto) * (0.5 + 0.8 * apuro) * (this.sup === 'arcilla' ? 1.4 : 1); if (Math.abs(p.p.x) > 1.6) w.angulo = 0.4 * libre * e.efecto;
         if (Math.abs(riv.vx) > 2) w.contrapie = 0.5 * libre;
-        if (Math.abs(j.z) < (tiene('dejada') ? 12.6 : 11.6) && Math.abs(riv.z) > 11.8) w.dejada = (0.16 + e.cortado * 0.3 + (tiene('dejada') ? 0.3 : 0)) * libre;
+        if (Math.abs(j.z) < (tiene('dejada') ? 12.6 : 11.6) && Math.abs(riv.z) > 11.8) w.dejada = (0.16 + e.cortado * 0.3 + (tiene('dejada') ? 0.3 : 0)) * libre * 2 * fina(apuro, rap, llega, Math.abs(j.z), p.p.y, nivelDe(j.f.id, 'toque')).v ** 2 * suave(11.4, 13.4, Math.abs(riv.z)) * (1 - this.huele[l]);
         if (apuro > 0.6) w.globo = 0.35;
       }
       const J = JUEGO[j.f.id] ?? {}, rv = -this.ladoDrive(A.otro(l));
@@ -623,11 +635,14 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
       x = Math.abs(m.x) < 0.18 ? -Math.sign(p.p.x) * Math.min(1.2, Math.abs(p.p.x) * 0.3) : clamp(m.x, -1, 1) * c * ap;
       z = 9.4 + (m.y > 0 ? m.y * 1.1 : m.y * 2.9);
       if (g !== 'smash' && (j.gesto === 'dejada' || j.gesto === 'globo')) modo = j.gesto;
-      if (modo === 'dejada') { zDej = 2.5 + (m.y > 0 ? m.y * 3.7 : m.y) + Math.max(0, tpo.alto) * 1.3; mDej = 0.5 + Math.min(0, tpo.alto) * 0.35; }
-
+      if (modo === 'dejada') { zDej = TOCA.corto + (m.y > 0 ? m.y * 3.7 : m.y * 0.6) + Math.max(0, tpo.alto) * 1.3; mDej = Math.min(0, tpo.alto) * 0.25; }
     }
+    const dej = modo === 'dejada', fi = fina(apuro, rap, llega, Math.abs(j.z), p.p.y, nivelDe(j.f.id, 'toque'), p.volea);
     const tras = p.volea ? 0 : suave(13.3, 16.6, Math.abs(j.z)); if (modo === 'normal') x *= 1 - ATRAS.angulo * tras;
     const pot = (0.72 + 0.28 * e.potencia) * (modo === 'normal' ? 1 - ATRAS.rapidez * tras : 1), ritmo = (j.auto ? n.ritmo : 1) * this.aj.rapidez;
+    const calidad = clamp((1 - 0.65 * apuro) * (0.45 + 0.55 * prep) * (1 - 0.12 * suave(3.5, 6.5, rap) * mejora(j.f.id, 'corriendo')) * tpo.vel, 0, 1);
+    const rem = modo === 'normal' && !p.volea && g !== 'smash' && !cort && this.golpes > 1 ? suave(REMATA.desde, REMATA.hasta, Math.abs(p.p.z)) * suave(0.4, 0.75, p.p.y) * (1 - apuro) * suave(0.55, 0.95, fuerza) * suave(0.6, 0.9, calidad) : 0;
+    if (modo === 'normal' && !p.volea && g !== 'smash') z -= LINEA.cede * suave(0.3, 0.9, apuro);
     if (g === 'smash') { rapidez = (30 + 12 * fuerza) * pot; efecto = 40; z = Math.min(z, 9.6); margen = 0.12; }
     else if (p.volea) { rapidez = (15 + 9 * fuerza) * pot * (1 - 0.36 * inc); efecto = -70; margen = 0.2 + 0.45 * inc; x *= 1 - 0.5 * inc; z = Math.min(z, 9.6) - 2.6 * inc; }
     else if (cort) { rapidez = (17 + 7 * fuerza) * pot; efecto = -190 * (1 + 0.25 * nivelDe(j.f.id, 'slice')); margen = 0.22; }
@@ -635,26 +650,26 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
     rapidez *= (1 - 0.32 * apuro) * (0.8 + 0.2 * prep) * ritmo * (p.p.y < 0.5 ? 0.9 : 1);
     if (resb) { rapidez = Math.max(Math.min(rapidez, 22), rapidez * RESBALA.fuerza); efecto *= 0.6; margen += 0.4; } if (p.apretado) rapidez *= 1 - 0.14 * p.apretado;
     if (!j.auto && !cort && !p.volea && g !== 'smash') { if (j.gesto === 'topspin') { rapidez *= HUMANO.top.rap; efecto = HUMANO.top.ef + HUMANO.top.estilo * e.efecto; margen += HUMANO.top.mar; } else { rapidez *= HUMANO.plano.rap * (1 - BAJA.rapidez * baja); efecto = HUMANO.plano.ef + HUMANO.plano.estilo * e.efecto; margen += HUMANO.plano.mar; } }
-    if (!cort && !p.volea && g !== 'smash') { rapidez *= cambio.rap * empuje; efecto += cambio.ef; margen += cambio.mar; }
-    if (modo === 'dejada') { rapidez = 12; efecto = -290; z = zDej; margen = mDej; }
+    if (!cort && !p.volea && g !== 'smash') { rapidez *= cambio.rap * empuje * (1 + REMATA.rapidez * rem); efecto += cambio.ef + REMATA.efecto * rem; margen = Math.max(0.12, margen + cambio.mar - REMATA.margen * rem); }
+    if (dej) { rapidez = 12; efecto = -(TOCA.efecto + TOCA.corta * fi.v); z = zDej + TOCA.largo * (1 - fi.v); margen = TOCA.margen + TOCA.flota * (1 - fi.v) + mDej; }
     if (modo === 'globo') {
       const alto = j.auto ? 0.25 + 0.6 * apuro : clamp(0.3 - 0.45 * this.mando.y + 0.5 * apuro, 0, 1); elev = GLOBO.bajo + (GLOBO.alto - GLOBO.bajo) * alto;
       efecto = p.volea ? 0 : 60; z = GLOBO.fondo + tpo.alto * GLOBO.tiempo + this.gauss() * (0.4 + 0.9 * apuro) * (1 - 0.3 * nivelDe(j.f.id, 'toque')) * mejora(j.f.id, 'globo') * (j.auto ? n.error + 0.4 : 1); }
-    const calidad = clamp((1 - 0.65 * apuro) * (0.45 + 0.55 * prep) * (1 - 0.12 * suave(3.5, 6.5, rap) * mejora(j.f.id, 'corriendo')) * tpo.vel, 0, 1);
     const arma = calidad > 0.8 && apuro <= 0.45 ? armaDe(j.f, g, modo, c, j.z, p.p.x, x) : undefined, v = arma && VENTAJA[arma];
-    if (!j.auto) this.sucesos.push({ tipo: 'tiempo', nota: azul ? 'perfecto' : tpo.nota, lejos: apuro > 0.45, arma });
+    if (!j.auto) this.sucesos.push({ tipo: 'tiempo', nota: azul ? 'perfecto' : tpo.nota, lejos: apuro > 0.45, arma, pista: dej ? fi.pista : undefined });
     if (modo === 'normal' && g !== 'smash') rapidez += prestada(llega, suave(0.7, 1, calidad), fuerza, p.volea);
     const bloquea = this.golpes === 1 && !j.auto ? this.pesa * (azul ? 0.5 : 1) : 0, define = this.golpes === 2 && j.auto ? this.pesa : 0; rapidez *= 1 - CANON.bloqueo * bloquea;
     if (azul) rapidez *= AZUL.rapidez; rapidez *= 1 + NUEVAS.rapidez * this.nueva;
     this.gastar(j, fuerza * (g === 'smash' ? 1.15 : cort || modo !== 'normal' ? 0.6 : 1), 0.034);
     if (v) rapidez *= v.rapidez; if (!cort && !p.volea && modo === 'normal') rapidez *= (1 + 0.04 * this.mano(j, g)) * mejora(j.f.id, 'fuerza');
     const mc = j.f.marco; if (mc) { if (modo === 'normal' && !p.volea) rapidez *= mc.fuerza; if (efecto > 0 && !p.volea) efecto *= mc.efecto; }
-    const dej = modo === 'dejada', r = dej ? resolverDejada(p.p, { x, z: -c * z, rapidez, efecto, margen }) : resolver(p.p, { x, z: -c * z, rapidez: rapidez * Math.sqrt(tpo.vel), efecto, margen, elev });
+    const r = dej ? resolverDejada(p.p, { x, z: -c * z, rapidez, efecto, margen }) : resolver(p.p, { x, z: -c * z, rapidez: rapidez * Math.sqrt(tpo.vel), efecto, margen, elev });
     if (!dej) r.rapidez *= Math.sqrt(tpo.vel);
     const contacto = Math.sign(p.p.x - j.x) || 1, RAD = Math.PI / 180;
     const solos = this.j[0].auto, base = j.auto ? (solos ? 2.75 - 1.35 * e.seguridad : RAPIDO.errores[0] - RAPIDO.errores[1] * e.seguridad) * n.error * PELOTEO.error * (1 + PELOTEO.piso * PISO[this.sup]) : 1.08 * this.duelo.error * this.factorAyuda();
     const viene = 1 + ((1 + PELOTEO.rapida * suave(10, 24, llega)) * (1 + PELOTEO.alta * suave(1.35, 1.75, p.p.y) * (g === 'smash' || p.volea ? 0 : 1)) * (1 + PELOTEO.baja * suave(0.65, 0.3, p.p.y)) - 1) * (j.auto ? 1 : this.duelo.viene);
-    const mal = base * viene * this.nervio(j) * (1 + 0.14 * this.abajo(l) * (0.6 - 0.5 * nivelDe(j.f.id, 'mente'))) * tpo.error * (1.3 - 0.3 * j.aliento) * (1 + 2.4 * (1 - calidad / tpo.vel)) * (0.7 + 0.55 * fuerza) * (modo === 'normal' ? 1 : 1.2) * (this.golpes === 1 ? (j.auto ? (solos ? PELOTEO.resto : RAPIDO.resto) : 1.15 + CANON.error * bloquea) : 1 - CANON.define * define) * (v?.error ?? 1) * (azul ? AZUL.error : 1) * (dej ? 0.7 : 1) * this.oficio(j, g, modo, pasa) * (mc ? mc.error * (p.volea ? mc.volea : 1) : 1) * (1 + 1.5 * inc) * (1 + BAJA.error * baja) * (pasa ? 2 - 1.3 * paz : 1) * (j.auto ? 1 : riesgo(x)) * (Math.PI / 180);
+    const mal = base * viene * this.nervio(j) * (1 + 0.14 * this.abajo(l) * (0.6 - 0.5 * nivelDe(j.f.id, 'mente'))) * tpo.error * (1.3 - 0.3 * j.aliento) * (1 + 2.4 * (1 - calidad / tpo.vel)) * (0.7 + 0.55 * fuerza) * (modo === 'normal' ? 1 : 1.2) * (this.golpes === 1 ? (j.auto ? (solos ? PELOTEO.resto : RAPIDO.resto) : 1.15 + CANON.error * bloquea) : 1 - CANON.define * define) * (v?.error ?? 1) * (azul ? AZUL.error : 1) * (dej ? 1.25 - 0.6 * fi.v : 1 - REMATA.error * rem) * this.oficio(j, g, modo, pasa) * (mc ? mc.error * (p.volea ? mc.volea : 1) : 1) * (1 + 1.5 * inc) * (1 + BAJA.error * baja) * (pasa ? 2 - 1.3 * paz : 1) * (j.auto ? 1 : riesgo(x)) * (Math.PI / 180);
+    const fino = dej ? fi.v * (p.volea ? TOCA.volea : 1) : 0; this.muere = TOCA.muere * fino; this.engano = dej ? TOCA.engano * fino * (1 - this.huele[l]) : p.volea ? REMATA.volea : rem * Math.max(REMATA.engano, REMATA.espera - (riv.auto ? this.niv(riv).reaccion : 0.3)); this.huele[l] = dej ? Math.min(1, this.huele[l] * TOCA.olvida + TOCA.huele) : this.huele[l] * TOCA.olvida;
     const der = g === 'drive' || g === 'cortadoDrive';
     j.punto = p.p; j.tImp = this.t; j.golpe = modo === 'normal' || p.volea || g === 'smash' ? g : modo === 'dejada' ? (der ? 'dejadaD' : 'dejadaR') : der ? 'globoD' : 'globoR';
     if (!j.auto && !p.volea && g !== 'smash') this.lectura.pego((this.conQue = g === 'drive' || g === 'cortadoDrive' ? 'derecha' : 'reves')); else if (!j.auto) this.conQue = undefined;
@@ -663,7 +678,7 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
     const J2 = j.auto ? JUEGO[j.f.id] ?? {} : {}, sube = Math.abs(j.z) < 7.2 || (j.auto && Math.abs(j.z) < 10 + 5 * Math.max(0, J2.sube ?? 0) && apuro < 0.35 && this.azar() < e.red + (J2.sube ?? 0)); j.sube = sube;
     j.lazo = g === 'drive' && modo === 'normal' && p.p.y > 0.45 && (j.auto || j.gesto === 'topspin') && (j.auto ? this.azar() : 0.5) < (JUEGO[j.f.id]?.lazo ?? 0) + 0.25 * suave(0.5, 0.8, apuro);
     const uno = l === 1 && !this.j[0].auto ? this.habito[x * this.campo(0) > 0 ? 1 : 0] * this.campo(0) * HABITO.corre * n.aprende : 0;
-    j.irA = { x: clamp(-x * 0.16, -0.9, 0.9) + uno - (sube ? 0 : this.ladoDrive(l) * 0.7 * (J2.invierte ?? 0)), z: c * (sube ? 3.6 : LARGO_MEDIO + 0.7 + (this.sup === 'arcilla' ? 0.6 : 0) + 0.3 * (J2.atras ?? 0)) };
+    j.irA = { x: clamp(-x * 0.16, -0.9, 0.9) + uno - (sube ? 0 : this.ladoDrive(l) * 0.7 * (J2.invierte ?? 0)), z: c * (sube ? 3.6 : this.fondo(j) - LINEA.adelanta * this.huele[A.otro(l)]) };
   }
 
   protected mover(l: Lado, dt: number) {
@@ -691,6 +706,7 @@ const ms = this.memSaque[l], jugador105 = JUEGO[js.f.id]?.reves ?? 0, alRev = -t
       else if (!j.auto && j.sube && j.z * c > 3.6) { ir(j.x, c * 3.4, vm * 0.95); dx = m.x * c * 3.2; }
       else if (pal) { const v = m.correr ? vm : Math.min(vm, 4.7 * this.aj.carrera); dx = m.x * c * v; dz = -m.y * c * v; j.irA = undefined; }
       else if (j.irA && (j.auto || this.aj.ayuda === 'alta') && !siguiendo) ir(j.irA.x, j.irA.z, vm * (j.sube ? 0.95 : 0.72));
+      else if (j.irA && this.aj.ayuda === 'media' && this.ultimo === l && !siguiendo) ir(j.x, j.irA.z, vm * LINEA.vuelve);
     } else if (this.fase === 'pausa') { if (!this.punteado && j.golpe === undefined && t - this.tFase > 0.7) { const q = this.t - this.tFase; if (!this.cambiar) { const w = this.lugares()[l]; ir(w.x, w.z, 1.5 * Math.min(1, q)); } } }
     const pl = j.plan, T = pl ? pl.t - t : 9, rj = Math.hypot(j.vx, j.vz), res = this.resbalon(j);
     if (pl && !pl.volea && pl.golpe !== 'smash' && !j.dejar && (j.auto || j.armado) && t > j.desliza && T < RESBALA.desde && T > 0.06 && res > 0.3 && rj > 3.8 && Math.hypot(pl.x - j.x, pl.z - j.z) > rj * T + RESBALA.falta * 0.5 && this.golpes > 1 && Math.abs(j.vx) > 0.8 * rj) { j.desliza = pl.t + 0.02; j.haciaD = Math.sign(j.vx); }

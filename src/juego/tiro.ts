@@ -41,9 +41,10 @@ export function resolverCurva(p: Vec, q: Pedido, curva: Curva, sup: Superficie) 
 }
 export function resolverDejada(p: Vec, q: Pedido) {
   const D = Math.hypot(q.x - p.x, q.z - p.z) || 1, dir = { x: (q.x - p.x) / D, z: (q.z - p.z) / D }; let mejor = { dir, rapidez: 14, elev: 0.5 };
-  for (let e = 0.12; e < 1; e += 0.04) {
-    let a = 3, b = 32; for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (vuelo(p, lanzar(dir, m, e, q.efecto)).d < D) a = m; else b = m; }
-    mejor = { dir, rapidez: (a + b) / 2, elev: e }; if (vuelo(p, lanzar(dir, mejor.rapidez, e, q.efecto)).alto >= q.margen) break;
+  let bajo = 0.04, alto = 1;
+  for (let k = 0; k < 8; k++) {
+    const e = (bajo + alto) / 2; let a = 3, b = 32; for (let i = 0; i < 13; i++) { const m = (a + b) / 2; if (vuelo(p, lanzar(dir, m, e, q.efecto)).d < D) a = m; else b = m; }
+    const r = { dir, rapidez: (a + b) / 2, elev: e }; if (vuelo(p, lanzar(dir, r.rapidez, e, q.efecto)).alto >= q.margen) { alto = e; mejor = r; } else bajo = e;
   }
   return mejor;
 }

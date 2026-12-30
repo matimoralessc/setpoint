@@ -6,7 +6,7 @@ export const NOMBRE_ATR: Record<keyof Atributos, string> = { derecha: 'Derecha',
 const a = (derecha: number, reves: number, saque: number, resto: number, volea: number, slice: number, toque: number, piernas: number, fondo: number, mente: number): Atributos => ({ derecha, reves, saque, resto, volea, slice, toque, piernas, fondo, mente });
 export const ATR: Record<string, Atributos> = {
   matias: a(84, 74, 82, 74, 74, 66, 70, 82, 78, 80), jugador1: a(97, 88, 82, 93, 88, 78, 98, 98, 90, 91), jugador2: a(97, 96, 90, 95, 76, 68, 74, 91, 86, 93),
-  jugador3: a(90, 97, 86, 99, 78, 74, 82, 94, 95, 99), jugador4: a(80, 92, 94, 83, 66, 66, 66, 80, 88, 78), jugador5: a(76, 91, 88, 92, 60, 68, 66, 87, 90, 80),
+  jugador3: a(90, 97, 86, 99, 78, 74, 88, 94, 95, 99), jugador4: a(80, 92, 94, 83, 66, 66, 66, 80, 88, 78), jugador5: a(76, 91, 88, 92, 60, 68, 66, 87, 90, 80),
   jugador6: a(80, 90, 74, 80, 78, 93, 94, 86, 82, 74), jugador7: a(89, 70, 95, 68, 84, 66, 72, 83, 84, 82), jugador8: a(88, 84, 95, 72, 66, 62, 62, 72, 80, 82),
   jugador9: a(91, 70, 86, 68, 86, 74, 76, 82, 80, 72), jugador10: a(99, 87, 78, 95, 87, 76, 86, 95, 100, 99), jugador11: a(97, 87, 96, 82, 95, 98, 97, 90, 83, 90),
   jugador12: a(94, 82, 80, 76, 72, 60, 68, 83, 76, 82), jugador13: a(80, 80, 72, 93, 84, 72, 74, 99, 94, 85), jugador14: a(99, 76, 90, 76, 70, 74, 66, 68, 74, 90),
