@@ -20,7 +20,7 @@ const RAPIDEZ = { facil: 18, medio: 20, dificil: 23 };
 export class Practica extends Partido {
   ejercicio!: Ejercicio;
   cuenta = { tiros: 0, adentro: 0, justos: 0, racha: 0 };
-  private red = false; private saques = 0;
+  protected red = false; protected saques = 0;
   constructor(f: Ficha, sup: Superficie, aj: Ajustes, ejercicio: Ejercicio, azar?: () => number) {
     super(f, f, sup, { games: 6, sets: 1 }, aj, [false, true], azar, 0);
     this.elegirEjercicio(ejercicio);
@@ -58,7 +58,7 @@ export class Practica extends Partido {
     if (e < this.espera || (e < 3 && Math.hypot(y.x - l.x, y.z - l.z) > 0.8)) return;
     this.tirar();
   }
-  private tirar() {
+  protected tirar() {
     const f = this.j[0].f, v = RAPIDEZ[this.aj.nivel] * this.aj.rapidez, volea = this.ejercicio === 'volea';
     if (this.ejercicio === 'smash') { this.lanzar({ x: (this.azar() - 0.5) * 2.4, z: 7.2 + this.azar() * 0.8, rapidez: 12, efecto: -20, margen: 0.3, elev: 0.98 }); return; }
     const corta = this.ejercicio === 'dejada' ? 2.2 : 0, mixto = this.ejercicio === 'topspin' || this.ejercicio === 'cortado' || this.ejercicio === 'globo' || this.ejercicio === 'dejada';
@@ -67,7 +67,7 @@ export class Practica extends Partido {
     const x = lado * (volea ? 0.5 + this.azar() * 1.6 : 0.7 + this.azar() * 1.1), z = volea ? 7.4 : 7.8 - corta + this.azar() * 1.4;
     this.lanzar({ x, z, rapidez: corta ? v * 0.86 : v, efecto: volea ? 40 : 120, margen: volea ? 0.3 : 0.6 });
   }
-  private lanzar(q: Pedido) {
+  protected lanzar(q: Pedido) {
     const r = resolver(MAQUINA, q);
     this.fase = 'juego'; this.tFase = this.t; this.golpes = 1; this.j[0].irA = undefined;
     this.pegar(1, { ...MAQUINA }, r, q.efecto, 0, 0, 0.5, 1, false);
@@ -82,7 +82,7 @@ export class Practica extends Partido {
   protected override decidir(l: Lado, baja: boolean, sube: boolean) { if (l === 0) super.decidir(l, baja, sube); }
   protected override mover(l: Lado, dt: number) { if (l === 0) super.mover(l, dt); }
 
-  private hecho = '';
+  protected hecho = '';
   protected override pegar(...a: Parameters<Partido['pegar']>) { if (a[0] === 0) this.hecho = this.j[0].golpe ?? ''; super.pegar(...a); }
 
   protected override avisar(h: A.HechoJuego) {
@@ -98,7 +98,7 @@ export class Practica extends Partido {
     if (ok && this.red) { this.cerrar(undefined, 'Let'); return; }
     this.cerrar(ok, ok ? 'Adentro' : 'Fuera', h);
   }
-  private falta(z: number) {
+  protected falta(z: number) {
     const g = this.hecho, e = this.ejercicio;
     if (e === 'cortado') return g.startsWith('cortado') ? '' : 'Desliza a la izquierda';
     if (e === 'topspin') return this.j[0].gesto === 'topspin' ? '' : 'Desliza a la derecha';
@@ -106,7 +106,7 @@ export class Practica extends Partido {
     if (e === 'globo') return !g.startsWith('globo') ? 'Desliza hacia arriba' : z < 7 ? 'Quedó corto' : '';
     return '';
   }
-  private cerrar(ok: boolean | undefined, texto: string, b?: { x: number; z: number }) {
+  protected cerrar(ok: boolean | undefined, texto: string, b?: { x: number; z: number }) {
     const c = this.cuenta;
     if (ok !== undefined) { c.tiros++; if (ok) { c.adentro++; c.racha++; } else c.racha = 0; if (!this.conMaquina) this.saques++; }
     this.fase = 'pausa'; this.tFase = this.t;

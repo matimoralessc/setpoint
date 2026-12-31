@@ -9,6 +9,7 @@ import { enSuPiso, nivelBase, nivelEn, nivelNuevo, suerteDe } from './nivel';
 import { CIUDADES, FINALES, premio, zonaDe, type Viaje } from './plata';
 import { DE_PARTIDA, ORDEN, puestoPorPuntos, puntosReales, REAL } from './puntos';
 import { sumar } from './suma';
+import { enCasa, invitado, otraSemana, partidoVida, type Cuenta } from './vida/vida';
 
 export { CALENDARIO, CATEGORIA, POR, PUNTOS, SEMANAS, SLAMS, VIENTO, type Categoria, type Menor, type Torneo } from './calendario';
 export interface Partida { a: string; b: string; g?: string; marcador?: string }
@@ -28,6 +29,8 @@ export function torneo(e: Temporada): Torneo {
   if (e.copa) return e.copa; const x = POR[e.donde ?? ''] ?? semana(e)[0]; if (!e.menor) return x;
   const l = e.c && CIUDADES[zonaDe(F[e.yo].pais)], ciudad = l ? l[(e.n * 5 + (e.menor === 'futuro' ? 3 : 0) + e.ano) % l.length] : CERCA[e.n]; return { ...x, cat: e.menor, tam: e.menor === 'challenger' ? 16 : 8, nombre: `${CATEGORIA[e.menor]} de ${ciudad}`, lugar: ciudad, pais: '', dura: 1, estadio: undefined, vel: undefined };
 }
+/** El torneo del que se habla esta semana: el de tu pais si hay, o el mas grande. */
+export const principal = (e: Temporada) => semana(e).find((x) => x.pais === F[e.yo].pais) ?? semana(e)[0];
 export const semanasDe = (n: number) => (SEMANAS[n + 1] ? SEMANAS[n + 1][0].sem - SEMANAS[n][0].sem : 1);
 const clave = (e: Temporada) => (e.menor ? `ch${e.n}` : torneo(e).id);
 const dado = (e: Temporada) => { let x = (e.semilla = (e.semilla + 0x6d2b79f5) | 0); x = Math.imul(x ^ (x >>> 15), 1 | x); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
@@ -58,7 +61,7 @@ export function aTurin(e: Temporada) {
 export const corteDe = (x: Pick<Torneo, 'cat' | 'tam'>) => ({ slam: 104, mil: x.tam === 56 ? 48 : 79, quinientos: 55, doscientos: 100, finales: 8, challenger: 500, futuro: 9999 })[x.cat];
 export function entrada(e: Temporada, x: Torneo, q = puesto(e)): { va: boolean; por: string } {
   if (x.cat === 'finales') return { va: aTurin(e).includes(e.yo), por: 'Entran los 8 mejores del año' }; const c = e.c && x.cat === 'challenger' ? 320 : corteDe(x); if (q <= c) return { va: true, por: x.cat === 'futuro' ? 'Entran todos' : `Entran los ${c} primeros` };
-  if (RETIRADOS.includes(e.yo) && !e.c) return { va: true, por: 'Vuelves con invitación' }; const local = { slam: 250, mil: 200, quinientos: 300, doscientos: 500 }[x.cat as string] ?? 0;
+  if (RETIRADOS.includes(e.yo) && !e.c) return { va: true, por: 'Vuelves con invitación' }; if (invitado(e.c) && !['challenger', 'futuro'].includes(x.cat) && x.id === principal(e).id) return { va: true, por: 'Te invitó el torneo' }; const local = { slam: 250, mil: 200, quinientos: 300, doscientos: 500 }[x.cat as string] ?? 0;
   return F[e.yo].pais === x.pais && q <= local ? { va: true, por: 'Te invitan por ser local' } : { va: false, por: `Entran los ${c} primeros` };
 }
 export interface Opcion { donde: string; menor?: Menor; x: Torneo; va: boolean; por: string; viaje?: Viaje }
@@ -71,7 +74,7 @@ function posibles(e: Temporada): Opcion[] {
   for (const menor of (q > 200 ? ['challenger', 'futuro'] : ['challenger']) as Menor[]) { const x = torneo({ ...e, menor, donde: semana(e)[0].id }); o.push({ donde: semana(e)[0].id, menor, x, ...entrada(e, x, q) }); } return o;
 }
 export const clasifica = (e: Temporada) => entrada(e, torneo(e)).va && !sinSalir(e, torneo(e));
-export const sinPlata = (e: Temporada) => !!e.c && !e.c.lesion && !opciones(e).some((o) => o.va) && posibles(e).some((o) => o.va);
+export const sinPlata = (e: Temporada) => !!e.c && !e.c.lesion && !enCasa(e.c) && !opciones(e).some((o) => o.va) && posibles(e).some((o) => o.va);
 function sugerir(e: Temporada) {
   const defiende = (o: Opcion) => (o.menor ? 0 : e.antes[o.donde]?.[e.yo] ?? -1) + (F[e.yo].pais === o.x.pais ? 60 : 0), l = opciones(e).filter((o) => o.va).sort((a, b) => tablaDe(b.x)[0] - tablaDe(a.x)[0] || defiende(b) - defiende(a))[0]; e.donde = l?.donde ?? semana(e)[0].id; e.menor = l?.menor;
 }
@@ -163,6 +166,11 @@ export const rival = (e: Temporada) => { const p = miPartida(e); return p && (p.
 const RONDAS = ['Final', 'Semifinal', 'Cuartos de final', 'Octavos de final'], PRIMERAS = ['Primera ronda', 'Segunda ronda', 'Tercera ronda', 'Cuarta ronda'];
 export const nombreRonda = (partidas: number, k = 0, grupos = false) => (grupos && k < 3 ? `Fecha ${k + 1}` : RONDAS[Math.log2(partidas)] ?? PRIMERAS[k]);
 export const rondaDe = (e: Temporada) => e.ronda ?? nombreRonda(abierta(e)!.length, e.cuadro!.length - 1, !!e.grupos);
+const LA: Record<string, string> = { Final: 'la final', Semifinal: 'la semifinal', 'Cuartos de final': 'los cuartos de final', 'Octavos de final': 'los octavos de final' };
+/** La ronda abierta dicha en una frase: "la final", "la segunda ronda". */
+export const laRonda = (e: Temporada) => { const r = rondaDe(e); return LA[r] ?? (r.startsWith('Fecha') ? 'la fase de grupos' : `la ${r.toLowerCase()}`); };
+/** Cuantas rondas quedan despues de esta. En la final es 0. */
+export const faltan = (e: Temporada) => Math.round(Math.log2(abierta(e)!.length));
 const corta = (s: string) => s.toLowerCase().replace(' de final', '').replace('primera ronda', '1.ª ronda').replace('segunda ronda', '2.ª ronda').replace('tercera ronda', '3.ª ronda');
 function llegue(e: Temporada) {
   const c = e.cuadro!; if (c.at(-1)![0].g === e.yo) return 'Campeón'; let i = c.length - 1; while (i > 0 && !c[i].some((p) => juego(e, p))) i--; if (!c[i].some((p) => juego(e, p))) return ''; const t = corta(nombreRonda(c[i].length, i, !!e.grupos)); return e.grupos && i < 3 ? 'Grupos' : t[0].toUpperCase() + t.slice(1);
@@ -187,20 +195,37 @@ function aparteDe(e: Temporada, yaEstan: string[]) {
   const { listas, libres } = repartir(e), estan = new Set(yaEstan); e.aparte = {}; for (const x of semana(e)) if (e.menor || x.id !== torneo(e).id) { const l = listas[x.id], faltan = [...libres, ...libresDeRanking(e)].filter((id) => !estan.has(id)); e.aparte[x.id] = jugarSolo(e, x, l.ids.map((id) => (estan.has(id) ? faltan.shift() ?? id : id)), l.sello); }
   e.aparte[`ch${e.n}`] = menores(e, libres, yaEstan);
 }
+/** Que tan apurado esta el sorteo por juntarte con tu rival: nada si se vieron hace poco, casi siempre si llevan meses. */
+const apura = (e: Temporada) => { const v = e.c?.vida, r = v?.rival; if (!v || !r) return 0; const sin = v.va - Math.max(v.marcas['rv-cruce'] ?? -99, r.desde); return sin < 5 ? 0 : sin < 12 ? 0.5 : 0.85; };
+const siembra = (s?: string) => { const n = Number(s) || 0; return n < 3 ? n : 32 - Math.clz32(n - 1) + 1; };
+/** Cambia a tu rival de lugar con otro de su misma siembra, para que quede en tu camino. Solo en la Carrera y solo si ya estaba en el cuadro. */
+function acercar(e: Temporada, r: Partida[]): Partida[] {
+  const id = e.c?.vida?.rival?.id; if (!id || dado(e) >= apura(e)) return r; const l = r.flatMap((p) => [p.a, p.b]), yo = l.indexOf(e.yo), el = l.indexOf(id), q = siembra(e.sello?.[id]), d = dado(e); if (yo < 0 || el < 0) return r;
+  for (let k = d < 0.55 ? 4 : d < 0.85 ? 8 : 16; k <= l.length / 2; k *= 2) {
+    const b = Math.floor(yo / k) * k; if (el >= b && el < b + k) return r; const c = l.slice(b, b + k).filter((x) => x && x !== e.yo && siembra(e.sello?.[x]) === q); if (!c.length) continue;
+    const otro = c[Math.floor(dado(e) * c.length)], z = (x: string) => (x === id ? otro : x === otro ? id : x); return r.map((p) => ({ ...p, a: z(p.a), b: z(p.b), ...(p.g ? { g: z(p.g) } : {}) }));
+  }
+  return r;
+}
+/** En los torneos chicos, ademas, lo invita si le corresponde jugar ahi. */
+function traerRival(e: Temporada, l: string[]): string[] {
+  const id = e.c?.vida?.rival?.id; if (!id || l.includes(id) || dado(e) >= apura(e)) return l; const inv = libresDeRanking(e).includes(id), fuera = Object.values(e.aparte ?? {}).some((p) => p[id] !== undefined), q = ranking(e).find((x) => x.id === id)?.puesto ?? 999;
+  if (fuera || (e.menor === 'futuro' ? !inv : !inv && q <= 100) || ausente(e, id)) return l; const o = [...l]; o[Math.floor(dado(e) * o.length)] = id; return o;
+}
 export function empezar(e: Temporada, conmigo: boolean, hace: Hace = 'descansa') {
   if (e.cuadro) return; if (e.s) { sortearSuelto(e); seguir(e); return; } if (e.c) { if (conmigo) salir(e.c, torneo(e), semanasDe(e.n)); else quedarse(e.c, hace); } if (!conmigo) e.menor = undefined; e.sello = e.grupos = undefined;
   const { listas, libres } = repartir(e, conmigo && !e.menor ? torneo(e).id : undefined); e.aparte = {}; for (const x of semana(e)) if (e.menor || x.id !== torneo(e).id) e.aparte[x.id] = jugarSolo(e, x, listas[x.id].ids, listas[x.id].sello);
-  if (e.menor) { const l = rivalesMenores(e), ids = [...l, e.yo].sort((a, b) => nivel(e, b, 'dura') - nivel(e, a, 'dura')); e.aparte[`ch${e.n}`] = menores(e, libres, l); e.cuadro = [armar(e, ids, ids.length)]; }
-  else { const l = listas[torneo(e).id]; e.aparte[`ch${e.n}`] = menores(e, libres, []); e.sello = l.sello; if (torneo(e).cat === 'finales') { e.grupos = repartirGrupos(e, l.ids); e.cuadro = [fecha(e.grupos, 0)]; } else e.cuadro = [armar(e, l.ids, torneo(e).tam)]; }
+  if (e.menor) { const l = traerRival(e, rivalesMenores(e)), ids = [...l, e.yo].sort((a, b) => nivel(e, b, 'dura') - nivel(e, a, 'dura')); e.aparte[`ch${e.n}`] = menores(e, libres, l); e.cuadro = [acercar(e, armar(e, ids, ids.length))]; }
+  else { const l = listas[torneo(e).id]; e.aparte[`ch${e.n}`] = menores(e, libres, []); e.sello = l.sello; if (torneo(e).cat === 'finales') { e.grupos = repartirGrupos(e, l.ids); e.cuadro = [fecha(e.grupos, 0)]; } else e.cuadro = [acercar(e, armar(e, l.ids, torneo(e).tam))]; }
   seguir(e);
 }
-export function anotar(e: Temporada, gane: boolean, marcador: string, solo = false) {
+export function anotar(e: Temporada, gane: boolean, marcador: string, solo = false, cuenta?: Cuenta) {
   if (e.alAnotar) { e.alAnotar(gane, marcador); return; } const p = miPartida(e); if (!p) return; p.g = gane ? e.yo : p.a === e.yo ? p.b : p.a; p.marcador = marcador; if (gane) e.ganados++; else e.perdidos++; if (e.este) e.este[gane ? 0 : 1]++; const cat = torneo(e).cat, fin = gane && abierta(e)!.length === 1;
-  if (e.c) partidoJugado(e.c, cat, gane, fin, solo, semanasDe(e.n)); seguir(e);
+  if (e.c) { const id = p.a === e.yo ? p.b : p.a, d = { id, puesto: ranking(e).find((x) => x.id === id)?.puesto ?? 999, gane, marcador, ronda: laRonda(e), falta: faltan(e), torneo: torneo(e).nombre.replace('Abierto de ', ''), cat, chance: chance(e, e.yo, id, torneo(e)), solo, cuenta }; partidoJugado(e.c, cat, gane, fin, solo, semanasDe(e.n)); partidoVida(e.c, d); } seguir(e);
 }
 export function simular(e: Temporada) { const p = miPartida(e); if (!p) return; const gane = dado(e) < chance(e, e.yo, p.a === e.yo ? p.b : p.a, torneo(e)); anotar(e, gane, inventar(e, { ...p }, gane ? e.yo : p.a === e.yo ? p.b : p.a), true); }
 export function pasar(e: Temporada) {
-  if (!e.listo || e.s) return; e.menor = e.donde = e.cuadro = e.sello = e.grupos = e.aparte = undefined; e.listo = false; if (++e.n >= SEMANAS.length) cerrarAno(e); sugerir(e);
+  if (!e.listo || e.s) return; if (e.c) otraSemana(e.c, semanasDe(e.n)); e.menor = e.donde = e.cuadro = e.sello = e.grupos = e.aparte = undefined; e.listo = false; if (++e.n >= SEMANAS.length) cerrarAno(e); sugerir(e);
 }
 function cerrarAno(e: Temporada) {
   const r = ranking(e), yo = r.find((x) => x.id === e.yo)!; e.historia.push({ ano: e.ano, desde: e.desde, puesto: yo.puesto, puntos: yo.puntos, ganados: e.este?.[0] ?? 0, perdidos: e.este?.[1] ?? 0, titulos: e.titulos.filter((x) => x.ano === e.ano).map((x) => (x.menor ? x.menor : x.id)), uno: r[0].id, grandes: Object.fromEntries(SLAMS.map((s) => [s, campeonDe(e.ahora[s])])), turin: campeonDe(e.ahora.finales), ...(e.c ? { carrera: cerrarAnoCarrera(e.c, { puesto: yo.puesto, titulos: e.titulos.filter((x) => x.ano === e.ano).length, ano: e.ano, azar: () => dado(e) }) } : {}) });
@@ -219,11 +244,12 @@ function loQueHago(e: Temporada): Hace | undefined {
   const c = e.c!; if (c.lesion) return 'descansa'; const grande = opciones(e).some((o) => o.va && ['slam', 'mil', 'finales'].includes(o.x.cat)); if (c.energia < (grande ? 38 : 58)) return 'descansa'; return decide(e) ? undefined : c.plata < 3000 ? 'clases' : 'entrena';
 }
 export function terminar(e: Temporada) { while (miPartida(e)) simular(e); }
-export function adelantar(e: Temporada, hasta: number) { const ano = e.ano; while (e.ano === ano && e.n < hasta) { if (!e.cuadro) { if (e.c) { const h = loQueHago(e); empezar(e, !h, h); } else empezar(e, decide(e)); } terminar(e); pasar(e); } }
+/** cada: se llama con cada semana ya jugada y todavia sin cerrar. La Carrera lo usa para que las metas, la apuesta y el diario cuenten igual que jugando. */
+export function adelantar(e: Temporada, hasta: number, cada?: (e: Temporada) => void) { const ano = e.ano; while (e.ano === ano && e.n < hasta) { if (!e.cuadro) { if (e.c) { const h = loQueHago(e); empezar(e, !h, h); } else empezar(e, decide(e)); } terminar(e); cada?.(e); pasar(e); } }
 
 export function crear(yo: string, games: number, sets: number, carrera = false, semilla = Math.floor(Math.random() * 2 ** 31)): Temporada {
   const e: Temporada = { v: 2, yo, ano: 2027, n: 0, semilla, suerte: semilla, games, sets, antes: puntosReales(), ahora: {}, puestos: {}, hice: {}, ganados: 0, perdidos: 0, este: [0, 0], titulos: [], mejor: 9999, historia: [] };
-  if (yo === 'matias' && !carrera) for (const t in DE_PARTIDA) e.antes[t][yo] = DE_PARTIDA[t]; e.puestos = Object.fromEntries(ranking(e).map((x) => [x.id, x.puesto])); e.mejor = e.desde = puesto(e); if (carrera) { e.c = nuevaCarrera(yo, e.mejor); ofrecer(e.c, e.mejor, e.ano, () => dado(e), 1); } sugerir(e); return e;
+  if (yo === 'matias' && !carrera) for (const t in DE_PARTIDA) e.antes[t][yo] = DE_PARTIDA[t]; e.puestos = Object.fromEntries(ranking(e).map((x) => [x.id, x.puesto])); e.mejor = e.desde = puesto(e); if (carrera) { e.c = nuevaCarrera(yo, e.mejor, semilla); ofrecer(e.c, e.mejor, e.ano, () => dado(e), 1); } sugerir(e); return e;
 }
 
 export function sueltos(yo: string, x: Torneo): Nomina {
@@ -237,8 +263,8 @@ const SUELTO = 'setpoint-torneo', llave = (c: boolean) => (c ? 'setpoint-carrera
 const conocidos = (e: Temporada) => (e.cuadro ?? []).flat().every((p) => F[p.a] && (F[p.b] || !p.b));
 const sirve = (e: any): e is Temporada => e?.v === 2 && !!F[e.yo] && !!SEMANAS[e.n] && (!e.donde || !!POR[e.donde]);
 function abrir(k: string): Temporada | undefined {
-  const e = leer(k); if (e?.v !== 1) { if (!sirve(e)) return undefined; if (e.c) completar(e.c, puesto(e), e.ano); return e; } if (!F[e.yo] || !conocidos(e)) return undefined; const nueva = !e.s && !e.cuadro && !e.ganados && !e.perdidos && e.ano === 1 && !e.n, x = nueva ? crear(e.yo, e.games, e.sets, !!e.c) : convertir(e); if (!x) return undefined;
-  if (nueva && x.c) { x.c.notas = e.c.notas; x.c.xp = e.c.xp; } else if (x.c) completar(x.c, puesto(x), x.ano);
+  const e = leer(k); if (e?.v !== 1) { if (!sirve(e)) return undefined; if (e.c) completar(e.c, puesto(e), e.ano, e.n); return e; } if (!F[e.yo] || !conocidos(e)) return undefined; const nueva = !e.s && !e.cuadro && !e.ganados && !e.perdidos && e.ano === 1 && !e.n, x = nueva ? crear(e.yo, e.games, e.sets, !!e.c) : convertir(e); if (!x) return undefined;
+  if (nueva && x.c) { x.c.notas = e.c.notas; x.c.xp = e.c.xp; } else if (x.c) completar(x.c, puesto(x), x.ano, x.n);
   if (!x.s && !nueva) { x.puestos = Object.fromEntries(ranking(x).map((y) => [y.id, y.puesto])); x.mejor = e.mejor === 1 ? 1 : puesto(x); if (!x.cuadro) sugerir(x); } respaldar(k, '-1'); escribir(k, x); return x;
 }
 export function cargarTorneo(): Temporada | undefined { const e = abrir(SUELTO); return e?.s && e.cuadro && conocidos(e) ? e : undefined; }

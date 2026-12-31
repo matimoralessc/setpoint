@@ -17,6 +17,9 @@ import type { Hud } from '../hud/hud';
 import type { Celda, Fila } from '../hud/tablero';
 import { RAQUETA, ROPA } from '../juego/equipo';
 import { elegirTorneo, pintarTemporada } from './temporada';
+import { pintarPendiente } from './conectar';
+import type { Entreno, IdEjercicio } from '../juego/vida/ejercicios';
+import type { Reta } from '../juego/vida/retos';
 import { COMO_TANDA, estrellas, marca, pelotaDe } from '../juego/metas';
 import { borrarCopa, cargarCopa, crearCopa, duelo, fondo, guardarCopa } from '../juego/paises';
 import { comoVaCopa, elegirPais, pintarPaises } from './paises';
@@ -80,7 +83,8 @@ export const PAIS: Record<string, string> = { CHI: 'Chile', ESP: 'España', ITA:
 
 const FOTOS = import.meta.glob('./caras/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
 const BANDERAS = import.meta.glob('./banderas/*.webp', { eager: true, import: 'default' }) as Record<string, string>;
-const nom = (id: string) => partir(ficha(id).nombre)[1], cara = (id: string) => FOTOS[`./caras/${id}.webp`] ?? '', bandera = (id: string) => BANDERAS[`./banderas/${ficha(id).pais}.webp`] ?? '';
+export const cara = (id: string) => FOTOS[`./caras/${id}.webp`] ?? '';
+const nom = (id: string) => partir(ficha(id).nombre)[1], bandera = (id: string) => BANDERAS[`./banderas/${ficha(id).pais}.webp`] ?? '';
 const llama = (n: [string, string]) => n.map((x, i) => (!i && x === n[1] ? 'Tú' : partir(x)[1])) as [string, string];
 const cab = (id: string, titulo: string) => `<header class="cab"><button id="${id}" class="vol">Volver</button><h2>${titulo}</h2></header>`;
 const teja = (id: string, icono: Icono, titulo: string, clase = '') => `<button id="${id}" class="teja ${clase}"><i>${ICONO[icono]}</i><strong>${titulo}</strong></button>`;
@@ -91,7 +95,7 @@ const ARCO = `<svg viewBox="0 0 150 96" aria-hidden="true">${Array.from({ length
 
 export class UI {
   o = cargar();
-  alJugar = () => {}; alCambiar = () => {}; alSeguir = () => {}; alSalir = () => {}; alPausar = () => {}; alPracticar = () => {}; alGira = () => {}; alEjercicio = () => {}; alRepetir = () => {}; alSaltar = () => {}; alChallenge = () => {}; alRomper = () => {}; alStats = (): string => ''; alTocar = () => {}; alSala = (_c: string) => {}; alDejarSala = () => {}; alRevancha = () => {}; alGirar = (_px: number) => {}; alPortada = () => {};
+  alJugar = () => {}; alCambiar = () => {}; alSeguir = () => {}; alSalir = () => {}; alPausar = () => {}; alPracticar = () => {}; alGira = () => {}; alEntrenar = (_id: IdEjercicio, _otra?: Entreno) => {}; alRetar = (_r: Reta) => {}; alEjercicio = () => {}; alRepetir = () => {}; alSaltar = () => {}; alChallenge = () => {}; alRomper = () => {}; alStats = (): string => ''; alTocar = () => {}; alSala = (_c: string) => {}; alDejarSala = () => {}; alRevancha = () => {}; alGirar = (_px: number) => {}; alPortada = () => {};
   hud?: Hud; haySonido = false; red = false; gira?: Temporada; cerca = false; vista: 'duo' | 'yo' | 'rival' = 'duo'; sitio: 'inicio' | 'partido' | 'temporada' = 'inicio';
   private tA = 0; private tV = 0; private ant = '-'; private espera = 0; private pasando = false; private seccion = 0; private slam = 'australia'; private elige = ''; private porPaises = false; private pais = 'CHI'; private leyendas = false;
   private casa = true; private mirando = false; private vuelve = () => {}; private previo = { yo: '', rival: '' }; private hoja: 'golpes' | 'numeros' | 'ropa' | 'raqueta' = 'golpes';
@@ -185,7 +189,8 @@ export class UI {
       empezar: (id) => this.barrer(() => { const f = formato(this.o); apartar(carrera); guardarTemporada(crear(id, f.games, f.sets, carrera)); this.temporada(carrera); }) });
     this.atar(m, L, () => this.partir(carrera));
   }
-  private pintarGira(e: Temporada, nueva: () => void) { pintarTemporada($('menu'), e, { bandera, cara, volver: () => this.barrer(() => this.inicio(), true), jugar: () => this.barrer(() => this.alGira()), nueva, paises: () => this.aPaises(true), barrer: (f) => this.barrer(f) }); }
+  private conGira(nueva: () => void) { return { bandera, cara, volver: () => { this.barrer(() => this.inicio(), true); }, jugar: () => { this.barrer(() => this.alGira()); }, nueva, paises: () => this.aPaises(true), barrer: (f: () => void) => { this.barrer(f); }, entrenar: (id: IdEjercicio, otra?: Entreno) => { this.barrer(() => this.alEntrenar(id, otra)); }, retar: (r: Reta) => { this.barrer(() => this.alRetar(r)); } }; }
+  private pintarGira(e: Temporada, nueva: () => void) { pintarTemporada($('menu'), e, this.conGira(nueva)); }
 
   private secciones(practica: boolean, menu: boolean) {
     const fuera = (k: string) => (practica && /repe|viento|revision/.test(k)) || (!menu && k === 'viento');
@@ -255,15 +260,17 @@ export class UI {
   }
   private donde(gira: boolean) { const e = gira ? this.gira : undefined, n = (k: Op) => k[2].find((x) => x[0] === this.o[k[0]])?.[1] ?? ''; return this.red ? 'En línea' : e ? `${torneo(e).nombre}${e.cuadro ? `, ${rondaDe(e).toLowerCase()}` : ''}` : `${n(MENU[0])}, ${n(MENU[3]).toLowerCase()}`; }
   private placar() { return `<table class="placar">${this.placa.map((x) => `<tr><th>${x.nombre}</th><td>${x.saca ? '<i aria-label="saca"></i>' : ''}</td>${x.celdas.map((c) => `<td class="${c.tipo}">${c.v}</td>`).join('')}</tr>`).join('')}</table>`; }
+  /** El ejercicio o el reto de la semana libre que se está jugando, para la pausa. filas solo en un ejercicio, que no tiene marcador. */ hace?: { t: string; dice: string; filas?: () => [string, string][] };
   pausa(titulo = 'Pausa', fin = false, practica = false, gira = false) {
     const p = $('pausa'), sal = () => this.barrer(() => this.alSalir(), true); this.mostrar('pausa');
+    if (fin && gira && this.gira?.c) { this.alStats(); pintarPendiente(p, this.gira, { ...this.conGira(sal), volver: sal, otra: sal, ir: sal, numeros: () => this.numeros() }); return; }
     if (fin) {
       this.alStats(); const [a, b] = titulo.split(': '); p.className = 'final'; p.innerHTML = `<h2${a.length > 16 ? ' class="extenso"' : ''}>${a}</h2><p>${b ?? ''}</p><div class="tejas">${grande('bseg', gira ? 'torneo' : 'repetir', gira ? 'Ver el cuadro' : this.red ? 'Revancha' : 'Jugar otra vez')}${teja('bstat', 'numeros', 'Estadísticas')}${gira ? '' : teja('bsal', 'salir', this.red ? 'Salir' : 'Volver al menú')}</div><aside>${this.stats(this.nums.filter((f) => CLAVE.includes(f.t)))}</aside>`;
       $('bseg').onclick = () => (this.red ? this.alRevancha() : this.barrer(() => (gira ? this.alSalir() : this.alJugar()))); if ($('bsal')) $('bsal').onclick = sal;
     } else {
-      const q = practica ? this.prac : undefined; p.className = 'pau';
-      p.innerHTML = `<div class="carta"><header><div><h2>Pausa</h2><p>${q ? `${COMO[q.ejercicio]}. ${COMO_TANDA}` : this.donde(gira)}</p></div>${q ? `<table class="placar"><tr><th>Adentro</th><td class="punto">${q.cuenta.adentro} de ${q.cuenta.tiros}</td></tr><tr><th>A tiempo</th><td class="punto">${q.cuenta.justos}</td></tr></table>` : this.placar()}</header>${grande('bseg', 'jugar', 'Seguir')}<div class="tejas">${q ? '' : teja('bstat', 'numeros', 'Estadísticas')}${teja('bcom', 'ayuda', 'Cómo se juega')}${teja('baju', 'ajustes', 'Ajustes')}${teja('bsal', 'salir', 'Salir')}</div></div>`;
-      $('bseg').onclick = () => this.alSeguir(); this.dosToques($('bsal'), gira ? 'Partes de cero. Toca otra vez' : 'Toca otra vez para salir', sal); $('bcom').onclick = () => this.como(); $('baju').onclick = () => { const d = this.encima('conf', 'Ajustes'); this.ajustes(d, () => d.remove(), practica); };
+      const h = this.hace, q = practica && !h ? this.prac : undefined; p.className = 'pau';
+      p.innerHTML = `<div class="carta"><header><div><h2>${h ? h.t : 'Pausa'}</h2><p>${h ? h.dice : q ? `${COMO[q.ejercicio]}. ${COMO_TANDA}` : this.donde(gira)}</p></div>${h?.filas ? `<table class="placar">${h.filas().map(([a, b]) => `<tr><th>${a}</th><td class="punto">${b}</td></tr>`).join('')}</table>` : q ? `<table class="placar"><tr><th>Adentro</th><td class="punto">${q.cuenta.adentro} de ${q.cuenta.tiros}</td></tr><tr><th>A tiempo</th><td class="punto">${q.cuenta.justos}</td></tr></table>` : this.placar()}</header>${grande('bseg', 'jugar', 'Seguir')}<div class="tejas">${q || h?.filas ? '' : teja('bstat', 'numeros', 'Estadísticas')}${teja('bcom', 'ayuda', 'Cómo se juega')}${teja('baju', 'ajustes', 'Ajustes')}${teja('bsal', 'salir', 'Salir')}</div></div>`;
+      $('bseg').onclick = () => this.alSeguir(); this.dosToques($('bsal'), h ? 'No se cuenta. Toca otra vez' : gira ? (this.gira?.c ? 'Se guarda. Toca otra vez' : 'Partes de cero. Toca otra vez') : 'Toca otra vez para salir', sal); $('bcom').onclick = () => this.como(); $('baju').onclick = () => { const d = this.encima('conf', 'Ajustes'); this.ajustes(d, () => d.remove(), practica); };
     }
     if ($('bstat')) $('bstat').onclick = () => this.numeros();
   }

@@ -6,7 +6,8 @@ import { ficha } from '../juego/jugadores';
 import { COMISION, PIDE, ROL, ROLES, sueldos, type Rol } from '../juego/personal';
 import { usd } from '../juego/plata';
 import { CALIDAD, COSAS, CUERDAS, GOLPES, KILOS } from '../juego/tienda';
-import { empezar, guardarTemporada, mio, type Temporada } from '../juego/tour';
+import { guardarTemporada, mio, type Temporada } from '../juego/tour';
+import { quedarse } from './conectar';
 import { cabeza, cuantos, elPuesto, mil, retrato, type Con } from './piezas';
 import './carrera.css';
 
@@ -60,7 +61,7 @@ const lista = (t: string, o: Cuentas) => `<div><h3>${t}<b>${usd(total(o))}</b></
 function plata(s: HTMLElement, e: Temporada, hacer: Hacer, con: Con) {
   const c = e.c!, libre = !e.cuadro && !c.lesion;
   s.innerHTML = `<div class="caja-v"><p>Cada semana pagas ${usd(sueldos(c.equipo))} en sueldos, recibes ${usd(c.contratos.reduce((n, x) => n + x.semana, 0))} de auspicios y recuperas ${Math.round(recupera(c))} de energía. Entrenar da ${puntos(entrenar(c))}.</p><button id="eje" aria-pressed="${c.ejecutiva}"><b>${c.ejecutiva ? 'Viajas en ejecutiva' : 'Viajas en económica'}</b><span>${c.ejecutiva ? 'Pasajes al triple, llegas descansado' : 'En ejecutiva te cansas la mitad y pagas el triple'}</span></button><button id="clases"${libre ? '' : ' disabled'}><b>Dar clases esta semana</b><span>Ganas ${usd(CLASES)} y no juegas</span></button></div><div class="cuentas rollo">${lista(`Entra en ${e.ano}`, c.entra)}${lista(`Sale en ${e.ano}`, c.sale)}</div>`;
-  ata(s, '#eje', () => hacer(() => { c.ejecutiva = !c.ejecutiva; })); ata(s, '#clases', () => () => con.barrer(hacer(() => empezar(e, false, 'clases'))));
+  ata(s, '#eje', () => hacer(() => { c.ejecutiva = !c.ejecutiva; })); ata(s, '#clases', () => () => con.barrer(hacer(() => quedarse(e, 'clases'))));
 }
 
 export function pintarParte(m: HTMLElement, e: Temporada, con: Con, sigue: () => void) {
