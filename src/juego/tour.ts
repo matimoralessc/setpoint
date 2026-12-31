@@ -183,7 +183,7 @@ function cerrar(e: Temporada) {
   const p = puntosDe(x, c, e.sello, e.grupos), k = clave(e); e.puestos = Object.fromEntries(ranking(e).map((y) => [y.id, y.puesto])); if (!e.aparte) aparteDe(e, c.flat().flatMap((z) => [z.a, z.b])); const donde = e.aparte!;
   for (const t in donde) e.ahora[t] = { ...donde[t] }; if (e.menor) { const van = enCarrera(e); for (const id in p) if (van.includes(id)) (e.ahora[k] ??= {})[id] = p[id]; } else e.ahora[k] = p; e.aparte = undefined;
   if (e.c && e.menor && p[e.yo] !== undefined && c[0].some((z) => juego(e, z) && z.g !== e.yo)) p[e.yo] = 0;
-  if (e.c) cerrarSemana(e.c, { nombre: x.nombre.replace('Abierto de ', ''), jugue: c.flat().some((z) => juego(e, z)), premio: miPremio(e), semanas: semanasDe(e.n), puesto: puesto(e), ano: e.ano, azar: () => dado(e) });
+  if (e.c) cerrarSemana(e.c, { nombre: x.nombre.replace('Abierto de ', ''), jugue: c.flat().some((z) => juego(e, z)), premio: miPremio(e), semanas: semanasDe(e.n), puesto: puesto(e), antes: e.puestos[e.yo], ano: e.ano, azar: () => dado(e) });
   if (p[e.yo] !== undefined) { e.hice[k] = llegue(e); if (campeon === e.yo) { e.titulos.push({ id: x.id, ano: e.ano, ...(e.menor ? { menor: e.menor } : {}) }); } } e.mejor = Math.min(e.mejor, puesto(e));
 }
 function miPremio(e: Temporada) {

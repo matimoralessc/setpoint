@@ -2,17 +2,17 @@ import { NOMBRE_ATR, type Atributos } from '../juego/atributos';
 import { metaTexto, RAMO, type Contrato, type Ramo } from '../juego/auspicios';
 import { aprender, CLASES, comprar, contratar, costoCuerdas, cuestaSubir, enCancha, entrenar, firmar, FRESCO, marcoDe, mejorar, mejorarRaqueta, puedeGolpe, recupera, repartirSolo, techoDe, tiene, TOPE, type Cuentas } from '../juego/carrera';
 import { RAQUETA } from '../juego/equipo';
-import { ficha } from '../juego/jugadores';
 import { COMISION, PIDE, ROL, ROLES, sueldos, type Rol } from '../juego/personal';
 import { usd } from '../juego/plata';
 import { CALIDAD, COSAS, CUERDAS, GOLPES, KILOS } from '../juego/tienda';
 import { guardarTemporada, mio, type Temporada } from '../juego/tour';
 import { quedarse } from './conectar';
-import { cabeza, cuantos, elPuesto, mil, retrato, type Con } from './piezas';
+import { cuantos, mil, type Con } from './piezas';
 import './carrera.css';
 
 type Hoja = 'golpes' | 'equipo' | 'raqueta' | 'tienda' | 'auspicios' | 'plata';
 let hoja: Hoja = 'golpes', elegido: Rol = 'entrenador';
+export const abrirGolpes = () => { hoja = 'golpes'; };
 const total = (o: Cuentas) => Object.values(o).reduce((s, x) => s + x, 0), puntos = (n: number) => cuantos(n, 'punto', 'puntos');
 export const energia = (n: number) => `<span class="ener${n < 40 ? ' baja' : n < FRESCO ? ' media' : ''}" role="img" aria-label="Energía ${Math.round(n)} de 100"><i style="width:${Math.round(n)}%"></i><b><span>Energía </span>${Math.round(n)}</b></span>`;
 export const avisos = (e: Temporada) => { const c = e.c!, n = (c.xp >= 3 ? 1 : 0) + (c.ofertas.length ? 1 : 0); return n ? ' •' : ''; };
@@ -62,10 +62,4 @@ function plata(s: HTMLElement, e: Temporada, hacer: Hacer, con: Con) {
   const c = e.c!, libre = !e.cuadro && !c.lesion;
   s.innerHTML = `<div class="caja-v"><p>Cada semana pagas ${usd(sueldos(c.equipo))} en sueldos, recibes ${usd(c.contratos.reduce((n, x) => n + x.semana, 0))} de auspicios y recuperas ${Math.round(recupera(c))} de energía. Entrenar da ${puntos(entrenar(c))}.</p><button id="eje" aria-pressed="${c.ejecutiva}"><b>${c.ejecutiva ? 'Viajas en ejecutiva' : 'Viajas en económica'}</b><span>${c.ejecutiva ? 'Pasajes al triple, llegas descansado' : 'En ejecutiva te cansas la mitad y pagas el triple'}</span></button><button id="clases"${libre ? '' : ' disabled'}><b>Dar clases esta semana</b><span>Ganas ${usd(CLASES)} y no juegas</span></button></div><div class="cuentas rollo">${lista(`Entra en ${e.ano}`, c.entra)}${lista(`Sale en ${e.ano}`, c.sale)}</div>`;
   ata(s, '#eje', () => hacer(() => { c.ejecutiva = !c.ejecutiva; })); ata(s, '#clases', () => () => con.barrer(hacer(() => quedarse(e, 'clases'))));
-}
-
-export function pintarParte(m: HTMLElement, e: Temporada, con: Con, sigue: () => void) {
-  const c = e.c!, p = c.parte!, f = mio(e), neto = total(p.entra) - total(p.sale);
-  m.className = 'gira'; m.innerHTML = `${cabeza(p.titulo, 'Seguir')}<main><div class="rk parte"><aside>${retrato(e.yo, con)}<strong>${ficha(e.yo).nombre}</strong><p>${c.edad} años, ${f.puntos ? `puesto ${elPuesto(f.puesto, f.puntos)}` : 'sin ranking'}</p>${energia(c.energia)}<p>${p.xp ? `Ganaste ${puntos(p.xp)} para mejorar.` : 'Sin puntos esta semana.'}${c.xp >= 3 ? ` Tienes ${mil(c.xp)}.` : ''}</p></aside><div class="resumen"><p class="neto ${neto < 0 ? 'men' : 'mas'}"><b>${neto >= 0 ? '+' : ''}${usd(neto)}</b> ${c.plata < 0 ? 'Debes' : 'Te quedan'} ${usd(Math.abs(c.plata))}.</p><div class="cuentas">${lista('Entra', p.entra)}${lista('Sale', p.sale)}</div>${p.notas.length ? `<ul>${p.notas.map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}</div></div></main>`;
-  m.querySelector<HTMLElement>('#gvol')!.onclick = con.volver; m.querySelector<HTMLElement>('#gjug')!.onclick = sigue;
 }

@@ -1,13 +1,13 @@
 import type { Atributos } from '../juego/atributos';
 import { CATEGORIA, POR, tablaDe } from '../juego/calendario';
-import { CLASES, enCancha, entrenar, fichaDeCarrera, recupera, type Hace } from '../juego/carrera';
+import { CLASES, cuestaSubir, enCancha, entrenar, fichaDeCarrera, recupera, TOPE, type Hace } from '../juego/carrera';
 import { ficha } from '../juego/jugadores';
 import type { Nivel, Partido, Suceso } from '../juego/partido';
 import { premio, premioMayor, usd } from '../juego/plata';
 import { programa } from '../juego/programa';
 import { REAL } from '../juego/puntos';
 import type { Stats } from '../juego/stats';
-import { adelantar, anotar, chance, clasifica, elegir, empezar, faltan, guardarTemporada, mio, miPartida, opciones, pasar, principal, ranking, rival, rondaDe, SEMANAS, semanasDe, simular, sinPlata, torneo, type Temporada } from '../juego/tour';
+import { acomodar, adelantar, anotar, chance, clasifica, elegir, empezar, faltan, guardarTemporada, mio, miPartida, opciones, pasar, principal, ranking, rival, rondaDe, SEMANAS, semanasDe, simular, sinPlata, torneo, type Temporada } from '../juego/tour';
 import { Charla, type Conversacion } from '../juego/vida/charla';
 import { publicar } from '../juego/vida/diario';
 import { acabarSolo, dejado, dejar, olvidar, volver } from '../juego/vida/guardado';
@@ -68,7 +68,7 @@ export function vistaAbierto(e: Temporada, con: Pick<Con, 'cara'>): H.VistaAbier
   const dice = v.va > 3 || R || v.promesas.length || e.cuadro ? undefined : !hoy.puntos ? ['Parte por el torneo chico. Con ganar uno ya entras al ranking.', 'Si un golpe te está fallando, entrena esta semana. Después se nota.', 'Mira tu energía antes de viajar. Bajo 50 te lesionas más.'][v.va % 3] : ['Elige bien los torneos. No se puede jugar todas las semanas.', 'Mira tu energía antes de viajar. Bajo 50 te lesionas más.', 'Una semana de entrenamiento también suma. No todo es viajar.'][v.va % 3];
   return {
     energia: c.energia, animo: v.va > 1 || v.ultimaCarta >= 0 || v.ultimo ? v.animo : undefined, meta: metaAbierta(e), estados,
-    promesas: [...v.promesas].sort((a, b) => a.hasta - b.hasta).map((p) => { const n = metaReto(p.reto), sube = p.reto.tipo === 'puesto'; return { cara: quien(e, con, p.a).cara, a: p.a === 'amigo' ? breve(v.amigo, 'tu amigo') : p.a === 'rival' && R ? breve(R.id, 'tu rival') : deNombre(quien(e, con, p.a).nombre), t: enCorto(e, p.reto), va: sube ? (hoy.puntos ? `Vas ${mil(hoy.puesto)}` : 'Sin ranking') : n > 1 ? `${p.lleva} de ${n}` : 'Falta', queda: enSemanas(p, v.va), parte: sube ? entre((p.reto as { n: number }).n / hoy.puesto, 0, 1) : p.lleva / n }; }),
+    promesas: [...v.promesas].sort((a, b) => a.hasta - b.hasta).map((p) => { const n = metaReto(p.reto), sube = p.reto.tipo === 'puesto'; return { cara: quien(e, con, p.a).cara, a: p.a === 'amigo' ? breve(v.amigo, 'tu amigo') : p.a === 'rival' && R ? breve(R.id, 'tu rival') : deNombre(quien(e, con, p.a).nombre), t: enCorto(e, p.reto), va: sube ? (hoy.puntos ? `Vas ${mil(hoy.puesto)}` : 'Sin ranking') : n > 1 ? `${p.lleva} de ${n}` : 'Falta', queda: enSemanas(p, v.va), parte: sube ? entre((p.reto as { n: number }).n / hoy.puesto, 0, 1) : p.lleva / n, ...(p.a === 'rival' ? { apuesta: true } : {}) }; }),
     rival: R && r && { cara: foto(R.id, con), nombre: apellido(R.id), yo: r.yo, el: r.el, dice: rival(e) === R.id ? 'Tu rival, y te toca hoy' : k >= 0 ? `Se verían en ${DONDE_SE_VEN[k]}` : e.cuadro && !e.listo && v.marcas['rv-aqui'] === v.va ? 'Está en este torneo' : /^Tu rival/.test(r.dice) ? ETAPAS[etapaRival(v)] : APUESTA[r.dice] ?? r.dice },
     dice: dice ? { ...quien(e, con, 'entrenador'), t: dice } : undefined,
   };
@@ -78,7 +78,7 @@ const corta = (r: string) => r.replace(' de final', '');
 export const descansa = (e: Temporada) => Math.round(Math.min(100 - e.c!.energia, recupera(e.c!) * semanasDe(e.n) * 1.8));
 
 export function vistaHoy(e: Temporada, con: Con): H.VistaHoy {
-  const c = e.c!, v = vidaDe(e), to = torneo(e), sem = semanasDe(e.n), base = { ...vistaAbierto(e, con), cuando: cuando(e, principal(e).sem) }, id = rival(e), yo = mio(e), cansado = c.energia < 50 ? { t: `Estás cansado: energía ${Math.round(c.energia)}`, malo: true } : undefined;
+  const c = e.c!, v = vidaDe(e), to = torneo(e), sem = semanasDe(e.n), base = { ...vistaAbierto(e, con), cuando: v.paso ? `Semana ${principal(e).sem}. ${v.paso}` : cuando(e, principal(e).sem) }, id = rival(e), yo = mio(e), cansado = c.energia < 50 ? { t: `Estás cansado: energía ${Math.round(c.energia)}`, malo: true } : undefined;
   if (e.cuadro) {
     const q = aMedias(e)?.g.foto.marcador; if (q && id) return { ...base, cuando: `${corta(rondaDe(e))}, ${corto(to)}`, titulo: `Sigue con ${apellido(id)}`, lineas: [`Van ${[...q.cerrados.map((x) => x.games.join('-')), q.games.join('-')].join(', ')}, ${q.sacador ? `saca ${apellido(id)}` : 'sacas tú'}`, 'Vuelves al punto en que lo dejaste'], dibujo: `<span class="h-cara">${foto(id, con)}</span>`, tinte: tinte(to.id), boton: 'Seguir', otro: 'Que termine solo', opciones: [] };
     if (id && miPartida(e)) {
@@ -97,6 +97,31 @@ export function vistaHoy(e: Temporada, con: Con): H.VistaHoy {
   if (!clasifica(e)) return { ...base, titulo: enCasa(c) ? 'Te quedas en casa' : 'Semana sin torneo', lineas: enCasa(c) ? ['Lo dijiste, y se cumple'] : [`${corto(to)}: ${opciones(e).find((o) => o.donde === to.id && !o.menor)?.por.toLowerCase() ?? 'no te alcanza el ranking'}`, 'Buena semana para subir un golpe'], dibujo: H.emblema('entrenar'), tinte: CLUB, boton: 'Entrenar', opciones: l('descansar', 'clases', 'reto') };
   const o = opciones(e).find((x) => x.va && x.donde === e.donde && x.menor === e.menor), def = e.menor ? 0 : e.antes[to.id]?.[e.yo] ?? 0, varios = opciones(e).filter((x) => x.va).length > 1;
   return { ...base, ...EMBLEMA(e), titulo: corto(to), lineas: [e.menor ? `${PISO[to.sup]}. La misma semana de ${corto(POR[to.id])}` : `${CATEGORIA[to.cat]}, ${PISO[to.sup].toLowerCase()}`, ...(to.cat === 'finales' ? [] : [`${o?.viaje ? `Viaje ${usd(o.viaje.plata)}. ` : ''}Al campeón, ${usd(premioMayor(to))}`])], aviso: invitado(c) && !e.menor ? { t: 'Te invitó el torneo' } : cansado ?? (def ? { t: `Defiendes ${mil(def)} puntos` } : undefined), boton: 'Entrar', otro: varios ? 'Otros torneos' : undefined, opciones: l('entrenar', 'descansar', 'clases', 'reto') };
+}
+
+/* ---------- El cierre de la semana ---------- */
+/** Las puertas del ranking: lo que se abre al llegar a ese puesto. */
+const PUERTAS: [hasta: number, t: string][] = [[1000, 'eres de los mil mejores'], [500, 'eres de los 500 mejores'], [320, 'entras a los Challenger'], [200, 'eres de los 200 mejores'], [104, 'entras directo a los Grand Slam'], [79, 'entras a los Masters 1000'], [55, 'entras a los ATP 500'], [32, 'eres cabeza de serie en los Grand Slam'], [20, 'eres de los 20 mejores'], [8, 'vas a las Finales de fin de año'], [1, 'eres el número uno del mundo']];
+/** De todo lo que tienes a medias, lo que está más cerca de pasar. */
+function leFalta(e: Temporada, a: H.VistaAbierto): H.VistaParte['falta'] {
+  const yo = mio(e), l: (NonNullable<H.VistaParte['falta']> & { v: number })[] = [], quedan = (q: string) => (/^1 /.test(q) ? `Queda ${q}` : /^\d/.test(q) ? `Quedan ${q}` : q);
+  if (!yo.puntos) l.push({ v: 0.9, icono: 'sube', t: 'Gana un partido y entras al ranking', d: 'Con el primero ya apareces en la lista' }); else { const p = PUERTAS.find(([n]) => n < yo.puesto); if (p) l.push({ v: p[0] / yo.puesto, icono: 'sube', t: p[0] === 1 ? 'Ser el número uno del mundo' : `Con el ${mil(p[0])} ${p[1]}`, d: yo.puesto - p[0] === 1 ? 'Te falta un puesto' : `Te faltan ${mil(yo.puesto - p[0])} puestos`, parte: p[0] / yo.puesto }); }
+  if (a.meta && a.meta.parte < 1) l.push({ v: 0.12 + a.meta.parte, icono: 'meta', t: a.meta.t, d: `Tu meta del año. ${a.meta.va}`, parte: a.meta.parte }); for (const p of a.promesas ?? []) l.push({ v: /^Última/.test(p.queda) ? 2 : (p.apuesta ? 0.7 : 0.45) + p.parte / 2, icono: p.apuesta ? 'reto' : 'persona', t: p.t, d: `${p.apuesta ? `Tu apuesta con ${p.a}${/ tú \d/.test(a.rival?.dice ?? '') ? a.rival!.dice.replace('Apuesta', '') : ''}` : `Se lo prometiste a ${p.a}`}. ${quedan(p.queda)}`, parte: p.parte });
+  const x = l.sort((p, q) => q.v - p.v)[0]; if (!x) return undefined; const { v: _, ...y } = x; return y;
+}
+const sumar = (o: Record<string, number>) => Object.values(o).reduce((s, x) => s + x, 0), enPlata = (n: number) => `${n < 0 ? '−' : '+'}${usd(Math.abs(n))}`;
+export function vistaParte(e: Temporada, con: Con): H.VistaParte {
+  const c = e.c!, p = c.parte!, yo = mio(e), neto = sumar(p.entra) - sumar(p.sale), en = p.energia[1] - p.energia[0], [de, a] = p.puesto ?? [yo.puesto + yo.sube, yo.puesto], hay = yo.puntos > 0, d = de - a, abre = hay ? PUERTAS.filter(([n]) => a <= n && de > n).pop() : undefined, notas = [...(abre ? [`Desde ahora ${abre[1]}.`] : []), ...p.notas.slice(abre ? -1 : -2)], h = vistaHoy({ ...e, c: { ...c, vida: { ...c.vida!, paso: undefined } } }, con), caro = Math.min(...(Object.keys(c.notas) as (keyof Atributos)[]).filter((k) => c.notas[k] < TOPE).map((k) => cuestaSubir(c, k))), fila = (t: string, o: Record<string, number>): [string, string][] => [[t, usd(sumar(o))], ...Object.entries(o).sort((x, y) => y[1] - x[1]).map(([k, n]): [string, string] => [k, usd(n)])];
+  return {
+    titulo: p.titulo, foto: foto(e.yo, con, d > 0 ? 'bien' : 'normal'), puesto: hay ? mil(yo.puesto) : 'Sin ranking', ...(hay ? { hasta: yo.puesto, ...(de < 2000 ? { desde: de } : {}) } : {}), sube: !hay ? undefined : de > 1999 ? { q: 'ranking', t: 'Entraste al ranking', bien: true } : d ? { q: 'ranking', t: `${d > 0 ? 'Subes' : 'Bajas'} ${mil(Math.abs(d))}`, bien: d > 0 } : { q: 'ranking', t: 'Sigues igual', bien: true },
+    cambios: [...(p.xp ? [{ q: 'puntos', t: `+${cuantos(p.xp, 'punto', 'puntos')}`, bien: true } as Cambio] : []), ...(neto ? [{ q: 'plata', t: enPlata(neto), bien: neto > 0 } as Cambio] : []), ...(en ? [{ q: 'energia', t: `${signo(en)} energía`, bien: en > 0 } as Cambio] : [])], notas: notas.length || p.xp || neto || en ? notas : ['Todo sigue igual.'],
+    falta: leFalta(e, h), viene: { dibujo: h.dibujo, tinte: h.tinte, cuando: `semana ${principal(e).sem}`, t: h.titulo, d: c.lesion ? `Vuelves en ${cuantos(c.lesion.semanas, 'semana', 'semanas')}` : h.aviso?.t ?? h.lineas[0], malo: h.aviso?.malo }, cuentas: { entra: fila('Entra', p.entra), sale: fila('Sale', p.sale), queda: `${c.plata < 0 ? 'Debes' : 'Te quedan'} ${usd(Math.abs(c.plata))}.` }, mejora: c.xp >= caro ? 'Mejorar un golpe' : undefined, boton: `Ir a la semana ${principal(e).sem}`,
+  };
+}
+/** Una semana tranquila no merece pantalla: queda en una línea de Hoy. */
+export function enUnaLinea(e: Temporada): string | undefined {
+  const c = e.c!, p = c.parte!, [de, a] = p.puesto ?? [0, 0]; if (!p.hizo || p.hizo === 'torneo' || p.notas.length || p.semanas > 2 || c.plata < 0 || c.lesion || Math.abs(de - a) > 12 + de * 0.04) return undefined; const neto = sumar(p.entra) - sumar(p.sale), en = p.energia[1] - p.energia[0];
+  return `${{ entrena: 'Entrenaste', descansa: 'Descansaste', clases: 'Diste clases' }[p.hizo]}: ${[p.hizo === 'entrena' && p.xp ? `+${cuantos(p.xp, 'punto', 'puntos')}` : p.hizo === 'descansa' && en > 0 ? `+${en} de energía` : '', neto ? enPlata(neto) : ''].filter(Boolean).join(', ') || 'todo tranquilo'}`;
 }
 
 /* ---------- Ejercicios, retos, tu gente ---------- */
@@ -138,7 +163,7 @@ const PISTA: Record<Exclude<keyof Atributos, 'slice' | 'toque'>, [mucho: string,
 };
 export function pistasDe(e: Temporada, id: string): H.VistaPista[] {
   const n = notasDe(ficha(id)), m = enCancha(e.c!), l = Object.keys(PISTA) as (keyof typeof PISTA)[], media = l.reduce((s, k) => s + n[k], 0) / l.length, va = (k: keyof typeof PISTA) => (k === 'volea' ? ficha(id).estilo.red * 1.3 : PESA[k]) * (n[k] - media + 6 + (n[k] - m[k]) * 0.5), g = l.sort((a, b) => va(b) - va(a))[0], k = climaRival(e)?.pista, en = Math.round(e.c!.energia);
-  return [...(en < 50 ? [{ t: `Vienes cansado: energía ${en}`, bien: false }] : []), k ?? (n[g] > 80 ? { t: PISTA[g][0], bien: false } : n[g] - m[g] > 3 ? { t: PISTA[g][1], bien: false } : { t: 'En nada es mejor que tú', bien: true })];
+  return [...(en < 50 ? [{ t: `Vienes cansado: energía ${en}`, bien: false }] : []), k ?? (n[g] > 80 ? { t: PISTA[g][0], bien: false } : n[g] - m[g] > 3 ? { t: PISTA[g][1], bien: false } : { t: 'No te supera en nada', bien: true })];
 }
 /** Segundos de un partido, contando pausas: 13,5 por punto. Después de jugar uno manda lo que te demoras tú. */
 const POR_PUNTO = 13.5, entero = (e: Temporada, m: Modo) => (m === 'momentos' ? largoMomentos(e) / 11 : (e.games < 5 ? 1 : 1.38) * (e.sets < 2 ? 1 : 2.5)), dura = (e: Temporada, m: 'momentos' | 'completo') => cuantos(minutosDe(e, m, (m === 'momentos' ? 14 : 45) * entero(e, m) * POR_PUNTO, entero(e, m)), 'minuto', 'minutos');
@@ -150,9 +175,8 @@ export function vistaPrevia(e: Temporada, con: Con, modo: Modo): H.VistaPrevia {
     modos: [{ id: 'momentos', t: 'Los momentos', detalle: `Unos ${dura(e, 'momentos')}`, boton: 'Jugar' }, { id: 'completo', t: 'Completo', detalle: `Unos ${dura(e, 'completo')}`, boton: 'Jugar' }, { id: 'simular', t: 'Simular', detalle: 'Sin jugar', boton: 'Simular', solo: true }], modo,
   };
 }
-/** Las frases de la nota traen números sueltos: aquí quedan bien dichas con uno y con cero. */
-const conPunto = (t: string) => t.replace(/\d{4,}/g, (n) => mil(+n)), CUADRA: [RegExp, string][] = [[/\b1 winners\b/g, '1 winner'], [/\b1 errores\b/g, '1 error'], [/\b1 juegos\b/g, '1 juego'], [/solo 0 winners/, 'ningún winner'], [/y 0 errores$/, 'y ningún error'], [/^Tuviste 1 para quebrar y .*/, 'Tuviste 1 para quebrar y no entró'], [/entraron 0$/, 'no entró ninguna'], [/entraron 1$/, 'entró 1'], [/^Quebraste 1 de 1 veces que pudiste/, 'Quebraste la única vez que pudiste']];
-export const bienDicho = (t: string) => CUADRA.reduce((x, [de, a]) => x.replace(de, a), t);
+/** Los números grandes, con su punto. */
+const conPunto = (t: string) => t.replace(/\d{4,}/g, (n) => mil(+n));
 export const vistaNota = (e: Temporada, a: Antes, con: Pick<Con, 'cara'>, j?: Juego): H.VistaNota => conVoz(e, con, laNota(e, a, j));
 function laNota(e: Temporada, a: Antes, j?: Juego): Mudo<H.VistaNota> {
   const c = e.c!, v = vidaDe(e), u = v.ultimo!, tuyos = j?.tuyos ?? j?.stats, rapido = tuyos?.[0].rapido ?? 0, marca = v.hechos.rapido ?? 0, m = j?.meta, xp = c.xp - a.xp, sigue = !!miPartida(e), n = nota({ gane: u.gane, sets: setsDe(u.marcador, u.gane), chance: a.chance, rival: apellido(a.id), stats: tuyos, historia: j?.historia, errores: j?.errores, notas: c.notas, suyas: notasDe(ficha(a.id)), luce: j?.luce, record: marca && rapido > marca + 1 ? rapido : undefined, dichas: v.dichas, pedido: v.pide?.[0] });
@@ -170,7 +194,7 @@ export function vistaDiario(e: Temporada, r: { ano: number; sem: number; t: stri
 /* ---------- El orden de una semana ---------- */
 /** Lo que ui.ts agrega a Con para la Carrera. */
 export interface Canchas { /** Abre la cancha con new Entreno(...). Con otra se sigue con el mismo, desde cero. Al terminar: terminarEjercicio(...). */ entrenar(id: IdEjercicio, otra?: Entreno): void; /** Abre la cancha con armarReto(...). Al terminar: terminarReto(...). */ retar(r: Reta): void; /** La tabla de números del último partido. */ numeros?(): void }
-export interface ConHoy extends Con, Canchas { /** Vuelve a pintar la temporada entera. */ otra(): void; /** Abre otra pestaña. */ ir(h: 'anio' | 'cuadro'): void }
+export interface ConHoy extends Con, Canchas { /** Vuelve a pintar la temporada entera. */ otra(): void; /** Abre otra pestaña. */ ir(h: 'anio' | 'cuadro' | 'yo'): void }
 /** Quién dice la frase de una pantalla guardada. La cara se busca al pintarla. */
 interface Habla { de?: Quien; firma?: string; /** Un jugador, con su foto. */ id?: string; animo?: Animo; nombre?: string; t: string }
 type Mudo<T> = Omit<T, 'dice'> & { dice?: Habla };
@@ -186,7 +210,7 @@ let elegida: Antes | undefined, verGente = false;
 /** Lo que se eligió en la previa, para que main.ts arme el partido. */
 export const jugada = () => elegida;
 /** Se propone el último modo que usaste, menos simular cuando el partido vale: una final, un torneo grande o tu rival. */
-const MODO = 'setpoint-modo', ultimoModo = (e: Temporada): Modo => { let m: Modo | null = null; try { m = localStorage.getItem(MODO) as Modo | null; } catch { } return m && (m !== 'simular' || !(climaRival(e) || !faltan(e) || GRANDES.includes(torneo(e).cat))) ? m : vidaDe(e).ultimo && !m ? 'completo' : 'momentos'; }, recuerdaModo = (m: Modo) => { try { localStorage.setItem(MODO, m); } catch { } };
+const MODO = 'setpoint-modo', ultimoModo = (e: Temporada): Modo => { let m: Modo | null = null; try { m = localStorage.getItem(MODO) as Modo | null; } catch { } return m && (m !== 'simular' || !(climaRival(e) || !faltan(e) || GRANDES.includes(torneo(e).cat))) ? m : 'momentos'; }, recuerdaModo = (m: Modo) => { try { localStorage.setItem(MODO, m); } catch { } };
 
 /** Una carta abierta, con su respuesta, en la caja que sea. */
 function conversar(e: Temporada, caja: () => HTMLElement, con: ConHoy, sigue: () => void) {
@@ -208,11 +232,16 @@ export function pintarPendiente(m: HTMLElement, e: Temporada, con: ConHoy): bool
 /** Si avanzas desde otra pestaña con una carta sin contestar, es lo mismo que "Ahora no". Así nadie te habla de algo que ya pasó. */
 const suelta = (e: Temporada) => { vidaDe(e).carta = undefined; };
 /** La semana sin torneo se juega y se cierra de una vez: lo que sigue es el parte. */
-export function quedarse(e: Temporada, hace: Hace) { suelta(e); empezar(e, false, hace); alDia(e); pasar(e); guardarTemporada(e); }
+export function quedarse(e: Temporada, hace: Hace) { suelta(e); vidaDe(e).paso = undefined; empezar(e, false, hace); alDia(e); pasar(e); guardarTemporada(e); }
+/** El cierre de la semana. Devuelve false si fue tan tranquila que basta una línea en Hoy. */
+export function pintarCierreSemana(m: HTMLElement, e: Temporada, con: ConHoy): boolean {
+  const c = e.c!, l = (alDia(e), acomodar(e), enUnaLinea(e)), listo = () => { c.parte = undefined; guardarTemporada(e); }; if (l) { vidaDe(e).paso = l; listo(); return false; }
+  const sigue = () => { listo(); con.otra(); }; H.pintarParte(m, vistaParte(e, con), { volver: con.volver, seguir: sigue, mejorar: () => { listo(); con.ir('yo'); } }); return true;
+}
 /** Saltarse semanas desde el calendario: la carta abierta queda en "Ahora no" y lo demás corre igual que si las jugaras. Falta guardar la temporada. */
 export function saltar(e: Temporada, hasta: number) { suelta(e); alDia(e); adelantar(e, hasta, (x) => { alDia(x); suelta(x); if (x.listo) publicar(x, mundo(x)); }); alDia(e); }
 /** Entra al torneo elegido. Devuelve true si alguien quiere hablar al llegar. */
-export function entrar(e: Temporada) { suelta(e); empezar(e, true); alDia(e); const h = sacar(e, 'llegada'); guardarTemporada(e); return h; }
+export function entrar(e: Temporada) { suelta(e); vidaDe(e).paso = undefined; empezar(e, true); alDia(e); const h = sacar(e, 'llegada'); guardarTemporada(e); return h; }
 
 /** Todo lo que va dentro de la pestaña Hoy. */
 export function pintarSemana(m: HTMLElement, caja: HTMLElement, e: Temporada, con: ConHoy) {

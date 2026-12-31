@@ -4,9 +4,9 @@ import { premioMayor, usd } from '../juego/plata';
 import { programa, type Turno } from '../juego/programa';
 import { FECHA } from '../juego/puntos';
 import { acomodar, adelantar, CALENDARIO, CATEGORIA, clasifica, elegir, empezar, grupo, guardarTemporada, mio, miPartida, nombreRonda, opciones, pasar, POR, puesto, PUNTOS, ranking, rival, SEMANAS, semana, simular, sinPlata, SLAMS, torneo, turin, ultimoCampeon, type Partida, type Temporada, type Torneo } from '../juego/tour';
-import { avisos, pintarParte, pintarVida } from './carrera';
+import { abrirGolpes, avisos, pintarVida } from './carrera';
 import { pintarCierre } from './cierre';
-import { avanzar, botonHoy, pintarPendiente, pintarSemana, quedo, saltar, simularAhora, type Canchas, type ConHoy } from './conectar';
+import { avanzar, botonHoy, pintarCierreSemana, pintarPendiente, pintarSemana, quedo, saltar, simularAhora, type Canchas, type ConHoy } from './conectar';
 import { estudio, retratar } from './emblemas';
 import { apellido, caber, corto, cuando, cuantos, del, dosToques, elPuesto, img, mil, PISO, retrato, tinte, vasEn, type Con } from './piezas';
 
@@ -22,10 +22,10 @@ export function animar(caja: HTMLElement, pinta: (t: number, w: number, h: numbe
 const claveDe = (e: Temporada) => `${e.s ? 's' : ''}${e.c ? 'c' : ''}${e.ano}-${e.n}-${e.cuadro?.length ?? 0}${e.listo ?? ''}`, gano = (e: Temporada) => !!e.listo && e.cuadro!.at(-1)![0].g === e.yo;
 export function pintarTemporada(m: HTMLElement, e: Temporada, con: Con & Canchas) {
   const otra = () => pintarTemporada(m, e, con), hacer = (f: () => void) => () => { f(); guardarTemporada(e); otra(); };
-  const hoy: ConHoy | undefined = e.c && { ...con, otra, ir: (h) => { acomodar(e); de = claveDe(e); ve = torneo(e).id; hoja = h; otra(); } };
+  const hoy: ConHoy | undefined = e.c && { ...con, otra, ir: (h) => { if (h === 'yo') abrirGolpes(); acomodar(e); de = claveDe(e); ve = torneo(e).id; hoja = h; otra(); } };
   if (hoy && !(gano(e) && celebrada !== claveDe(e)) && pintarPendiente(m, e, hoy)) { cuadro++; return; }
   if (e.fin) { cuadro++; pintarCierre(m, e, con, hacer(() => { e.fin = false; hoja = 'anio'; })); return; }
-  if (e.c?.parte && !e.cuadro) { cuadro++; pintarParte(m, e, con, hacer(() => { e.c!.parte = undefined; hoja = 'anio'; })); return; }
+  if (hoy && e.c?.parte && !e.cuadro && pintarCierreSemana(m, e, hoy)) { cuadro++; return; }
   if (e.c) acomodar(e); const to = torneo(e), mia = miPartida(e), c = e.cuadro, clave = claveDe(e); if (de !== clave) { de = clave; ve = to.id; hoja = hoy ? 'hoy' : c ? 'cuadro' : 'anio'; }
   const gane = gano(e), va = !c && clasifica(e), herido = e.c?.lesion, pobre = !c && sinPlata(e), el = rival(e), va2 = mia && hoy && quedo(e) ? 'Seguir' : 'Jugar', juega = `${va2} con ${el && apellido(el)}`, boton = mia ? `${va2}<span> con ${el && apellido(el)}</span>` : e.s ? 'Otro torneo' : e.listo ? (e.n + 1 < SEMANAS.length ? 'Seguir' : 'Cerrar el año') : va ? 'Entrar' : e.c ? (herido ? 'Recuperarte' : pobre ? 'Dar clases' : 'Entrenar') : 'Ver quién gana';
   m.className = 'gira'; const T: [Hoja, string][] = e.s ? [['cuadro', e.grupos ? 'Grupos' : 'Cuadro'], ['todos', `Los ${c![0].flatMap((p) => [p.a, p.b]).filter(Boolean).length}`], ['paises', 'Copa Davis']] : [...(hoy ? [['hoy', 'Hoy'] as [Hoja, string]] : []), ['anio', 'Calendario'], ...(c ? [['cuadro', e.grupos ? 'Grupos' : 'Cuadro'] as [Hoja, string]] : []), ['rk', 'Ranking'], ...(e.c ? [['yo', `Carrera${avisos(e)}`] as [Hoja, string]] : [])];

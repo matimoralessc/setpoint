@@ -19,7 +19,7 @@ export interface VistaRespuesta extends VistaPersona { /** Lo que elegiste. No v
 export interface VistaReto extends VistaPersona { texto: string; regla: string; /** Lo que ganas si ganas. */ cambios: Cambio[]; /** "Te espera esta semana y la próxima". */ plazo?: string; /** El botón para no aceptar. Sin esto dice "Otro día". */ pasa?: string }
 
 export interface VistaOpcion { id: string; icono: IconoHoy; cara?: Cara; t: string; /** Hasta 28 letras. Con cuatro opciones, hasta 14. */ detalle: string; /** Se ve pero no se puede tocar. detalle dice por qué. */ no?: boolean; /** Pide un segundo toque, porque pasa la semana al tiro. */ segura?: boolean }
-export interface VistaPromesa { cara: Cara; a: string; /** fraseReto(p.reto) */ t: string; va: string; /** "3 semanas" */ queda: string; parte: number }
+export interface VistaPromesa { cara: Cara; a: string; /** fraseReto(p.reto) */ t: string; va: string; /** "3 semanas" */ queda: string; parte: number; /** Es una apuesta con tu rival, no una promesa. */ apuesta?: boolean }
 export interface VistaRival { cara: Cara; nombre: string; yo: number; el: number; dice: string }
 export interface VistaEstado { t: string; queda?: string; malo?: boolean }
 export interface VistaAbierto { energia: number; animo?: number; meta?: { t: string; va: string; parte: number }; promesas?: VistaPromesa[]; rival?: VistaRival; estados?: VistaEstado[]; /** Un consejo corto, para las primeras semanas. Solo se ve si sobra espacio. */ dice?: VistaDicho }
@@ -36,6 +36,13 @@ export interface VistaPista { t: string; /** true: es algo que puedes aprovechar
 export interface VistaPlan { id: string; t: string; /** Una sola, o una por modo, porque en los momentos se pide menos: { completo, momentos }. */ meta: string | Record<string, string>; dice?: string }
 export interface VistaModo { id: string; t: string; /** Hasta 20 letras: "Unos 3 minutos". */ detalle: string; /** Con este modo no se cuenta el plan. */ solo?: boolean; boton: string }
 export interface VistaPrevia { titulo: string; /** El piso y la mano del rival, para la pizarra. */ sup: Superficie; zurdo?: boolean; foto: Cara; bandera?: string; nombre: string; /** Hasta tres datos cortos: "Va 121", "Zurdo", "24 años". */ datos: string[]; lazo?: string; entre?: [number, number]; pistas: VistaPista[]; planes: VistaPlan[]; plan: string; /** El partido no pide pensarlo: se muestra solo ese plan, y los otros al tocar Cambiar. */ fijo?: boolean; /** Quién aconseja. */ de?: { cara: Cara; nombre: string }; /** Lo que ganas si cumples la meta: contar(c, meta.premio()). */ premio?: Cambio[]; modos: VistaModo[]; modo: string }
+
+/** El cierre de la semana: qué cambió, qué falta y qué viene. */
+export interface VistaParte {
+  titulo: string; foto: Cara; /** "408" o "Sin ranking". */ puesto: string; /** De qué puesto vienes, para que el número suba o baje a la vista. */ desde?: number; hasta?: number; sube?: Cambio; cambios: Cambio[]; notas: string[];
+  falta?: { icono: IconoHoy; t: string; d: string; /** De 0 a 1. */ parte?: number }; viene: { dibujo: string; tinte?: string; cuando: string; t: string; d: string; malo?: boolean };
+  /** Filas ya escritas. La primera de cada lado es el total. */ cuentas: { entra: [string, string][]; sale: [string, string][]; queda: string }; /** Solo si te alcanza para subir un golpe. */ mejora?: string; boton: string;
+}
 
 export interface VistaRazon { t: string; bien: boolean; vale?: string }
 export interface VistaNota { titulo: string; marcador: string; detalle?: string; /** De 1 a 10. */ nota: number; razones: VistaRazon[]; meta?: { t: string; va: string; cumplida: boolean; cambios: Cambio[] }; dice?: VistaDicho; cambios?: Cambio[] }
@@ -54,7 +61,7 @@ const DIBUJO = {
   persona: lleno('<path d="M12 20.4C6 16.3 3.2 13 3.2 9.3 3.2 6.6 5.3 4.6 7.8 4.6c1.7 0 3.2.9 4.2 2.4 1-1.5 2.5-2.4 4.2-2.4 2.5 0 4.6 2 4.6 4.7 0 3.7-2.8 7-8.8 11.1z"/>'), estado: trazo('<circle cx="12" cy="12" r="8.8"/><path d="M12 7v5.2l3.4 2"/>'),
   lesion: trazo('<rect x="2.6" y="8.2" width="18.8" height="7.6" rx="3.8" transform="rotate(-42 12 12)"/><path d="M12 10.4v.1M10.5 12h.1M13.5 12h.1M12 13.6v.1"/>'), golpe: ICONO.practica, torneo: ICONO.torneo, fama: trazo('<path d="M4 9.8v4.4h3.2l8.2 4.4V5.4L7.2 9.8zM18.4 9a4.4 4.4 0 0 1 0 6"/>'),
   riesgo: trazo('<path d="M12 4.2L21 19.6H3zM12 10v4.2M12 16.9v.1"/>'), descanso: trazo('<path d="M19.4 14.6A8 8 0 0 1 9.4 4.6a8 8 0 1 0 10 10z"/>'), entrenar: ICONO.practica, clases: trazo('<path d="M2.6 9.4L12 5l9.4 4.4L12 13.8zM6.6 11.6v4.2c1.4 1.4 3.2 2.1 5.4 2.1s4-.7 5.4-2.1v-4.2M21.4 9.6v5"/>'), reto: trazo('<path d="M5 4.6l9.4 9.4M4.6 5v3.4l8 8M8.4 4.6H5M19 4.6l-9.4 9.4M19.4 5v3.4l-8 8M15.6 4.6H19M4.8 15.2l4 4M3.8 20.2l2.6-2.6M19.2 15.2l-4 4M20.2 20.2l-2.6-2.6"/>'),
-  meta: trazo('<path d="M6 21V3.8M6 4.6h11.6l-2.6 4 2.6 4H6"/>'), reloj: trazo('<circle cx="12" cy="13" r="7.8"/><path d="M12 8.8V13l2.8 1.8M9.6 2.8h4.8"/>'), sube: trazo('<path d="M4 16.6l5.4-5.4 3.6 3.6 7-7.2M14.6 7.4H20v5.4" stroke-width="2.6"/>'), ojo: trazo('<path d="M12 7.4v6M12 17v.2" stroke-width="3"/>'), si: ICONO.si, equis: trazo('<path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6" stroke-width="2.8"/>'), numeros: ICONO.numeros, gente: ICONO.jugadores,
+  meta: trazo('<path d="M6 21V3.8M6 4.6h11.6l-2.6 4 2.6 4H6"/>'), reloj: trazo('<circle cx="12" cy="13" r="7.8"/><path d="M12 8.8V13l2.8 1.8M9.6 2.8h4.8"/>'), sube: trazo('<path d="M4 16.6l5.4-5.4 3.6 3.6 7-7.2M14.6 7.4H20v5.4" stroke-width="2.6"/>'), baja: trazo('<path d="M4 7.4l5.4 5.4 3.6-3.6 7 7.2M14.6 16.6H20v-5.4" stroke-width="2.6"/>'), ojo: trazo('<path d="M12 7.4v6M12 17v.2" stroke-width="3"/>'), si: ICONO.si, equis: trazo('<path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6" stroke-width="2.8"/>'), numeros: ICONO.numeros, gente: ICONO.jugadores,
 };
 export type IconoHoy = keyof typeof DIBUJO;
 
@@ -73,7 +80,7 @@ function ajusta(m: HTMLElement) { const l = [...m.querySelectorAll<HTMLElement>(
 const junto = (t: string) => t.replace(/US\$ /g, 'US$\u00a0').replace(/([+−]\d+) (?=\p{L})/gu, '$1\u00a0').replace(/(\p{L}) (?=[+−]\d)/gu, '$1\u00a0');
 const cara = (c: Cara, clase = '') => `<span class="h-cara ${clase}">${c}</span>`;
 const largo = (t: string, a: number, b = 999) => (t.length > b ? ' class="mas-largo"' : t.length > a ? ' class="largo"' : ''), barra = (p: number) => `<span class="barra"><i style="width:${Math.round(entre(p, 0.02, 1) * 100)}%"></i></span>`;
-const dibujo = (c: Cambio) => (c.q === 'animo' && !c.bien ? DIBUJO.bajon : DIBUJO[c.q]);
+const dibujo = (c: Cambio) => (c.q === 'ranking' ? DIBUJO[c.bien ? 'sube' : 'baja'] : c.q === 'animo' && !c.bien ? DIBUJO.bajon : DIBUJO[c.q]);
 /** Lo que mueve una decisión, en fichas cortas. */
 export const mueve = (l: Cambio[]) => (l.length ? `<span class="h-mueve">${l.map((c) => `<i class="${c.bien ? 'mas' : 'men'}">${dibujo(c)}${c.t}</i>`).join('')}</span>` : '');
 /** Un emblema dibujado, para VistaHoy.dibujo cuando no hay emblema de torneo ni cara: un torneo chico, dar clases, entrenar. */
@@ -199,6 +206,16 @@ export function pintarMetas(m: HTMLElement, v: VistaMetas, con: { volver(): void
 
 export function pintarDiario(m: HTMLElement, v: VistaDiario, con: { volver(): void; seguir(): void }) {
   hoja(m, v.titulo, { boton: 'Seguir' }, `<article class="h-diario" style="${v.tinte ?? ''}" data-aj=".h-tapa"><div class="h-mast"><span>${v.fecha}</span><b>${v.diario ?? 'El Circuito'}</b><span>Edición de deportes</span></div><div class="h-tapa"><div><h2${largo(v.titular, 30, 44)}>${v.titular}</h2><p>${v.baja}</p></div><figure>${cara(v.foto)}${v.dibujo ? `<span>${v.dibujo}</span>` : ''}</figure></div><dl>${v.datos.slice(0, 4).map((d) => `<div><dt>${d.t}</dt><dd>${d.d}</dd></div>`).join('')}</dl></article>`, con);
+}
+
+/** Las cuentas quedan a un toque, en el mismo lugar. */
+export function pintarParte(m: HTMLElement, v: VistaParte, con: { volver(): void; seguir(): void; mejorar?(): void }) {
+  const col = (l: [string, string][]) => `<div>${l.map(([t, n], i) => (i ? `<p>${t}<b>${n}</b></p>` : `<h3>${t}<b>${n}</b></h3>`)).join('')}</div>`, f = v.falta;
+  hoja(m, v.titulo, { boton: v.boton, otro: 'Las cuentas', icono: DIBUJO.plata }, `<div class="h-cierre"><section class="h-lugar" data-aj>${cara(v.foto)}<small>${v.hasta ? 'Vas' : 'Todavía'}</small><strong${largo(v.puesto, 5)}>${v.puesto}</strong>${v.sube ? mueve([v.sube]) : ''}</section>
+<div class="h-pasos"><section data-aj><i class="h-ico">${DIBUJO.numeros}</i><div><small>Lo que cambió</small>${mueve(v.cambios)}${v.notas.map((n) => `<p>${n}</p>`).join('')}</div>${v.mejora && con.mejorar ? `<button class="pl" data-mej>${v.mejora}</button>` : ''}</section>
+${f ? `<section data-aj><i class="h-ico">${DIBUJO[f.icono]}</i><div><small>Lo que falta</small><b${largo(f.t, 34)}>${f.t}</b>${f.parte === undefined ? '' : barra(f.parte)}<span>${f.d}</span></div></section>` : ''}<section data-aj style="${v.viene.tinte ?? ''}"><span class="h-emb">${v.viene.dibujo}</span><div><small>Lo que viene, ${v.viene.cuando}</small><b${largo(v.viene.t, 30)}>${v.viene.t}</b><span${v.viene.malo ? ' class="malo"' : ''}>${v.viene.d}</span></div></section></div>
+<section class="h-cuentas" data-aj><div class="cuentas">${col(v.cuentas.entra)}${col(v.cuentas.sale)}</div><p>${v.cuentas.queda}</p></section></div>`, { ...con, otro: () => { const c = m.querySelector('.h-cierre')!, si = c.classList.toggle('ver'); m.querySelector('#gotro span')!.textContent = si ? 'Lo que pasó' : 'Las cuentas'; ajusta(m); } });
+  if (con.mejorar) ata(m, '[data-mej]', con.mejorar); const b = m.querySelector('.h-lugar strong')!, a = v.desde, z = v.hasta; if (quieto() || !a || !z || a === z) return; const t0 = performance.now(), va = (t: number) => { if (!b.isConnected) return; const u = entre((t - t0 - 250) / 900, 0, 1); b.textContent = mil(Math.round(a + (z - a) * (1 - (1 - u) ** 3))); if (u < 1) requestAnimationFrame(va); }; b.textContent = mil(a); requestAnimationFrame(va);
 }
 
 /** Cómo te fue en un ejercicio o en un reto. */

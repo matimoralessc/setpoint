@@ -14,7 +14,7 @@ export interface Hecho { id: string; puesto: number; gane: boolean; marcador: st
 export type Cuenta = Pick<Hecho, 'aces' | 'dobles' | 'winners' | 'errores' | 'larga' | 'quiebres' | 'chances'> & { remontada?: boolean };
 export interface Compromiso { id: string; a: Persona; texto: string; reto: Reto; hasta: number; lleva: number; bien: Efecto; mal: Efecto; diceBien: string; diceMal: string }
 /** Algo que se movio, listo para mostrarse. */
-export interface Cambio { q: 'plata' | 'puntos' | 'energia' | 'animo' | 'persona' | 'estado' | 'lesion' | 'golpe' | 'torneo' | 'fama'; t: string; bien: boolean }
+export interface Cambio { q: 'plata' | 'puntos' | 'energia' | 'animo' | 'persona' | 'estado' | 'lesion' | 'golpe' | 'torneo' | 'fama' | 'ranking'; t: string; bien: boolean }
 export interface Aviso { de: Quien; t: string; bien: boolean; cambios: Cambio[] }
 export interface Rival { id: string; desde: number; cruces: number; etapa: number }
 export interface Meta { id: string; t: string; tipo: 'puesto' | 'titulos' | 'ganados' | 'ronda'; n: number; cat?: Categoria; premio: number; nivel: 0 | 1 | 2; parte: number; lleva: number; lista?: true }
@@ -28,7 +28,7 @@ export interface Vida {
   estados: { id: string; quedan: number }[]; promesas: Compromiso[]; avisos: Aviso[]; caja: { entra: Cuentas; sale: Cuentas; xp: number };
   amigo: string; rival?: Rival; duelos: Record<string, [number, number]>; racha: number; sinJugar: number; ultimo?: Hecho; torneos: number;
   /** Cuanto se corre la dificultad a tu medida, y con cuantos partidos lo aprendio. */ escalera?: [corre: number, partidos: number]; /** Segundos de tus ultimos cinco partidos. */ tarda?: Partial<Record<'momentos' | 'completo', number[]>>;
-  /** Las pantallas que faltan por ver. Las escribe conectar.ts. */ espera?: object[]; /** Los golpes a los que ya te acostumbraste: lo que subas por encima se siente en la cancha. */ huella?: Atributos; /** El golpe que te pidio tu entrenador en la ultima nota, y cuando. */ pide?: [golpe: keyof Atributos, va: number]; /** Las razones de la ultima nota, para no repetirlas. */ dichas?: string[]; /** El plan que usas cuando el partido no pide pensarlo. */ siempre?: string;
+  /** Las pantallas que faltan por ver. Las escribe conectar.ts. */ espera?: object[]; /** Los golpes a los que ya te acostumbraste: lo que subas por encima se siente en la cancha. */ huella?: Atributos; /** El golpe que te pidio tu entrenador en la ultima nota, y cuando. */ pide?: [golpe: keyof Atributos, va: number]; /** Las razones de la ultima nota, para no repetirlas. */ dichas?: string[]; /** El plan que usas cuando el partido no pide pensarlo. */ siempre?: string; /** Lo que dejo una semana tranquila, en una linea. Sale en Hoy en vez del cierre entero. */ paso?: string;
   lesion?: [nombre: string, semanas: number]; casa?: number; invita?: number; meta?: Meta; plan?: string; estrellas: Record<string, number>; hechos: Record<string, number>; diario: Recorte[];
 }
 
