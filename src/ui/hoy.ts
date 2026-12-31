@@ -1,6 +1,7 @@
 import type { Superficie } from '../sim/pelota';
 import type { Persona, Reto } from '../juego/vida/tipos';
 import type { Cambio } from '../juego/vida/vida';
+import { compartir, portada } from './compartir';
 import { ICONO } from './iconos';
 import { mil, tres } from './piezas';
 import './carrera.css';
@@ -62,6 +63,7 @@ const DIBUJO = {
   lesion: trazo('<rect x="2.6" y="8.2" width="18.8" height="7.6" rx="3.8" transform="rotate(-42 12 12)"/><path d="M12 10.4v.1M10.5 12h.1M13.5 12h.1M12 13.6v.1"/>'), golpe: ICONO.practica, torneo: ICONO.torneo, fama: trazo('<path d="M4 9.8v4.4h3.2l8.2 4.4V5.4L7.2 9.8zM18.4 9a4.4 4.4 0 0 1 0 6"/>'),
   riesgo: trazo('<path d="M12 4.2L21 19.6H3zM12 10v4.2M12 16.9v.1"/>'), descanso: trazo('<path d="M19.4 14.6A8 8 0 0 1 9.4 4.6a8 8 0 1 0 10 10z"/>'), entrenar: ICONO.practica, clases: trazo('<path d="M2.6 9.4L12 5l9.4 4.4L12 13.8zM6.6 11.6v4.2c1.4 1.4 3.2 2.1 5.4 2.1s4-.7 5.4-2.1v-4.2M21.4 9.6v5"/>'), reto: trazo('<path d="M5 4.6l9.4 9.4M4.6 5v3.4l8 8M8.4 4.6H5M19 4.6l-9.4 9.4M19.4 5v3.4l-8 8M15.6 4.6H19M4.8 15.2l4 4M3.8 20.2l2.6-2.6M19.2 15.2l-4 4M20.2 20.2l-2.6-2.6"/>'),
   meta: trazo('<path d="M6 21V3.8M6 4.6h11.6l-2.6 4 2.6 4H6"/>'), reloj: trazo('<circle cx="12" cy="13" r="7.8"/><path d="M12 8.8V13l2.8 1.8M9.6 2.8h4.8"/>'), sube: trazo('<path d="M4 16.6l5.4-5.4 3.6 3.6 7-7.2M14.6 7.4H20v5.4" stroke-width="2.6"/>'), baja: trazo('<path d="M4 7.4l5.4 5.4 3.6-3.6 7 7.2M14.6 16.6H20v-5.4" stroke-width="2.6"/>'), ojo: trazo('<path d="M12 7.4v6M12 17v.2" stroke-width="3"/>'), si: ICONO.si, equis: trazo('<path d="M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6" stroke-width="2.8"/>'), numeros: ICONO.numeros, gente: ICONO.jugadores,
+  mandar: trazo('<path d="M12 14.6V3.8M8 7.4l4-4 4 4M7.4 10.8H5.2v9.4h13.6v-9.4h-2.2"/>'),
 };
 export type IconoHoy = keyof typeof DIBUJO;
 
@@ -205,7 +207,9 @@ export function pintarMetas(m: HTMLElement, v: VistaMetas, con: { volver(): void
 }
 
 export function pintarDiario(m: HTMLElement, v: VistaDiario, con: { volver(): void; seguir(): void }) {
-  hoja(m, v.titulo, { boton: 'Seguir' }, `<article class="h-diario" style="${v.tinte ?? ''}" data-aj=".h-tapa"><div class="h-mast"><span>${v.fecha}</span><b>${v.diario ?? 'El Circuito'}</b><span>Edición de deportes</span></div><div class="h-tapa"><div><h2${largo(v.titular, 30, 44)}>${v.titular}</h2><p>${v.baja}</p></div><figure>${cara(v.foto)}${v.dibujo ? `<span>${v.dibujo}</span>` : ''}</figure></div><dl>${v.datos.slice(0, 4).map((d) => `<div><dt>${d.t}</dt><dd>${d.d}</dd></div>`).join('')}</dl></article>`, con);
+  // La foto se deja lista apenas se ve el diario: el menú del teléfono solo se abre si el toque es reciente
+  let lista: Promise<Blob | undefined> | undefined; const hazla = () => (lista ??= portada(v)); setTimeout(() => { if (m.querySelector('.h-diario')) void hazla(); }, 600);
+  hoja(m, v.titulo, { boton: 'Seguir', otro: 'Compartir', icono: DIBUJO.mandar }, `<article class="h-diario" style="${v.tinte ?? ''}" data-aj=".h-tapa"><div class="h-mast"><span>${v.fecha}</span><b>${v.diario ?? 'El Circuito'}</b><span>Edición de deportes</span></div><div class="h-tapa"><div><h2${largo(v.titular, 30, 44)}>${v.titular}</h2><p>${v.baja}</p></div><figure>${cara(v.foto)}${v.dibujo ? `<span>${v.dibujo}</span>` : ''}</figure></div><dl>${v.datos.slice(0, 4).map((d) => `<div><dt>${d.t}</dt><dd>${d.d}</dd></div>`).join('')}</dl></article>`, { ...con, otro: () => void compartir(m, hazla()) });
 }
 
 /** Las cuentas quedan a un toque, en el mismo lugar. */
