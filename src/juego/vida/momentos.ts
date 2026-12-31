@@ -45,7 +45,7 @@ export function calibrar(formato: Formato, mio: number, suyo: number, chance: nu
 }
 
 // ---------- que vale la pena jugar ----------
-export type Caso = 'partida' | 'partidoMio' | 'partidoSuyo' | 'sacaPartido' | 'restaPartido' | 'setMio' | 'setSuyo' | 'sacaSet' | 'restaSet' | 'desempate' | 'quiebre' | 'salvar' | 'apretado' | 'puerta' | 'juego';
+export type Caso = 'remontada' | 'partida' | 'partidoMio' | 'partidoSuyo' | 'sacaPartido' | 'restaPartido' | 'setMio' | 'setSuyo' | 'sacaSet' | 'restaSet' | 'desempate' | 'quiebre' | 'salvar' | 'apretado' | 'puerta' | 'juego';
 const juegos = (m: Marcador) => m.games[0] + m.games[1] + m.cerrados.reduce((s, x) => s + x.games[0] + x.games[1], 0);
 const cierraJuego = (m: Marcador, l: Lado) => m.puntos[l] >= (m.tiebreak ? 6 : 3) && m.puntos[l] > m.puntos[otro(l)];
 const juegoDeSet = (m: Marcador, l: Lado) => m.tiebreak || (m.games[l] + 1 >= m.formato.games && m.games[l] >= m.games[otro(l)] + 1);
@@ -68,43 +68,54 @@ export function porJugar(m: Marcador) {
   const { games: G, sets: S } = m.formato, [x, y] = m.games, x0 = m.tiebreak ? 1.9 : faltanJuegos(G, x, y, m.sacador); return 6.4 * (x0 + (faltanSets(m.sets[0], m.sets[1], S) - 1) * faltanJuegos(G, 0, 0, 0)) - Math.min(m.tiebreak ? 10 : 5, m.puntos[0] + m.puntos[1]);
 }
 /** Lo que dura cada momento, en puntos, y cuanto llama. */
-const DURA: Record<Caso, [puntos: number, llama: number]> = { partida: [3, 1], partidoMio: [2, 9], partidoSuyo: [2, 9], sacaPartido: [4.5, 2], restaPartido: [4.5, 2], setMio: [2, 1.3], setSuyo: [2, 1.3], sacaSet: [5, 1.6], restaSet: [5, 1.5], desempate: [6, 1], quiebre: [2.2, 1.1], salvar: [2.2, 1.1], apretado: [3, 0.9], puerta: [3.4, 0.9], juego: [6, 0.8] };
+const DURA: Record<Caso, [puntos: number, llama: number]> = { remontada: [6, 1], partida: [3, 1], partidoMio: [2, 9], partidoSuyo: [2, 9], sacaPartido: [4.5, 2], restaPartido: [4.5, 2], setMio: [2, 1.3], setSuyo: [2, 1.3], sacaSet: [5, 1.6], restaSet: [5, 1.5], desempate: [6, 1], quiebre: [2.2, 1.1], salvar: [2.2, 1.1], apretado: [3, 0.9], puerta: [3.4, 0.9], juego: [6, 0.8] };
 /** Lo que pesa un punto cualquiera en cada formato. Medido con partidos parejos. */
 const TIPICA: Record<string, number> = { '2x1': 0.176, '4x1': 0.139, '6x1': 0.099, '2x2': 0.105, '4x2': 0.081, '6x2': 0.06, '2x3': 0.078, '4x3': 0.057, '6x3': 0.0465 };
-export const REPARTO = { meta: 16, corto: 1.5, guarda: 2, exige: 0.8, apura: 3, sobra: 3 }, PARTIDA = 3, LARGO = 7; const enteros = new Map<string, number>();
+export const REPARTO = { meta: 16, corto: 1.5, guarda: 2, exige: 0.8, apura: 3, sobra: 3 }, PARTIDA = 3, LARGO = 7, REMONTA = 14; const enteros = new Map<string, number>();
 const entero = (f: Formato) => { const k = `${f.games}x${f.sets}`; let v = enteros.get(k); if (v === undefined) enteros.set(k, (v = 6.4 * faltanSets(0, 0, f.sets) * faltanJuegos(f.games, 0, 0, 0))); return v; };
 /** Si este punto se juega, dice por que. van son los puntos que ya jugaste. Mira solo lo que ya paso, asi que parar aqui no le cambia la chance a nadie. */
-export function para(m: Marcador, van: number): Caso | undefined {
-  const c = casoDe(m); if (!c) return undefined; if (c === 'partidoMio' || c === 'partidoSuyo') return c; const R = REPARTO, meta = R.meta + (m.formato.sets < 2 && m.formato.games < 5 ? R.corto : 0);
+export function para(m: Marcador, van: number, puntos = REPARTO.meta): Caso | undefined {
+  const c = casoDe(m); if (!c) return undefined; if (c === 'partidoMio' || c === 'partidoSuyo') return c; const R = REPARTO, meta = puntos + (m.formato.sets < 2 && m.formato.games < 5 ? R.corto : 0);
   const queda = meta - R.guarda - van, dura = c === 'desempate' ? Math.max(2, 11 - m.puntos[0] - m.puntos[1]) : DURA[c][0]; if (queda <= 0 || dura > queda + R.sobra) return undefined;
   const falta = Math.max(4, porJugar(m)), atraso = 1 - falta / entero(m.formato) - van / meta, rel = (importancia(m) * DURA[c][1]) / (TIPICA[`${m.formato.games}x${m.formato.sets}`] ?? 0.06); return rel >= Math.log(3 / Math.min(1, queda / falta)) * Math.max(0.05, R.exige - R.apura * atraso) ? c : undefined;
 }
 /** Si el momento que partio por ese motivo ya termino. n son los puntos que lleva; cerro, que se cerro el juego. */
 export function acabo(m: Marcador, caso: Caso, n: number, cerro: boolean) {
-  if (m.ganador !== undefined || n < 1) return false; if (cerro) return true; const c = casoDe(m); if (c === 'partidoMio' || c === 'partidoSuyo') return false;
+  if (m.ganador !== undefined || n < 1) return false; if (cerro) return true; const c = casoDe(m); if (c === 'partidoMio' || c === 'partidoSuyo' || caso === 'remontada') return false;
   return caso === 'partida' ? n >= PARTIDA : n >= LARGO && !m.tiebreak && c !== 'setMio' && c !== 'setSuyo';
 }
-const TITULO: Record<Caso, string> = { partida: 'Parte el partido', partidoMio: 'Punto de partido', partidoSuyo: 'Punto de partido en contra', sacaPartido: 'Sacas para el partido', restaPartido: 'Saca para el partido', setMio: 'Punto de set', setSuyo: 'Punto de set en contra', sacaSet: 'Sacas para el set', restaSet: 'Saca para el set', desempate: 'Desempate', quiebre: 'Punto de quiebre', salvar: 'Te pueden quebrar', apretado: 'Juego apretado', puerta: 'Se abre una puerta', juego: 'Un juego clave' };
+const TITULO: Record<Caso, string> = { remontada: 'La remontada', partida: 'Parte el partido', partidoMio: 'Punto de partido', partidoSuyo: 'Punto de partido en contra', sacaPartido: 'Sacas para el partido', restaPartido: 'Saca para el partido', setMio: 'Punto de set', setSuyo: 'Punto de set en contra', sacaSet: 'Sacas para el set', restaSet: 'Saca para el set', desempate: 'Desempate', quiebre: 'Punto de quiebre', salvar: 'Te pueden quebrar', apretado: 'Juego apretado', puerta: 'Se abre una puerta', juego: 'Un juego clave' };
 
 // ---------- lo que se elige entre momento y momento ----------
 export type Modo = 'igual' | 'apretar' | 'guardar' | 'saque' | 'resto';
-/** mio y suyo: puntos de mas con tu saque y con el suyo. aire: cambio del aliento al volver. gasto: energia de la carrera. */
+/** mio y suyo: puntos de mas con tu saque y con el suyo. aire: cambio del aliento al volver. gasto: energia de la carrera. Se elige una vez por partido, asi que se tiene que notar. */
 export const MODOS: Record<Modo, { t: string; detalle: string; mio: number; suyo: number; aire: number; gasto: number }> = {
   igual: { t: 'Seguir igual', detalle: 'Como vienes jugando', mio: 0, suyo: 0, aire: 0, gasto: 0 },
-  apretar: { t: 'Apretar', detalle: 'Ganas más puntos, llegas con menos aire', mio: 0.025, suyo: 0.025, aire: -0.18, gasto: 0.8 },
-  guardar: { t: 'Guardar piernas', detalle: 'Cedes un poco, llegas con más aire', mio: -0.02, suyo: -0.02, aire: 0.2, gasto: -0.8 },
-  saque: { t: 'Cuidar mi saque', detalle: 'Te quiebran menos, tú también', mio: 0.03, suyo: -0.025, aire: 0, gasto: 0 },
-  resto: { t: 'Ir por su saque', detalle: 'Más quiebres, para los dos', mio: -0.025, suyo: 0.03, aire: -0.05, gasto: 0.2 },
+  apretar: { t: 'Apretar', detalle: 'Ganas más ahora, vuelves con menos aire', mio: 0.06, suyo: 0.06, aire: -0.28, gasto: 3 },
+  guardar: { t: 'Guardar piernas', detalle: 'Cedes un poco, vuelves con aire', mio: -0.03, suyo: -0.03, aire: 0.35, gasto: -3 },
+  saque: { t: 'Cuidar mi saque', detalle: 'Te quiebran menos, tú también', mio: 0.07, suyo: -0.045, aire: 0, gasto: 0 },
+  resto: { t: 'Ir por su saque', detalle: 'Más quiebres, para los dos', mio: -0.045, suyo: 0.07, aire: 0, gasto: 0 },
 };
-export interface Eleccion { titulo: string; opciones: { id: Modo; t: string; detalle: string }[]; defecto: Modo }
+export interface Eleccion { titulo: string; opciones: { id: Modo; t: string; detalle: string }[]; /** La que va si nadie toca. Sin ella todo sigue igual. */ defecto?: Modo }
 const opcion = (id: Modo) => ({ id, t: MODOS[id].t, detalle: MODOS[id].detalle });
 
 // ---------- lo que paso mientras tanto ----------
-export interface Tramo { antes: [number, number]; ahora: [number, number]; mios: number; suyos: number; quiebres: number; cedidos: number; salvados: number; perdonados: number; sets: { gane: boolean; games: [number, number]; tb: boolean }[]; puntos: number; largos: number; racha: number; eligio: Modo; ultimo?: 'mio' | 'suyo' | 'quiebre' | 'cedido' }
+export interface Tramo { antes: [number, number]; ahora: [number, number]; mios: number; suyos: number; quiebres: number; cedidos: number; salvados: number; perdonados: number; sets: { gane: boolean; games: [number, number]; tb: boolean }[]; puntos: number; largos: number; racha: number; eligio: Modo; ultimo?: 'mio' | 'suyo' | 'quiebre' | 'cedido'; /** El juego o el set que cerraste en la cancha justo antes de que avanzara el marcador. */ vivo?: { gane: boolean; set?: [number, number] } }
 const nuevoTramo = (m: Marcador, eligio: Modo): Tramo => ({ antes: [...m.games], ahora: [...m.games], mios: 0, suyos: 0, quiebres: 0, cedidos: 0, salvados: 0, perdonados: 0, sets: [], puntos: 0, largos: 0, racha: 0, eligio });
 const N = ['cero', 'un', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'], num = (n: number) => N[n] ?? `${n}`, marca = (g: [number, number]) => g.join('-');
 /** Lo que se cuenta del tramo. Gana el de mas peso entre los que calzan; con el mismo peso, al azar. */
+const quieto = (t: Tramo) => !t.mios && !t.suyos && !t.quiebres && !t.cedidos;
 export const FRASES: [si: (t: Tramo) => boolean, peso: number, texto: (t: Tramo) => string][] = [
+  [(t) => !!t.vivo?.set && t.vivo.gane && !t.sets.length, 8.5, (t) => `Ganaste el set, ${marca(t.vivo!.set!)}.`],
+  [(t) => !!t.vivo?.set && !t.vivo.gane && !t.sets.length, 8.5, (t) => `Se llevó el set, ${marca(t.vivo!.set!)}.`],
+  [(t) => t.eligio === 'apretar' && t.quiebres > 0 && !t.cedidos, 8, () => 'Apretaste y le quebraste el saque.'],
+  [(t) => t.eligio === 'apretar' && t.cedidos > 0 && !t.quiebres, 8, () => 'Apretaste, pero igual te quebró.'],
+  [(t) => t.eligio === 'guardar' && t.cedidos > 0 && !t.quiebres, 8, () => 'Guardaste piernas y te quebró. Vuelves entero.'],
+  [(t) => t.eligio === 'guardar' && !t.cedidos && t.puntos > 0, 8, () => 'Guardaste piernas y no te costó nada.'],
+  [(t) => t.eligio === 'saque' && t.mios > 0 && !t.cedidos, 8, () => 'Cuidaste tu saque y nadie te lo tocó.'],
+  [(t) => t.eligio === 'saque' && t.cedidos > 0, 8, () => 'Cuidaste tu saque, pero te lo quebró.'],
+  [(t) => t.eligio === 'resto' && t.quiebres > 0, 8, () => 'Fuiste por su saque y se lo quebraste.'],
+  [(t) => t.eligio === 'resto' && !t.quiebres && t.suyos > 0, 8, () => 'Fuiste por su saque, pero aguantó.'],
   [(t) => t.sets.length > 0 && t.sets[0].gane && t.sets[0].tb, 9, (t) => `Ganaste el set ${marca(t.sets[0].games)} en el desempate.`],
   [(t) => t.sets.length > 0 && !t.sets[0].gane && t.sets[0].tb, 9, (t) => `Se te fue el set en el desempate, ${marca(t.sets[0].games)}.`],
   [(t) => t.sets.length > 0 && t.sets[0].gane, 8, (t) => `Te llevaste el set, ${marca(t.sets[0].games)}.`],
@@ -122,17 +133,20 @@ export const FRASES: [si: (t: Tramo) => boolean, peso: number, texto: (t: Tramo)
   [(t) => t.mios === 1 && !t.cedidos, 3, () => 'Aguantaste tu saque.'],
   [(t) => t.suyos === 1 && !t.mios, 3, () => 'Él aguantó su saque.'],
   [(t) => t.mios > 0 && t.suyos > 0, 3, () => 'Nadie suelta el saque.'],
-  [(t) => !t.mios && !t.suyos && !t.quiebres && !t.cedidos, 2, () => 'Siguen en el mismo juego.'],
+  [(t) => quieto(t) && !!t.vivo && !t.vivo.set && t.vivo.gane, 2, () => 'Ese juego fue tuyo.'],
+  [(t) => quieto(t) && !!t.vivo && !t.vivo.set && !t.vivo.gane, 2, () => 'Ese juego fue de él.'],
+  [(t) => quieto(t) && !t.vivo, 2, () => 'Siguen en el mismo juego.'],
 ];
 const DONDE: Record<Caso, (g: string, p: string, él: string) => string> = {
-  partida: (g) => `${g}.`, partidoMio: (g) => `${g}. Punto de partido.`, partidoSuyo: (g) => `${g}. Punto de partido para él.`, sacaPartido: (g) => `${g}. Sacas para el partido.`, restaPartido: (g) => `${g}, y él saca para el partido.`, setMio: (g) => `${g}. Punto de set.`, setSuyo: (g) => `${g}. Punto de set para él.`,
+  remontada: (g) => `${g}. Sigues vivo.`, partida: (g) => `${g}.`, partidoMio: (g) => `${g}. Punto de partido.`, partidoSuyo: (g) => `${g}. Punto de partido para él.`, sacaPartido: (g) => `${g}. Sacas para el partido.`, restaPartido: (g) => `${g}, y él saca para el partido.`, setMio: (g) => `${g}. Punto de set.`, setSuyo: (g) => `${g}. Punto de set para él.`,
   sacaSet: (g) => `${g}. Sacas para el set.`, restaSet: (g) => `${g}, y él saca para el set.`, desempate: (_, p) => `Desempate, ${p}.`, quiebre: (g, p) => `${g}, y él saca con ${p}.`, salvar: (g, p) => `${g}, y sacas con ${p}.`, apretado: (g) => `${g}, iguales.`, puerta: (g, p) => `${g}, ${p}.`, juego: (g) => `${g}.`,
 };
 /** Marcador del juego dicho como en la cancha: primero el que saca. En el desempate, primero tu. */
 export function puntosDe(m: Marcador) { const [a, b] = textoPuntos(m); return m.tiebreak || !m.sacador ? `${a}-${b}` : `${b}-${a}`; }
 export const dondeVan = (m: Marcador, c: Caso, el = 'él') => DONDE[c](marca(m.games), puntosDe(m), el);
 
-export interface Momento { n: number; de: number; titulo: string; detalle: string; caso: Caso }
+/** van y sets: como iba el marcador al partir. */
+export interface Momento { n: number; titulo: string; detalle: string; caso: Caso; van?: [number, number]; sets?: number }
 /** cambio: cuanto se movio tu chance de ganar el partido en ese momento, de -1 a 1. */
 export interface Jugado { titulo: string; caso: Caso; marca: string; puntos: number; ganados: number; cambio: number }
 interface Salto { m: Marcador; caso: Caso; t: Tramo; stats: [Stats, Stats]; impulso: number; hecho?: Jugado }
@@ -143,9 +157,9 @@ export class Momentos extends Partido {
   cortina = '';
   /** Segundos que la cortina se queda quieta para alcanzar a leerla. */
   quieta = 0;
-  /** En que momento vas. de es un calculo: el partido puede cerrarse antes. */
+  /** En que momento vas. */
   momento!: Momento;
-  /** Solo existe mientras se puede elegir. Si nadie toca nada, sigue con defecto. */
+  /** Solo existe mientras se puede elegir, una vez por partido. Si nadie toca nada, todo sigue igual. */
   eleccion?: Eleccion;
   /** Energia de la carrera que costaron tus elecciones. Negativa si la ahorraste. */
   gasto = 0;
@@ -155,10 +169,11 @@ export class Momentos extends Partido {
   /** Tope del aire con que vuelves a la cancha. */
   tope = 1;
   readonly modelo: Modelo;
-  private desde = 0; private ganados = 0; private eran = 0; private antesDe = 0.5; private callado = 0; private preguntas = 0;
+  private desde = 0; private ganados = 0; private eran = 0; private antesDe = 0.5; private preguntas = 0; /** Los puntos que llevabas al salvar un punto de partido. */ private salvo = 0;
   private fin?: { hay: boolean; caso?: Caso; ofrece: boolean }; private salto?: Salto; private solos: [Stats, Stats] = [nuevasStats(), nuevasStats()]; private tapa = 0; private dichas: number[] = [];
 
-  constructor(a: Ficha, b: Ficha, sup: Superficie, formato: Formato, aj: Ajustes, auto: [boolean, boolean], chance: number, azar?: () => number, saca?: Lado) {
+  /** puntos: cuantos se quieren jugar, mas o menos. */
+  constructor(a: Ficha, b: Ficha, sup: Superficie, formato: Formato, aj: Ajustes, auto: [boolean, boolean], chance: number, azar?: () => number, saca?: Lado, private puntos = REPARTO.meta) {
     super(a, b, sup, formato, aj, auto, azar, saca); this.modelo = calibrar(formato, servicio(a, sup), servicio(b, sup), chance); this.abrir('partida');
   }
   /** Puntos que has jugado tu, sin los que pasaron solos. */
@@ -166,7 +181,7 @@ export class Momentos extends Partido {
   /** Las cuentas de todo el partido, con lo que paso entre momento y momento. */
   get total(): [Stats, Stats] { return this.stats.map((s, i) => { const o = { ...s }, x = this.solos[i]; for (const k of Object.keys(x) as (keyof Stats)[]) o[k] = k === 'larga' || k === 'rapido' ? Math.max(o[k], x[k]) : o[k] + x[k]; return o; }) as [Stats, Stats]; }
   private abrir(caso: Caso) {
-    const m = this.marcador, n = (this.momento?.n ?? 0) + 1; this.momento = { n, de: Math.max(n, 6), titulo: TITULO[caso], detalle: caso === 'partida' ? 'Los primeros puntos' : dondeVan(m, caso), caso };
+    const m = this.marcador, n = (this.momento?.n ?? 0) + 1; this.momento = { n, titulo: TITULO[caso], detalle: caso === 'partida' ? 'Los primeros puntos' : dondeVan(m, caso), caso, van: [...m.games], sets: m.cerrados.length };
     this.desde = this.vivos; this.ganados = this.stats[0].puntos; this.eran = juegos(m); this.antesDe = chanceDesde(m, this.modelo);
   }
   private limpiar() { this.fin = this.salto = this.eleccion = undefined; this.cortina = ''; }
@@ -175,24 +190,26 @@ export class Momentos extends Partido {
 
   private mirar() {
     if (this.fin) return this.fin; const m = this.marcador, hay = this.punteado && acabo(m, this.momento.caso, this.vivos - this.desde, juegos(m) !== this.eran);
-    const caso = hay ? para(m, this.vivos) : undefined; return (this.fin = { hay, caso, ofrece: hay && !caso && !this.j[0].auto && this.callado < 2 && this.preguntas < 4 });
+    if (this.punteado && this.foto && puntoDePartido(this.foto.marcador) === 1 && m.ganador === undefined) this.salvo = this.vivos;
+    const caso = hay ? para(m, this.vivos, this.puntos) ?? (this.salvo && this.vivos - this.salvo < REMONTA ? 'remontada' : undefined) : undefined; return (this.fin = { hay, caso, ofrece: hay && !caso && !this.j[0].auto && !this.preguntas && this.vivos > this.puntos * 0.4 });
   }
   protected override duraPausa() { const d = super.duraPausa(); return this.fase === 'pausa' && this.momento && this.mirar().ofrece ? d + PIENSA : d; }
   override cortarPausa(quedan: number) { super.cortarPausa(this.fase === 'pausa' && this.mirar().ofrece && !this.salto ? Math.max(quedan, PIENSA) : quedan); }
   override paso() {
     super.paso(); if (this.fase !== 'pausa' || this.salto) return; const f = this.mirar(); if (!f.hay || f.caso) return; const falta = this.faltaPausa;
-    if (falta <= CIERRA) { if (this.eleccion) this.callado++; this.avanzar(this.eleccion?.defecto ?? 'igual'); this.eleccion = undefined; } else if (f.ofrece && !this.eleccion && this.t - this.tFase > MIRA) { this.preguntas++; this.eleccion = this.preguntar(); }
+    if (falta <= CIERRA) { this.avanzar(this.eleccion?.defecto ?? 'igual'); this.eleccion = undefined; } else if (f.ofrece && !this.eleccion && this.t - this.tFase > MIRA) { this.preguntas++; this.eleccion = this.preguntar(); }
   }
   private preguntar(): Eleccion {
-    const par = this.preguntas % 2 === 0 && !this.marcador.tiebreak; return { titulo: par ? '¿Dónde pones la fuerza?' : '¿Cómo sigues?', opciones: (par ? ['saque', 'igual', 'resto'] as Modo[] : ['apretar', 'igual', 'guardar'] as Modo[]).map(opcion), defecto: 'igual' };
+    const [a, b] = this.marcador.games; return { titulo: '¿Cómo sigues?', opciones: (['apretar', a < b ? 'resto' : 'saque', 'guardar'] as Modo[]).map(opcion) };
   }
   /** Lo que toca la persona. Cierra la pausa al tiro. */
-  escoger(id: string) { if (!this.eleccion || this.salto || !this.eleccion.opciones.some((o) => o.id === id)) return; this.callado = 0; this.avanzar(id as Modo); this.eleccion = undefined; super.cortarPausa(CIERRA); }
+  escoger(id: string) { if (!this.eleccion || this.salto || !this.eleccion.opciones.some((o) => o.id === id)) return; this.avanzar(id as Modo); this.eleccion = undefined; super.cortarPausa(CIERRA); }
 
   /** Juega solo, punto a punto, hasta lo proximo que vale la pena. No toca nada hasta que baja la cortina. */
   private avanzar(modo: Modo) {
     const m = structuredClone(this.marcador), t = nuevoTramo(m, modo), M = MODOS[modo], ahora = chanceDesde(m, this.modelo), cambio = ahora - this.antesDe, impulso = entre(this.impulso * 0.3 + cambio / 0.15, -1, 1), stats: [Stats, Stats] = [nuevasStats(), nuevasStats()]; let caso: Caso | undefined, ultimo = 0;
-    while (!(caso = para(m, this.vivos)) && t.puntos < 400) {
+    const { van, sets } = this.momento, set = sets !== undefined && m.cerrados.length > sets ? m.cerrados.at(-1)! : undefined; if (set) t.vivo = { gane: set.games[0] > set.games[1], set: [...set.games] }; else if (van && (m.games[0] !== van[0] || m.games[1] !== van[1])) t.vivo = { gane: m.games[0] !== van[0] };
+    while (!(caso = para(m, this.vivos, this.puntos)) && t.puntos < 400) {
       const s = m.sacador, corre = t.puntos < 10 ? 1 : 0, p = entre((s ? this.modelo.b + M.suyo * corre : this.modelo.a + M.mio * corre) + impulso * EMPUJA * 0.88 ** t.puntos, 0.02, 0.98), g: Lado = this.azar() < p ? 0 : 1, quiebra = !m.tiebreak && cierraJuego(m, otro(s)); t.puntos++;
       this.contar(stats, s, g, quiebra); if (quiebra && g === s) { if (s) t.perdonados++; else t.salvados++; }
       const e = sumarPunto(m, g); if (e.game === undefined) continue;

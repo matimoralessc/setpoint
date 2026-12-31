@@ -9,7 +9,7 @@ import { incomodar, planDe, type Meta, type Propuesta } from './plan';
 /** El partido a medias. Se anota al empezar cada punto y apenas termina: si sales, te llaman o se cierra el juego, sigue donde iba, y un punto perdido no se juega de nuevo. */
 const CLAVE = 'setpoint-partido';
 /** Lo que Momentos lleva por su cuenta y que tiene que volver igual. */
-const SUYO = ['momento', 'gasto', 'impulso', 'historia', 'desde', 'ganados', 'eran', 'antesDe', 'callado', 'preguntas', 'solos', 'dichas'];
+const SUYO = ['momento', 'gasto', 'impulso', 'historia', 'desde', 'ganados', 'eran', 'antesDe', 'salvo', 'preguntas', 'solos', 'dichas'];
 /** A es lo que se sabia antes de entrar (chance, energia, modo). El plan se guarda por su nombre, porque trae funciones. */
 export interface Guardado<A = unknown> { de: string; a: A; plan?: Omit<Propuesta, 'plan'> & { id: string }; foto: NonNullable<Partido['foto']>; aire: [number, number]; dolor: [number, number]; recarga?: unknown; suyo?: Record<string, unknown>; meta?: { lleva: number; cumplida: boolean; medio: boolean; oido: object }; charla?: { van: number; dichos: string[] } }
 const como = <T>(x: T) => x as unknown as Record<string, unknown>;

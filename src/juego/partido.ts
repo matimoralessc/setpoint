@@ -16,7 +16,7 @@ export type Ayuda = 'baja' | 'media' | 'alta';
 export type Gesto = 'globo' | 'dejada' | 'cortado' | 'topspin';
 export const HUMANO = { plano: { rap: 1, ef: 120, estilo: 110, mar: 0 }, top: { rap: 0.85, ef: 350, estilo: 170, mar: 0.68 } };
 export interface Mando { x: number; y: number; correr: boolean; boton: boolean; gesto?: Gesto }
-export interface Ajustes { ayuda: Ayuda; nivel: Nivel; rapidez: number; carrera: number }
+export interface Ajustes { ayuda: Ayuda; nivel: Nivel; rapidez: number; carrera: number; /** Un nivel intermedio: 0 es facil, 1 medio y 2 dificil. Si viene, manda sobre nivel. Solo lo usa la Carrera. */ mano?: number }
 export type Nota = 'perfecto' | 'temprano' | 'justo' | 'bien' | 'tarde' | 'nada';
 export interface Medida { f: number; a: number; b: number; p: number; queda: number; fuerza: number; suelto: boolean }
 export const SOLTAR = 0.1;
@@ -83,16 +83,20 @@ export const NIVEL = {
   medio: { vel: 0.97, error: 0.72, ritmo: 0.92, saque: 0.84, reaccion: 0.21, margen: 1.05, aprende: 0.45, firme: 0.882 },
   dificil: { vel: 1.12, error: 0.46, ritmo: 1.12, saque: 1.02, reaccion: 0.07, margen: 0.6, aprende: 1, firme: 0.828 },
 };
+const ORDEN: Nivel[] = ['facil', 'medio', 'dificil'];
+/** Lo que vale una tabla por nivel en un punto entre dos niveles. */
+const entre = (n: Nivel | number, de: (k: Nivel) => number) => { if (typeof n === 'string') return de(n); const x = clamp(n, 0, 2), i = Math.min(1, Math.floor(x)), a = de(ORDEN[i]); return a + (de(ORDEN[i + 1]) - a) * (x - i); };
+const tablaNivel = (n: Nivel | number) => (typeof n === 'string' ? NIVEL[n] : (Object.fromEntries((Object.keys(NIVEL.medio) as (keyof typeof NIVEL.medio)[]).map((k) => [k, entre(n, (q) => NIVEL[q][k])])) as typeof NIVEL.medio));
 export const CLASE = { error: 0.03, vel: 0.003, reaccion: 0.02, ritmo: 0.0035, saque: 0.004, margen: 0.012 };
 export const LOCAL = 9;
 export const RAPIDO = { pasto: 9, dura: 7, arcilla: 1, suyo: 5, nivel: { facil: 0.25, medio: 1, dificil: 0.5 }, tope: 17, resto: 1.5, errores: [2.15, 0.7] };
-export function nivelRival(nivel: Nivel, id: string, sede?: string, sup?: Superficie) {
-  const n = NIVEL[nivel], q = clase(id), c0 = (q ? 12.5 * (1 - Math.exp(-(q - 66) / 6))  : 0) * (sup === 'arcilla' ? 0.8 : 1) + LOCAL * enCasa(id, sede), c = Math.min(Math.max(c0, RAPIDO.tope), c0 + (sup && q ? (RAPIDO[sup] + RAPIDO.suyo * enPiso(id, sup)) * RAPIDO.nivel[nivel] * (1 - 0.65 * suave(84, 89, q)) : 0)), k = (x: number) => Math.exp(x * c);
+export function nivelRival(nivel: Nivel | number, id: string, sede?: string, sup?: Superficie) {
+  const n = tablaNivel(nivel), q = clase(id), c0 = (q ? 12.5 * (1 - Math.exp(-(q - 66) / 6))  : 0) * (sup === 'arcilla' ? 0.8 : 1) + LOCAL * enCasa(id, sede), c = Math.min(Math.max(c0, RAPIDO.tope), c0 + (sup && q ? (RAPIDO[sup] + RAPIDO.suyo * enPiso(id, sup)) * entre(nivel, (k) => RAPIDO.nivel[k]) * (1 - 0.65 * suave(84, 89, q)) : 0)), k = (x: number) => Math.exp(x * c);
   return { ...n, firme: 1 - (1 - n.firme) * (0.25 + 1.75 * suave(87, 92, q)), error: n.error * k(-CLASE.error), vel: n.vel * k(CLASE.vel), reaccion: n.reaccion * k(-CLASE.reaccion), ritmo: n.ritmo * k(CLASE.ritmo), saque: n.saque * k(CLASE.saque), margen: n.margen * k(-CLASE.margen) };
 }
 const SALTO = { raya: 0.42, avanza: 2.3, dura: 0.22 };
 export const CANON = { piso: { pasto: 1, dura: 0.55, arcilla: 0.2 }, nivel: { facil: 0.4, medio: 1, dificil: 0.8 }, segundo: 0.45, rapidez: 0.25, bloqueo: 0.33, error: 1.5, define: 0.6 };
-export const canonero = (f: Ficha, sup: Superficie, nivel: Nivel) => Math.max(suave(0.03, 0.18, f.ace), 0.9 * suave(0.1, 0.95, nivelDe(f.id, 'saque'))) * CANON.piso[sup] * CANON.nivel[nivel];
+export const canonero = (f: Ficha, sup: Superficie, nivel: Nivel | number) => Math.max(suave(0.03, 0.18, f.ace), 0.9 * suave(0.1, 0.95, nivelDe(f.id, 'saque'))) * CANON.piso[sup] * entre(nivel, (k) => CANON.nivel[k]);
 const CUCHARA: Record<string, number> = { jugador16: 0.09 }, T_CUCHARA = 0.5;
 export const RELOJ = 25;
 const RABIA: Record<string, number> = { jugador16: 0.1, jugador5: 0.07, jugador4: 0.06, jugador15: 0.05, jugador18: 0.05, jugador9: 0.05, jugador21: 0.04, jugador24: 0.04, jugador3: 0.03, jugador17: 0.03, jugador7: 0.02, jugador12: 0.02 };
@@ -177,7 +181,7 @@ export class Partido {
   private gauss() { return Math.sqrt(-2 * Math.log(1 - this.azar())) * Math.cos(2 * Math.PI * this.azar()); }
   sede?: string;
   private nivs = new Map<string, typeof NIVEL.medio>();
-  private niv(j: Jugador) { if (this.j[0].auto && this.j[1].auto) return NIVEL[this.aj.nivel]; const k = j.f.id + this.aj.nivel; let n = this.nivs.get(k); if (!n) this.nivs.set(k, (n = nivelRival(this.aj.nivel, j.f.id, this.sede, this.sup))); return n; }
+  private niv(j: Jugador) { if (this.j[0].auto && this.j[1].auto) return NIVEL[this.aj.nivel]; const v = this.aj.mano ?? this.aj.nivel, k = j.f.id + v; let n = this.nivs.get(k); if (!n) this.nivs.set(k, (n = nivelRival(v, j.f.id, this.sede, this.sup))); return n; }
   private vmax(j: Jugador) { return (0.9 + 0.1 * j.aliento) * (4.7 + j.f.estilo.piernas * 1.5) * (1 + 0.03 * enPiso(j.f.id, this.sup)) * (1 - 0.15 * (this.dolor?.[this.j.indexOf(j)] ?? 0)) * (j.auto ? this.niv(j).vel : 1) * this.aj.carrera; }
 
   protected lugares() {
@@ -325,7 +329,7 @@ export class Partido {
       ax = clamp(2 + this.mando.x * this.campo(0) * sx * 1.55, 0.45, 3.6); az = this.mando.y * 0.4;
     }
     const arma = js.f.armas.includes('saque') && !seg && fuerza > 0.75 && calidad === 1 ? VENTAJA.saque : undefined;
-    this.pesa = js.auto && !this.j[0].auto ? canonero(js.f, this.sup, this.aj.nivel) * (seg ? CANON.segundo : 1) : 0;
+    this.pesa = js.auto && !this.j[0].auto ? canonero(js.f, this.sup, this.aj.mano ?? this.aj.nivel) * (seg ? CANON.segundo : 1) : 0;
     const n = this.niv(js), ritmo = (js.auto ? n.saque * PELOTEO.saque * (1 + CANON.rapidez * this.pesa) : 1) * this.aj.rapidez * (arma?.rapidez ?? 1);
     const top = (0.96 + 0.04 * js.aliento) * 30 + 27 * (0.35 + 0.65 * suave(0.04, 0.14, js.f.ace)), S = SAQUES[tipo], mano = js.f.zurdo ? -1 : 1, suave2 = tipo === 'plano' && fuerza <= 0.6, rap = (30 + (top - 30) * fuerza) * ritmo * S.rap * (azul ? 1.06 : 1);
     const pedido: Pedido = { x: sx * ax, z: cr * (LINEA_SAQUE - 0.85 + az), rapidez: rap, efecto: suave2 ? 230 : S.efecto, margen: S.margen }, curva: Curva = { lado: S.lado * mano, riel: S.riel * mano };

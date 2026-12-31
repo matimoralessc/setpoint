@@ -72,6 +72,8 @@ const AJUSTES: [titulo: string, icono: Icono, lista: Op[]][] = [
   ['Sonido', 'sonido', [['sonido', 'Sonido', SI], ['juez', 'Voz del juez', SI], ['quejidos', 'Quejidos al pegar', SI], ['presenta', 'Presentación del partido', SI]]],
 ];
 const MAQ: Op = ['nivel', 'Pelotas de la máquina', [['facil', 'Lentas'], ['medio', 'Medias'], ['dificil', 'Rápidas']]];
+/** En la Carrera la dificultad se acomoda sola a como juegas: lo que se elige es si te deja ganar un poco mas o un poco menos. */
+const MEDIDA: Op = ['nivel', 'Dificultad', [['facil', 'Suave', 'Ganas un poco más'], ['medio', 'A tu medida', 'Se acomoda a cómo juegas'], ['dificil', 'Exigente', 'Cuesta más']]];
 const NOTA: Record<Nota, string> = { perfecto: 'Perfecto', temprano: 'Temprano', justo: 'Muy bien', bien: 'Bien', tarde: 'Tarde', nada: 'Mantén la pelota' };
 const MENOS = ['Dobles faltas', 'Errores no forzados'], CLAVE = ['Aces', 'Dobles faltas', 'Primer saque adentro', 'Winners', 'Errores no forzados', 'Quiebres', 'Puntos ganados'];
 const CLARO: Record<string, string> = { 'Puntos cortos, hasta 4 golpes': 'Puntos de hasta 4 golpes', 'Puntos medios, de 5 a 8': 'Puntos de 5 a 8 golpes', 'Puntos largos, 9 o más': 'Puntos de 9 o más' };
@@ -184,7 +186,7 @@ export class UI {
     this.pintarGira(e, () => this.barrer(() => this.partir(carrera)));
   }
   private partir(carrera: boolean) {
-    const m = $('menu'), L = MENU.filter(([k]) => k === 'formato' || k === 'nivel'), hay = !!cargarTemporada(carrera); this.gira = undefined; this.elige ||= this.o.yo;
+    const m = $('menu'), L = MENU.filter(([k]) => k === 'formato' || k === 'nivel').map((x) => (carrera && x[0] === 'nivel' ? MEDIDA : x)), hay = !!cargarTemporada(carrera); this.gira = undefined; this.elige ||= this.o.yo;
     pintarPartir(m, { carrera, hay, quien: this.elige, paises: PAIS, fichas: this.fichas(L), bandera, cara, volver: () => this.barrer(() => (hay ? this.temporada(carrera) : this.inicio()), true), elegir: (id) => { this.elige = id; this.partir(carrera); },
       empezar: (id) => this.barrer(() => { const f = formato(this.o); apartar(carrera); guardarTemporada(crear(id, f.games, f.sets, carrera)); this.temporada(carrera); }) });
     this.atar(m, L, () => this.partir(carrera));
@@ -194,7 +196,7 @@ export class UI {
 
   private secciones(practica: boolean, menu: boolean) {
     const fuera = (k: string) => (practica && /repe|viento|revision/.test(k)) || (!menu && k === 'viento');
-    return AJUSTES.filter(([t]) => (t !== 'Sonido' || this.haySonido) && (!this.red || !/Juego|Velocidad/.test(t))).map(([t, i, l]): (typeof AJUSTES)[number] => [t, i, l.filter((x) => !fuera(x[0])).map((x) => (practica && x[0] === 'nivel' ? MAQ : x))]);
+    return AJUSTES.filter(([t]) => (t !== 'Sonido' || this.haySonido) && (!this.red || !/Juego|Velocidad/.test(t))).map(([t, i, l]): (typeof AJUSTES)[number] => [t, i, l.filter((x) => !fuera(x[0])).map((x) => (x[0] !== 'nivel' ? x : practica ? MAQ : this.gira?.c ? MEDIDA : x))]);
   }
   private ajustes(raiz: HTMLElement, sale: () => void, practica = false) {
     const menu = raiz.id === 'menu', s = this.secciones(practica, menu), n = s.length + +menu; this.seccion = Math.min(this.seccion, n - 1);
