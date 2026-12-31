@@ -8,32 +8,32 @@ import { CORTO, nombreDe } from './nombres';
 export type Arma = 'driveCruzado' | 'driveInvertido' | 'revesParalelo' | 'definir' | 'saque' | 'dejada' | 'red' | 'cortado';
 export const ARMA: Record<Arma, string> = { driveCruzado: 'Drive cruzado', driveInvertido: 'Drive invertido', revesParalelo: 'Revés paralelo', definir: 'Definir adentro', saque: 'Saque', dejada: 'Dejada', red: 'Volea', cortado: 'Cortado' };
 export const DESLIZA: Record<string, number> = { jugador3: 1, jugador1: 1, jugador2: 0.9, jugador13: 0.85, jugador5: 0.6, jugador17: 0.6, jugador10: 0.5, jugador4: 0.5, matias: 0.8, jugador12: 0.5, jugador6: 0.5, jugador18: 0.4, jugador24: 0.4, jugador22: 0.4, jugador19: 0.4, jugador20: 0.4 };
-export interface Juego { lazo?: number; invierte?: number; reves?: number; atras?: number; saqueRed?: number; sube?: number; alto?: number; angulo?: number; paralelo?: number; centro?: number; contrapie?: number; dejada?: number; globo?: number }
+export interface Juego { lazo?: number; invierte?: number; reves?: number; atras?: number; saqueRed?: number; sube?: number; alto?: number; angulo?: number; paralelo?: number; centro?: number; contrapie?: number; dejada?: number; globo?: number; tipos?: [number, number, number]; abierto?: number; bravo?: number; corta?: number; segundos?: number }
 export const JUEGO: Record<string, Juego> = {
-  jugador10: { lazo: 0.8, invierte: 0.9, reves: 1, atras: 1.8, alto: 2.4, angulo: 1.4 },
-  jugador11: { invierte: 0.7, reves: 0.3, atras: -0.4, saqueRed: 0.22, sube: 0.2, paralelo: 1.2, contrapie: 1.3 },
-  jugador3: { atras: -0.1, dejada: 1.4, paralelo: 1.4, centro: 1.2, angulo: 1.2, globo: 1.4 },
-  jugador1: { lazo: 0.2, invierte: 0.7, atras: 0.6, saqueRed: 0.1, sube: 0.15, dejada: 1.7 },
-  jugador2: { atras: 0.2, paralelo: 1.3, alto: 0.5 },
-  jugador5: { atras: 2.8, centro: 1.9, alto: 0.6, sube: -0.1 },
-  jugador4: { atras: 1.6, centro: 1.4, sube: -0.05 },
-  jugador6: { invierte: 0.4, atras: 1.6, alto: 1.4, dejada: 1.7 },
-  jugador7: { lazo: 0.15, invierte: 0.7, saqueRed: 0.14, sube: 0.12 },
-  jugador8: { invierte: 0.5, atras: 0.2, alto: 0.6 },
-  jugador9: { invierte: 0.9, saqueRed: 0.12, sube: 0.18, atras: 0.8 },
-  jugador12: { invierte: 0.8, contrapie: 1.3, alto: 0.7 },
-  jugador13: { atras: -0.4, sube: 0.12, contrapie: 1.4, alto: 0.6 },
-  jugador14: { invierte: 0.6, atras: 0.8, alto: 0.4, sube: -0.1 },
-  jugador15: { invierte: 1, atras: 0.8, alto: 0.7 },
-  jugador16: { saqueRed: 0.12, dejada: 1.8, angulo: 1.3 },
-  jugador17: { atras: 0.3, globo: 2, dejada: 1.4, centro: 1.3 },
-  jugador18: { atras: -0.5, angulo: 2, contrapie: 1.8, dejada: 1.5 },
-  jugador19: { invierte: 1, reves: 0.6, atras: 1.6, alto: 1.9 },
-  jugador20: { lazo: 0.12, invierte: 0.6, atras: 2, alto: 1.5, paralelo: 1.4 },
-  jugador21: { atras: 1.2, paralelo: 1.7, invierte: 0.2 },
-  jugador22: { dejada: 1.9, saqueRed: 0.08, angulo: 1.4 },
-  jugador23: { invierte: 0.5, atras: 0.5, saqueRed: 0.06 },
-  jugador24: { invierte: 0.9, reves: 0.5, atras: 1.2, alto: 1.6 },
+  jugador10: { lazo: 0.8, invierte: 0.9, reves: 1, atras: 1.8, alto: 2.4, angulo: 1.4, tipos: [0.15, 0.65, 0.2], bravo: -0.08, saqueRed: 0.03, sube: 0.06, segundos: 0.19 },
+  jugador11: { invierte: 0.7, reves: 0.3, atras: -0.4, saqueRed: 0.32, sube: 0.6, paralelo: 1.2, contrapie: 1.3, tipos: [0.45, 0.42, 0.13], abierto: 1.3, corta: 1.6, segundos: 0.28 },
+  jugador3: { atras: -0.1, dejada: 1.4, paralelo: 1.4, centro: 1.2, angulo: 1.2, globo: 1.4, tipos: [0.52, 0.36, 0.12], abierto: 1.15, saqueRed: 0.03, sube: -0.03, segundos: 0.31 },
+  jugador1: { lazo: 0.2, invierte: 0.7, atras: 0.6, saqueRed: 0.12, sube: -0.03, dejada: 2.8, tipos: [0.42, 0.18, 0.4], abierto: 1.2, corta: 1.6, segundos: 0.32 },
+  jugador2: { atras: 0.2, paralelo: 1.3, alto: 0.5, tipos: [0.68, 0.22, 0.1], abierto: 0.8, sube: 0.05, segundos: 0.32 },
+  jugador5: { atras: 2.8, centro: 1.9, alto: 0.6, tipos: [0.72, 0.24, 0.04], abierto: 0.8, bravo: 0.1, segundos: 0.34 },
+  jugador4: { atras: 1.6, centro: 1.4, tipos: [0.8, 0.14, 0.06], abierto: 0.5, sube: 0.12, segundos: 0.05 },
+  jugador6: { invierte: 0.4, atras: 1.6, alto: 1.4, dejada: 2.8, tipos: [0.38, 0.24, 0.38], abierto: 1.2, corta: 1.5, segundos: 0.27 },
+  jugador7: { lazo: 0.15, invierte: 0.7, saqueRed: 0.28, sube: 0.8, tipos: [0.55, 0.33, 0.12], abierto: 1.7, bravo: 0.14, segundos: 0.18 },
+  jugador8: { invierte: 0.5, atras: 0.2, alto: 0.6, tipos: [0.73, 0.2, 0.07], abierto: 0.5, sube: 0.22, segundos: 0.16 },
+  jugador9: { invierte: 0.9, saqueRed: 0.2, sube: 0.8, atras: 0.8, tipos: [0.52, 0.14, 0.34], abierto: 1.2, segundos: 0.33 },
+  jugador12: { invierte: 0.8, contrapie: 1.3, alto: 0.7, tipos: [0.72, 0.18, 0.1], bravo: 0.06, sube: 0.65, segundos: 0.24 },
+  jugador13: { atras: -0.4, sube: -0.33, contrapie: 1.4, alto: 0.6, tipos: [0.4, 0.5, 0.1], abierto: 1.2, saqueRed: 0.05, segundos: 0.34 },
+  jugador14: { invierte: 0.6, atras: 0.8, alto: 0.4, tipos: [0.76, 0.16, 0.08], abierto: 0.6, sube: 0.06, segundos: 0.3 },
+  jugador15: { invierte: 1, atras: 0.8, alto: 0.7, tipos: [0.5, 0.2, 0.3], sube: 0.4, segundos: 0.33 },
+  jugador16: { saqueRed: 0.14, dejada: 2.2, angulo: 1.3, tipos: [0.72, 0.25, 0.03], abierto: 0.6, bravo: 0.2, corta: 1.7, segundos: 0.09 },
+  jugador17: { atras: 0.3, globo: 2, dejada: 1.4, centro: 1.3, tipos: [0.5, 0.45, 0.05], bravo: -0.12, saqueRed: 0.04, sube: -0.26, segundos: 0.34 },
+  jugador18: { atras: -0.5, angulo: 2, contrapie: 1.8, dejada: 1.7, tipos: [0.2, 0.7, 0.1], abierto: 2.2, corta: 1.6, saqueRed: 0.05, sube: -0.21, segundos: 0.38 },
+  jugador19: { invierte: 1, reves: 0.6, atras: 1.6, alto: 1.9, tipos: [0.35, 0.2, 0.45], bravo: -0.06, sube: -0.07, segundos: 0.31 },
+  jugador20: { lazo: 0.12, invierte: 0.35, atras: 2, alto: 1.5, paralelo: 1.4, tipos: [0.42, 0.14, 0.44], abierto: 1.2, segundos: 0.3 },
+  jugador21: { atras: 1.2, paralelo: 1.7, invierte: -0.15, tipos: [0.5, 0.16, 0.34], sube: 0.07, segundos: 0.42 },
+  jugador22: { dejada: 2, saqueRed: 0.09, angulo: 1.4, tipos: [0.35, 0.55, 0.1], abierto: 2, corta: 1.6, sube: -0.14, segundos: 0.23 },
+  jugador23: { invierte: 0.5, atras: 0.5, saqueRed: 0.07, tipos: [0.8, 0.12, 0.08], abierto: 0.65, bravo: 0.12, sube: 0.6, segundos: 0.14 },
+  jugador24: { invierte: 0.9, reves: 0.5, atras: 1.2, alto: 1.6, tipos: [0.3, 0.25, 0.45], bravo: -0.1, sube: -0.12, segundos: 0.31 },
   matias: { invierte: 0.4, sube: 0.1 },
 };
 export interface Ficha extends Aspecto {
@@ -152,7 +152,7 @@ const ROPA: Record<string, Partial<Aspecto>> = {
 };
 export const INSCRITOS: Ficha[] = FILAS.map((f, i) => {
   const [id, nombre, pais, zurdo, reves, cm, , ace, df, p1, g1, g2, , arcilla, , , ar] = f, r = rasgos(id, cara(id))!, n = notas(f), u = (x: number, a: number, k: number) => Math.min(1, Math.max(0.15, a + (x - 60) * k)), tela = TELAS[(i * 5) % 8], osc = i % 3 ? '#1b2233' : B;
-  JUEGO[id] = { ...(ar.includes('T') ? { dejada: 1.6, angulo: 1.3 } : {}), ...(ar.includes('V') ? { saqueRed: 0.1, sube: 0.12 } : {}), ...(ar.includes('D') ? { invierte: 0.7 } : {}), ...(arcilla > 4 ? { atras: 1.3, alto: 1.4 } : {}) };
+  JUEGO[id] = { ...(zurdo ? { tipos: [0.32, 0.55, 0.13], abierto: 1.5 } : ar.includes('S') ? { tipos: [0.76, 0.17, 0.07], abierto: 0.7, bravo: 0.08 } : arcilla > 4 ? { tipos: [0.4, 0.2, 0.4], bravo: -0.06 } : {}), ...(ar.includes('T') ? { dejada: 1.6, angulo: 1.3, corta: 1.5 } : {}), ...(ar.includes('V') ? { saqueRed: 0.1, sube: 0.12 } : {}), ...(ar.includes('D') ? { invierte: 0.7 } : {}), ...(arcilla > 4 ? { atras: 1.3, alto: 1.4 } : {}) };
   const x = j([id, nombre, pais, zurdo, reves, cm, 0, ace, df, p1, g1, g2], [u(Math.max(n.derecha, n.saque), 0.52, 0.0125), Math.min(0.9, 0.58 + Math.max(0, arcilla) * 0.02), u((n.reves + n.resto) / 2, 0.52, 0.012), u(n.volea, 0.25, 0.018), u(n.slice, 0.15, 0.012), u(n.piernas, 0.55, 0.012)], [...ar].map((k) => DE_ARMA[k]),
     { piel: tono(r.piel), pelo: r.pelo, peinado: 'medio', cara: r.cara, camiseta: tela, camiseta2: osc === B ? '#1b2233' : B, short: osc, diseno: i % 5, munequera: B, zapatilla2: tela, raqueta: TELAS[(i * 3 + 1) % 8], ...(r.cabeza === 'g' || r.cabeza === 'a' ? { gorro: B, gorroAtras: r.cabeza === 'a' } : r.cabeza === 'v' ? { vincha: B } : {}), ...ROPA[id] });
   return x;
