@@ -63,7 +63,7 @@ const TE_DA: [keyof typeof RAYA, string][] = [['entrenador', '+1 punto en cada e
 const CRUZA: Record<keyof typeof RAYA, [string, string]> = {
   entrenador: ['Tu entrenador ya confía en ti. Ganas +1 punto en cada entrenamiento.', 'Tu entrenador ya no confía tanto en ti. Pierdes el +1 punto en cada entrenamiento.'],
   casa: ['En tu casa están contigo. Ganas +3 de energía cada semana.', 'En tu casa te sienten lejos. Pierdes el +3 de energía cada semana.'],
-  agente: ['Tu agente ya se la juega por ti. Los auspicios nuevos pagan 10 % más.', 'Tu agente ya no se la juega por ti. Los auspicios nuevos ya no traen el 10 % extra.'],
+  agente: ['Tu representante ya se la juega por ti. Los auspicios nuevos pagan 10 % más.', 'Tu representante ya no se la juega por ti. Los auspicios nuevos ya no traen el 10 % extra.'],
   amigo: ['# ya es tu amigo de verdad. Ahora perder te duele la mitad.', '# se está alejando. Perder te vuelve a doler entero.'],
   hinchas: ['Los hinchas ya son tuyos. Te empujan en los puntos grandes.', 'Los hinchas se enfriaron. Ya no te empujan en los puntos grandes.'],
 };
