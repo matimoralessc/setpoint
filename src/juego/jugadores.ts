@@ -149,6 +149,12 @@ const ROPA: Record<string, Partial<Aspecto>> = {
   jugador79: { pelo: '#b48c56', camiseta: '#1f1f22', camiseta2: '#5a5a60', cuello: '#1f1f22', diseno: 17, short: B, disenoShort: 1, zapatilla: '#2a2a2e', zapatilla2: '#e4e4e2', calceta: '#1d1d20', calceta2: '#1d1d20', munequera: '', munequera2: '', gorro: B, peinado: 'rizado', vincha: undefined },
   jugador80: { pelo: '#6b4a32', camiseta: B, camiseta2: B, cuello: B, diseno: 17, short: B, disenoShort: 1, zapatilla2: '#dcdcda', calceta2: B, munequera: '', munequera2: '', peinado: 'corto', gorro: undefined, vincha: undefined },
   jugador81: { pelo: '#1d1816', camiseta: B, camiseta2: '#1d1d20', cuello: B, diseno: 17, short: '#a9cc9c', disenoShort: 1, zapatilla2: '#dcdcda', calceta2: B, munequera: '#1d1d20', munequera2: '#1d1d20', gorro: B, peinado: 'rizado', vincha: undefined },
+  jugador82: { pelo: '#b08a55', camiseta: B, diseno: 17, short: B, disenoShort: 1, zapatilla2: '#dcdcda', calceta2: B, munequera: B, munequera2: '', vincha: B, nudo: true, peinado: 'rizado', gorro: undefined },
+  jugador83: { pelo: '#3a2c26', camiseta: '#f0c3ca', camiseta2: B, cuello: B, diseno: 17, short: B, disenoShort: 1, zapatilla2: '#dcdcda', calceta2: B, munequera: B, munequera2: '', vincha: B, nudo: true, peinado: 'corto', gorro: undefined },
+  jugador84: { pelo: '#8a6a48', camiseta: '#1b1b1e', diseno: 17, short: '#1b1b1e', disenoShort: 1, zapatilla2: '#dcdcda', calceta2: B, munequera: B, munequera2: '', peinado: 'corto', gorro: undefined, vincha: undefined },
+  jugador85: { pelo: '#4a3a2e', camiseta: B, diseno: 17, short: '#1c1c1f', disenoShort: 1, zapatilla: '#66727f', zapatilla2: '#c6ec34', calceta2: B, munequera: B, munequera2: B, peinado: 'corto', gorro: undefined, vincha: undefined },
+  jugador86: { pelo: '#4c3d30', camiseta: '#26262a', diseno: 17, short: '#c8f53a', short2: '#26402f', disenoShort: 1, zapatilla2: '#dcdcda', calceta2: B, munequera: '', munequera2: B, vincha: '#1f1e24', nudo: true, peinado: 'rizado', gorro: undefined },
+  jugador87: { pelo: '#6a5238', camiseta: '#222a52', diseno: 17, short: '#222a52', disenoShort: 1, zapatilla2: '#dcdcda', calceta2: B, munequera: '', munequera2: '', peinado: 'rizado', gorro: undefined, vincha: undefined },
 };
 export const INSCRITOS: Ficha[] = FILAS.map((f, i) => {
   const [id, nombre, pais, zurdo, reves, cm, , ace, df, p1, g1, g2, , arcilla, , , ar] = f, r = rasgos(id, cara(id))!, n = notas(f), u = (x: number, a: number, k: number) => Math.min(1, Math.max(0.15, a + (x - 60) * k)), tela = TELAS[(i * 5) % 8], osc = i % 3 ? '#1b2233' : B;
