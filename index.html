@@ -22,9 +22,10 @@ body:not(.casa) #afiche{opacity:0;visibility:hidden;transition:opacity .16s,visi
 #portal{inset:0;z-index:5;cursor:pointer;touch-action:manipulation}#portal>*{position:absolute;left:max(calc(8*var(--h)),calc(env(safe-area-inset-left,0px) + 3*var(--h)))}
 #portal h1{margin:0;top:calc(27*var(--h));width:min(calc(92*var(--h)),calc(100vw - 86*var(--h)))}#portal h1 img{display:block;width:100%;height:auto;transform-origin:0 0}
 #portal i{top:calc(60*var(--h));width:min(calc(62*var(--h)),calc(100vw - 100*var(--h)));height:calc(1*var(--h));border-radius:9px;background:#ffffff2b;overflow:hidden;transition:opacity .2s}#portal i:before{content:'';position:absolute;inset:0;border-radius:9px;background:#ddf247;transform-origin:0 50%;transform:scaleX(var(--sube));transition:transform .9s cubic-bezier(.3,.7,.3,1)}
+#portal i:after{content:'';position:absolute;inset:0;width:30%;background:linear-gradient(90deg,#fff0,#fffc,#fff0);animation:brillo 1.3s linear infinite}@keyframes brillo{from{transform:translateX(-110%)}to{transform:translateX(340%)}}
 #portal p{margin:0;top:calc(58*var(--h));color:#fff;font:600 calc(6.6*var(--h))/1.1 'Barlow Condensed',sans-serif;opacity:0}#portal.pronta p{opacity:1;animation:late 1.5s ease-in-out infinite alternate}#portal.pronta i{opacity:0}#portal.fallo p{opacity:1;max-width:calc(78*var(--h));font-size:calc(5.4*var(--h));animation:none}#portal.fallo i{display:none}#portal.sale{pointer-events:none}#portal.sale p,#portal.sale i{opacity:0;transition:none}
 @keyframes late{from{opacity:1}to{opacity:.42}}
-@media (prefers-reduced-motion:reduce){#afiche *,#portal *,#portal.pronta p{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){#afiche *,#portal *,#portal.pronta p{animation:none!important;transition:none!important}#portal i:after{display:none}}
 </style>
 </head>
 <body class="casa cargando"><canvas id="lienzo"></canvas>

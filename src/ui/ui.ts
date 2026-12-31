@@ -35,17 +35,17 @@ import { retratar } from './emblemas';
 import { ICONO, type Icono } from './iconos';
 import { pintarLinea, type EstadoLinea } from './linea';
 import { Paso } from './paso';
+import { programar } from './avisos';
+import { recuerda, ultimo, type Modo } from '../juego/ultimo';
+import { enApp, permiso, respaldar, SERVIDOR } from '../nativo';
 
 export type Camara = 'tv' | 'cerca' | 'alta';
-export interface Opciones { yo: string; rival: string; sup: Superficie; luz: Luz | 'auto'; nivel: Nivel; formato: string; ayuda: Ayuda; camara: Camara; ritmo: number; rapidez: number; carrera: number; calidad: string; fps: boolean; ejercicio: Ejercicio; repe: string; revision: string; viento: string; ropa: string; raqueta: string; tam: string; medidor: boolean; sonido: boolean; quejidos: boolean; presenta: boolean; juez: boolean; publico: boolean }
-const BASE: Opciones = { yo: 'matias', rival: 'jugador1', sup: 'arcilla', luz: 'auto', nivel: 'medio', formato: '4x1', ayuda: 'media', camara: 'tv', ritmo: 0.9, rapidez: 1, carrera: 1, calidad: 'auto', fps: false, ejercicio: 'drive', repe: 'auto', revision: 'pedir', viento: 'no', ropa: 'propia', raqueta: 'propia', tam: 'medio', medidor: true, sonido: true, quejidos: true, presenta: true, juez: true, publico: true };
+export interface Opciones { yo: string; rival: string; sup: Superficie; luz: Luz | 'auto'; nivel: Nivel; formato: string; ayuda: Ayuda; camara: Camara; ritmo: number; rapidez: number; carrera: number; calidad: string; fps: boolean; ejercicio: Ejercicio; repe: string; revision: string; viento: string; ropa: string; raqueta: string; tam: string; medidor: boolean; sonido: boolean; quejidos: boolean; presenta: boolean; juez: boolean; publico: boolean; avisos: string }
+const BASE: Opciones = { yo: 'matias', rival: 'jugador1', sup: 'arcilla', luz: 'auto', nivel: 'medio', formato: '4x1', ayuda: 'media', camara: 'tv', ritmo: 0.9, rapidez: 1, carrera: 1, calidad: 'auto', fps: false, ejercicio: 'drive', repe: 'auto', revision: 'pedir', viento: 'no', ropa: 'propia', raqueta: 'propia', tam: 'medio', medidor: true, sonido: true, quejidos: true, presenta: true, juez: true, publico: true, avisos: 'pregunta' };
 export const formato = (o: Opciones): Formato => { const [g, s] = o.formato.split('x').map(Number); return { games: g, sets: s }; };
 const LL = 'setpoint-opciones';
 export function cargar(): Opciones { try { const g = JSON.parse(localStorage.getItem(LL) ?? '{}'); const o = { ...BASE }; for (const k in BASE) if (typeof g[k] === typeof (BASE as never)[k]) (o as Record<string, unknown>)[k] = g[k]; return o; } catch { return { ...BASE }; } }
 const guardar = (o: Opciones) => { try { localStorage.setItem(LL, JSON.stringify(o)); } catch { } };
-
-type Modo = 'rapido' | 'temporada' | 'carrera' | 'torneo'; const ULTIMO = 'setpoint-ultimo';
-const ultimo = (): Modo | undefined => { try { const u = localStorage.getItem(ULTIMO); return u && /^(rapido|temporada|carrera|torneo)$/.test(u) ? (u as Modo) : undefined; } catch { return undefined; } }, recuerda = (m: Modo) => { try { localStorage.setItem(ULTIMO, m); } catch { } };
 
 type Valor = string | number | boolean;
 type Op = [clave: keyof Opciones, titulo: string, ops: [valor: Valor, nombre: string, detalle?: string][]];
@@ -79,7 +79,7 @@ const AJUSTES: [titulo: string, icono: Icono, lista: Op[]][] = [
     ['publico', 'Público en la tribuna', SI],
     ['fps', 'Mostrar la fluidez (fps)', SI],
   ]],
-  ['Sonido', 'sonido', [['sonido', 'Sonido', SI], ['juez', 'Voz del juez', SI], ['quejidos', 'Quejidos al pegar', SI], ['presenta', 'Presentación del partido', SI]]],
+  [enApp ? 'Sonido y avisos' : 'Sonido', 'sonido', [['sonido', 'Sonido', SI], ['juez', 'Voz del juez', SI], ['quejidos', 'Quejidos al pegar', SI], ['presenta', 'Presentación y celebración', SI], ...(enApp ? [['avisos', 'Avisarte cuando te toque jugar', [['si', 'Sí'], ['no', 'No']]] as Op] : [])]],
 ];
 const MAQ: Op = ['nivel', 'Pelotas de la máquina', [['facil', 'Lentas'], ['medio', 'Medias'], ['dificil', 'Rápidas']]];
 /** En la Carrera la dificultad se acomoda sola a como juegas: lo que se elige es si te deja ganar un poco mas o un poco menos. */
@@ -126,7 +126,11 @@ export class UI {
   }
   private medida() { document.body.style.setProperty('--k', `${{ chico: 0.66, medio: 0.82, grande: 1 }[this.o.tam] ?? 0.82}`); }
   private lugar() { const u = $('ui'), rem = parseFloat(getComputedStyle(document.documentElement).fontSize), r = Math.ceil($('marc').getBoundingClientRect().right + rem), p = $('bpausa').getBoundingClientRect(); if (!p.width) return; const poco = innerWidth - 2 * r < 25 * rem; u.style.setProperty('--lado', `${r}px`); u.style.setProperty('--otro', `${poco ? Math.ceil(innerWidth - p.left + rem) : r}px`); u.classList.toggle('angosto', poco); }
-  private poner(k: keyof Opciones, v: Valor) { (this.o as unknown as Record<string, Valor>)[k] = v; guardar(this.o); this.medida(); this.alCambiar(); }
+  private poner(k: keyof Opciones, v: Valor) {
+    (this.o as unknown as Record<string, Valor>)[k] = v; guardar(this.o); if (k !== 'avisos') { this.medida(); this.alCambiar(); return; }
+    // El telefono puede decir que no: ahi el ajuste vuelve solo a No y dice donde se cambia
+    void (async () => { if (v === 'si' && !(await permiso())) { this.o.avisos = 'no'; guardar(this.o); const b = document.querySelector<HTMLElement>('[data-k=avisos][data-i="1"]'), t = b?.closest('.op')?.querySelector('span'); b?.parentElement!.querySelectorAll('button').forEach((q) => q.setAttribute('aria-pressed', `${q === b}`)); if (t) t.textContent = 'Primero actívalos en los ajustes del teléfono'; } this.anotado(); })();
+  }
 
   private fichas(lista: Op[], antes = '') { return `<div class="campos">${antes}${lista.map(([k, t, ops]) => { const n = (ops.find((x) => x[0] === this.o[k]) ?? ops[0])[1]; return `<button class="giro" data-k="${k}" aria-haspopup="listbox" aria-label="${t}: ${n}. Toca para cambiar"><span>${t}</span><b>${n}</b>${ICONO.abre}</button>`; }).join('')}</div>`; }
   private atar(raiz: HTMLElement, lista: Op[], tras: () => void) {
@@ -155,18 +159,21 @@ export class UI {
   inicio() {
     this.casa = true; this.sitio = 'inicio'; this.vista = 'duo'; this.gira = undefined; this.mirando = false; const m = $('menu'), o = this.o, e = cargarTemporada(), ca = cargarTemporada(true), su = cargarTorneo(), copa = cargarCopa(); this.mostrar('menu'); this.primerPlano(false); document.body.classList.add('casa');
     const nombre = (k: Op) => k[2].find((x) => x[0] === o[k[0]])?.[1] ?? '', va1 = ca && mio(ca), semana = (x: Temporada) => (x.fin ? `Terminó ${x.ano - 1}` : `Semana ${torneo(x).sem}`), torn = !su ? (copa ? comoVaCopa(copa) : 'Slams y Davis') : miPartida(su) ? rondaDe(su).replace(' de final', '') : su.cuadro!.at(-1)![0].g === su.yo ? 'Campeón' : 'Quedaste fuera';
-    const rank = va1 ? (va1.puntos ? `Vas ${mil(va1.puesto)}` : 'Sin ranking') : 'Elige jugador', M: Record<Modo, { id: string; t: string; d: string; img: string; sigue?: [string, string, string?] }> = {
-      rapido: { id: 'ijug', t: 'Partido rápido', d: `Contra ${nom(o.rival)}`, img: D_RAPIDO },
+    const rank = va1 ? (va1.puntos ? `Vas ${mil(va1.puesto)}` : 'Sin ranking') : 'Elige jugador', M: Record<Modo, { id: string; t: string; c?: string; d: string; img: string; sigue?: [string, string, string?] }> = {
+      rapido: { id: 'ijug', t: 'Partido rápido', c: 'Partido', d: `Contra ${nom(o.rival)}`, img: D_RAPIDO },
       temporada: { id: 'item', t: 'Temporada', d: e ? semana(e) : 'Todo el año', img: D_TEMPORADA, sigue: e && !e.fin ? ['Seguir temporada', `${nom(e.yo)}, ${comoVa(e)}`] : undefined },
       carrera: { id: 'icar', t: 'Carrera', d: rank, img: D_CARRERA, sigue: ca && !ca.fin ? ['Seguir carrera', `${nom(ca.yo)}, ${semana(ca).toLowerCase()}`, va1!.puntos ? `${rank} del mundo` : rank] : undefined },
       torneo: { id: 'itor', t: 'Torneo', d: torn, img: D_TORNEO, sigue: su && miPartida(su) ? ['Seguir torneo', comoVa(su)] : undefined } };
     const orden: Modo[] = ['temporada', 'carrera', 'torneo', 'rapido'], u = ultimo() ?? (ca ? 'carrera' : e ? 'temporada' : 'rapido'), g = M[u].sigue ? u : 'rapido', G = M[g], [titulo, dice, mas] = G.sigue ?? [G.t, `${nom(o.yo)} contra ${nom(o.rival)}`, [nombre(MENU[0]), nombre(MENU[3]).toLowerCase()].filter(Boolean).join(', ')], pil = (id: string, i: Icono, t: string) => `<button id="${id}" class="pl"><i>${ICONO[i]}</i>${t}</button>`;
-    m.className = 'ini'; m.innerHTML = `<h1><img src="${LOGO}" alt="SetPoint" width="1200" height="248"></h1><nav><button id="${G.id}" class="gordo"><span><strong${titulo.length > 14 ? ' class="extenso"' : ''}>${titulo}</strong><b>${dice}</b>${mas ? `<b>${mas}</b>` : ''}</span><img alt="" src="${G.img}"><i>${ICONO.jugar}</i></button><div class="modos">${orden.filter((k) => k !== g).map((k) => `<button id="${M[k].id}" class="modo"><img alt="" src="${M[k].img}"><strong>${M[k].t}</strong><span>${M[k].d}</span></button>`).join('')}</div><div class="links">${pil('ipra', 'practica', 'Práctica')}${pil('ijus', 'jugadores', 'Jugadores')}${pil('icon', 'ajustes', 'Ajustes')}${pil('ilin', 'red', 'En línea')}</div></nav>`;
-    setTimeout(() => void retratar(), 900);
+    m.className = 'ini'; m.innerHTML = `<h1><img src="${LOGO}" alt="SetPoint" width="1200" height="248"></h1><nav><button id="${G.id}" class="gordo"><span><strong${titulo.length > 14 ? ' class="extenso"' : ''}>${titulo}</strong><b>${dice}</b>${mas ? `<b>${mas}</b>` : ''}</span><img alt="" src="${G.img}"><i>${ICONO.jugar}</i></button><div class="modos">${orden.filter((k) => k !== g).map((k) => `<button id="${M[k].id}" class="modo"><img alt="" src="${M[k].img}"><strong>${M[k].c ?? M[k].t}</strong><span>${M[k].d}</span></button>`).join('')}</div><div class="links">${pil('ipra', 'practica', 'Práctica')}${pil('ijus', 'jugadores', 'Jugadores')}${pil('icon', 'ajustes', 'Ajustes')}${SERVIDOR ? pil('ilin', 'red', 'En línea') : ''}</div></nav>${enApp && o.avisos === 'pregunta' && (ca || e || su) ? '<aside class="pide"><p>¿Te aviso cuando te toque jugar?</p><button class="pl lima"><strong>Sí</strong></button><button class="pl">No</button></aside>' : ''}`;
+    setTimeout(() => void retratar(), 900); this.anotado();
+    m.querySelectorAll<HTMLElement>('.pide button').forEach((b, i) => (b.onclick = () => { m.querySelector('.pide')!.remove(); this.poner('avisos', i ? 'no' : 'si'); }));
     const va = (id: string, f: () => void) => ($(id).onclick = () => this.barrer(() => { this.casa = false; f(); }));
-    va('ijug', () => this.menu()); va('item', () => this.temporada()); va('icar', () => this.temporada(true)); va('itor', () => { this.porPaises = !su && !!copa; this.torneo(); }); va('ilin', () => this.linea()); $('ipra').onclick = () => this.aCancha(() => this.alPracticar());
+    va('ijug', () => this.menu()); va('item', () => this.temporada()); va('icar', () => this.temporada(true)); va('itor', () => { this.porPaises = !su && !!copa; this.torneo(); }); if (SERVIDOR) va('ilin', () => this.linea()); $('ipra').onclick = () => this.aCancha(() => this.alPracticar());
     va('ijus', () => { this.mirando = true; this.vuelve = () => this.inicio(); this.ver('yo'); }); va('icon', () => { m.className = 'conf'; document.body.classList.remove('casa'); this.sitio = 'partido'; this.alCambiar(); this.ajustes(m, () => this.barrer(() => this.inicio(), true)); });
   }
+  /** Deja la copia de las partidas y los avisos al dia. Solo hace algo en la app del telefono. */
+  anotado() { if (!enApp) return; respaldar(); programar(this.o.avisos === 'si', this.o.rival); }
   linea(e: EstadoLinea = {}) {
     this.sitio = 'partido'; this.vista = 'yo'; this.mostrar('menu'); this.primerPlano(false); this.alCambiar(); const L = MENU.filter(([k]) => k !== 'nivel');
     pintarLinea($('menu'), e, nom(this.o.yo), this.fichas(L), {

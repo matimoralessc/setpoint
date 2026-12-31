@@ -1,3 +1,4 @@
+import './ui/asoma';
 import { MURO_Z } from './cancha/suelo';
 import * as THREE from 'three';
 import { Suelo } from './cancha/suelo';
@@ -43,6 +44,7 @@ import { Blancos } from './escena/blancos';
 import { Hud } from './hud/hud';
 import { Cine } from './escena/cine';
 import { carga, falla, listo } from './ui/afiche';
+import { despierto, enApp, vibrar } from './nativo';
 import * as cartel from './ui/cartel';
 import { TAPA } from './hud/cortina';
 import { Encuentro, type Quien, type Trato } from './red/encuentro';
@@ -199,9 +201,10 @@ ui.alSala = (c) => {
     problema: (q) => { if (enc !== e) return; enc = undefined; if (duelo) { corriendo = false; ui.espera2('Se cortó la conexión', PROBLEMA[q]); } else ui.linea({ problema: PROBLEMA[q] }); },
   }));
 };
-document.addEventListener('visibilitychange', () => { if (document.hidden && corriendo) { if (repe.activa) terminarRepe(); pausar(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && corriendo) { if (repe.activa) terminarRepe(); pausar(); } if (document.hidden) ui.anotado(); });
 let despierta: WakeLockSentinel | undefined;
 async function pantalla() {
+  if (enApp) return;
   try { if (matchMedia('(pointer: coarse)').matches && !document.fullscreenElement) { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await (screen.orientation as unknown as { lock(o: string): Promise<void> }).lock('landscape'); } } catch { }
   try { if (!despierta || despierta.released) despierta = await navigator.wakeLock?.request('screen'); } catch { }
 }
@@ -259,7 +262,7 @@ function cobrar(s: Extract<(typeof p.sucesos)[number], { tipo: 'fallo' }>) {
   if (dicho) linea(dicho); ui.aviso(dicho === 'out' ? 'Fuera' : dicho ? 'Falta' : 'Buena', 'Revisión'); if (ojo.mal) animo = ['relajo', 'relajo']; porDecir = () => cierre(250);
 }
 
-let tAzul = -9; const vibrar = (v: number | number[]) => { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(v); };
+let tAzul = -9;
 function efectos(s: Extract<(typeof p.sucesos)[number], { tipo: 'golpe' }>) {
   const x = (s.pos.x * p.campo(0)) / 9, azar = son.azar(), v = s.quien ? 0.28 : 0.42;
   if (ui.o.quejidos && !practica) { const apuro = 1 - s.calidad, f = s.saque ? 0.75 : s.fuerza; if (f > 0.85 ? azar < 0.55 : f > 0.6 || apuro > 0.45 ? azar < 0.35 : azar < 0.06) son.tocar([f > 0.85 ? 'quejido-fuerte' : f > 0.6 || apuro > 0.45 ? 'quejido-medio' : 'quejido-suave'], v * (0.7 + 0.3 * f), x, s.quien ? 0.94 : 1); }
@@ -496,7 +499,7 @@ function cuadro(ahora: number) {
   }
   if (corriendo && !presenta && !cierre && !practica && !repe.activa && p.recoloca && !pend && !pasando && p.faltaPausa / ritmo() < TAPA + 0.03) { pasando = true; hud.pasar(p instanceof Momentos && p.cortina ? p.cortina : p.cambiaLado ? 'Cambio de lado' : '', p instanceof Momentos && p.cortina ? p.quieta / ritmo() : 0); } if (!p.recoloca) pasando = false;
   if (corriendo && !presenta && !repe.activa) cancha?.cuadro(dt, ritmo());
-  hud.aliento(p.j[0].aliento, p.j[1].aliento); mandos.ver.saque = p.sacador === 0 && (p.fase === 'previo' || p.fase === 'saque');
+  despierto(corriendo && !demo); hud.aliento(p.j[0].aliento, p.j[1].aliento); mandos.ver.saque = p.sacador === 0 && (p.fase === 'previo' || p.fase === 'saque');
   if (!repe.activa) ui.tic(dt); if (presenta?.careo) careo(dt); else dibujar(dt, dts); if (!presenta && !cierre) pistas(); lente(dt); if (!presenta && !cierre) hud.dibujar(mandos.ver, dt); pintado();
 }
 await cargarModelo(carga).catch((e) => { falla(); throw e; });

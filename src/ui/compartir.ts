@@ -1,3 +1,4 @@
+import { comparte } from '../nativo';
 import { EMBLEMA, retratar } from './emblemas';
 import type { VistaDiario } from './hoy';
 import LOGO from './logo/setpoint.webp';
@@ -37,8 +38,7 @@ export async function portada(v: VistaDiario): Promise<Blob | undefined> {
 
 /** El menú de compartir del teléfono. Donde no lo hay, muestra la foto para guardarla. */
 export async function compartir(m: HTMLElement, lista: Promise<Blob | undefined>) {
-  const b = await lista; if (!b) return; const d = { files: [new File([b], 'el-circuito.jpg', { type: b.type })] };
-  if (navigator.canShare?.(d)) { try { await navigator.share(d); return; } catch (x) { if ((x as Error).name === 'AbortError') return; } }
+  const b = await lista; if (!b) return; if (await comparte({ foto: b, nombre: 'el-circuito.jpg' })) return;
   if (!m.querySelector('.h-diario') || m.querySelector('.h-foto')) return; const u = URL.createObjectURL(b), s = document.createElement('div'); s.className = 'h-foto';
   s.innerHTML = `<img alt="La portada de El Circuito" src="${u}"><div><h3>Tu portada</h3><p>Mantén apretada la foto para guardarla o mandarla.</p><a class="pl" download="el-circuito.jpg" href="${u}">Guardar la foto</a><button class="pl lima"><strong>Listo</strong></button></div>`;
   s.querySelector('img')!.oncontextmenu = (x) => x.stopPropagation(); s.querySelector('button')!.onclick = () => { s.remove(); URL.revokeObjectURL(u); }; m.append(s);
