@@ -15,7 +15,7 @@ export class Hud {
   constructor(private r: THREE.WebGLRenderer) { this.escena.add(this.boton.pelota.malla, this.med.grupo); }
   vestir(_marco: string, _sup: string) {}
   sede(acento: string) { this.tablero.vestir(acento); }
-  pasar(detalle = '') { this.cortina.pasar(detalle); }
+  pasar(detalle = '', quieta = 0) { this.cortina.pasar(detalle, quieta); }
   aliento(a: number, b: number) { this.tablero.aliento(a, b); }
   marcador(filas: Fila[], aviso = '') { this.tablero.poner(filas, aviso); }
   nota(texto: string, tipo: string, detalle = '') { this.med.nota(texto, tipo, detalle); }
