@@ -32,11 +32,11 @@ function espejado(a: Paso): Paso {
 export const hayPasos = () => !!PASOS.corre;
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const corto = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-export const CRUZA: [number, number] = [3.6, 4.5], PEGA: [number, number] = [0.8, 1.6], VUELTA: [number, number] = [100, 125], LADO: [number, number] = [40, 75], FUNDE = 0.18, PISA = { cae: 0.07, antes: 0.05, apura: 0.3, demora: 0.22, desde: [1.8, 3] };
+export const CRUZA: [number, number] = [3.6, 4.5], PEGA: [number, number] = [0.8, 1.6], VUELTA: [number, number] = [100, 125], LADO: [number, number] = [40, 75], FUNDE = 0.18, PISA = { cae: 0.07, antes: 0.05, apura: 0.3, demora: 0.22, desde: [1.8, 3], igual: 0.4, mas: 0.6 };
 const TRONCO: Partial<Record<Hueso, number>> = { columna: 0.75, pecho: 0.5, cuello: 0.3, cabeza: 0.2, homI: 0.5, codI: 0.5, manI: 0.5, homD: 0.5, codD: 0.5, manD: 0.5 };
 
 /** Lo que la marcha necesita saber para partir, frenar o girar con una animación real. */
-export interface Cambio { para: number; falta: number; parte: boolean; cad: number; fin: number; apoya: readonly boolean[]; vuelve: boolean; choca: boolean; no: boolean; pisa: number; guia: number; centro: boolean }
+export interface Cambio { para: number; falta: number; parte: boolean; cad: number; fin: number; apoya: readonly boolean[]; vuelve: boolean; choca: boolean; no: boolean; pisa: number; guia: number; centro: boolean; baja: number }
 const otroLado = (h: Hueso) => (/[ID]$/.test(h) ? h.slice(0, -1) + (h.endsWith('I') ? 'D' : 'I') : h) as Hueso;
 
 export class Marcha {
@@ -83,7 +83,7 @@ export class Marcha {
   }
   /** Apura o demora los últimos pasos para que el pie de adelante caiga justo antes del golpe. */
   private acomoda(C: Cambio, cad: number, v: number) {
-    if (C.pisa < 0.03 || C.pisa > 0.9 || cad < 0.3) return 1; const n = cad * C.pisa, d = PISA.cae + (C.guia === (this.espejo ? 0 : 1) ? 0.5 : 0) - this.fase - n, e = d - Math.round(d); return 1 + S(PISA.desde[0], PISA.desde[1], v) * Math.min(PISA.apura, Math.max(-PISA.demora, e / n));
+    if (C.pisa < 0.03 || C.pisa > 0.9 || cad < 0.3) return 1; const n = cad * C.pisa, d = PISA.cae + (C.guia === (this.espejo ? 0 : 1) ? 0.5 : 0) - this.fase - n, p = C.baja > PISA.igual ? 2 : 1, e = d - Math.round(d * p) / p, m = 1 + C.baja * PISA.mas; return 1 + S(PISA.desde[0], PISA.desde[1], v) * Math.min(PISA.apura * m, Math.max(-PISA.demora * m, e / n));
   }
   private calzar(pies: readonly THREE.Vector3[], t: number, sx: number, cz: number, e: number) {
     const A = [0, 1].map((j) => { const p = pies[e < 0 ? 1 - j : j]; return p.x * e * sx + p.z * cz; }); let mejor = 9e9;
