@@ -47,7 +47,7 @@ export function armarRetrato(a: Aspecto, banda: (y: number, z: number) => number
     const c = i % na, az = (i / na) * Math.PI * 2 - Math.PI, eg = alto(j, c), el = (eg / 180) * Math.PI, dx = Math.sin(az) * Math.cos(el), dy = Math.sin(el), dz = Math.cos(az) * Math.cos(el), r = rs[j * na + c] / 2e4; let g = gr[j * na + c] / 2e4; const yy = oy + dy * (r + g), zz = oz + dz * (r + g);
     if (g > 0.002 && !f.b && !f.pr) { if (a.gorro) { const ala = alaGorro(zz, !!a.gorroAtras); g = 0.002 + (g - 0.002) * (1 - 0.95 * S(ala - 0.022, ala - 0.006, yy)); } else if (a.vincha) g = 0.002 + (g - 0.002) * (1 - 0.88 * banda(yy, zz)); }
     p[0] = ox + dx * r; p[1] = oy + dy * r; p[2] = oz + dz * r; cenir(); G.push(p[0] + dx * g, p[1] + dy * g, p[2] + dz * g); uv.push(i / na, 1 - (PIEL + PELO * (1 - (eg - f.el) / (90 - f.el))) / HOJA); qu.push(0, 12, 0); cab.push(1);
-    if (j < nr - 1 && i < na) { const q = h0 + j * (na + 1) + i, s = q + na + 1; idx.push(q, q + 1, s, q + 1, s + 1, s); if (j < 11) idx.push(q, s, q + 1, q + 1, s, s + 1); } }
+    if (j < nr - 1 && i < na) { const q = h0 + j * (na + 1) + i, s = q + na + 1; idx.push(q, q + 1, s, q + 1, s + 1, s); idx.push(q, s, q + 1, q + 1, s, s + 1); } }
   const at = (j: number, i: number, v: THREE.Vector3) => v.fromArray(G, (Math.min(nr - 1, Math.max(0, j)) * (na + 1) + ((i + na) % na)) * 3);
   for (let j = 0; j < nr; j++) for (let i = 0; i <= na; i++) { at(j, i + 1, x).sub(at(j, i - 1, w)); at(j + 1, i, y).sub(at(j - 1, i, w)); x.cross(y).normalize(); if (j === nr - 1) x.set(0, 1, 0); nor.push(x.x, x.y, x.z); }
   for (const v of G) pos.push(v);
