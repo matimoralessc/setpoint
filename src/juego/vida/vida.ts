@@ -17,7 +17,7 @@ export interface Compromiso { id: string; a: Persona; texto: string; reto: Reto;
 export interface Cambio { q: 'plata' | 'puntos' | 'energia' | 'animo' | 'persona' | 'estado' | 'lesion' | 'golpe' | 'torneo' | 'fama' | 'ranking'; t: string; bien: boolean }
 export interface Aviso { de: Quien; t: string; bien: boolean; cambios: Cambio[] }
 export interface Rival { id: string; desde: number; cruces: number; etapa: number }
-export interface Meta { id: string; t: string; tipo: 'puesto' | 'titulos' | 'ganados' | 'ronda'; n: number; cat?: Categoria; premio: number; nivel: 0 | 1 | 2; parte: number; lleva: number; lista?: true }
+export interface Meta { id: string; t: string; tipo: 'puesto' | 'titulos' | 'ganados' | 'ronda'; n: number; cat?: Categoria; premio: number; nivel: 0 | 1 | 2; parte: number; lleva: number; lista?: true; /** Ya te preguntaron si vas por otra. */ sigue?: true }
 export interface Recorte { ano: number; sem: number; t: string; baja: string }
 export interface Vida {
   v: 1; semilla: number; /** Semanas desde que partio la carrera. */ va: number; puesto: number;
@@ -43,11 +43,14 @@ export function nuevaVida(quien: string, puesto: number, semilla = Math.floor(su
   return { v: 1, semilla, va: 0, puesto, animo: NORMAL + 5, conf: Object.fromEntries(PERSONAS.map((p) => [p, p === 'casa' ? 65 : 50])) as Record<Persona, number>, recuerdos: {}, marcas: {}, vistas: {}, citas: [], turno: -1, ultimaCarta: -1, cuantas: 0, prensa: -9, estados: [], promesas: [], avisos: [], caja: { entra: {}, sale: {}, xp: 0 }, amigo: amigoDe(quien, semilla), duelos: {}, racha: 0, sinJugar: 0, torneos: 0, estrellas: {}, hechos: {}, diario: [] };
 }
 
+/** La raya de cada barra en Tu gente: con mas confianza que eso, esa persona te da lo suyo. Cada una esta donde se llega con trabajo y se puede perder. */
+export const RAYA = { entrenador: 70, casa: 75, agente: 55, amigo: 70, hinchas: 85 };
+export const cree = (c: { vida?: Vida }, p: keyof typeof RAYA) => !!c.vida && c.vida.conf[p] >= RAYA[p];
 /** Lo que los estados y el animo le hacen a tus golpes. Entra en enCancha, asi que vale igual jugando y simulando. */
 export function golpesVida(v?: Vida): Partial<Atributos> {
   const o: Partial<Atributos> = {}; if (!v) return o;
   for (const { id } of v.estados) { const da = ESTADOS[id]?.da ?? {}; for (const k of Object.keys(da) as (keyof Atributos)[]) o[k] = (o[k] ?? 0) + da[k]!; }
-  o.mente = (o.mente ?? 0) + entre((v.animo - NORMAL) / 12, -4, 3); return o;
+  o.mente = (o.mente ?? 0) + entre((v.animo - NORMAL) / 12, -4, 3) + (v.conf.hinchas >= RAYA.hinchas ? 3 : 0); return o;
 }
 export function ponerEstado(v: Vida, id: string, quedan: number) { if (!ESTADOS[id]) return; const x = v.estados.find((y) => y.id === id); if (x) x.quedan = Math.max(x.quedan, quedan); else v.estados.push({ id, quedan }); if (v.estados.length > 5) v.estados.shift(); }
 export const sacarEstado = (v: Vida, id: string) => { v.estados = v.estados.filter((x) => x.id !== id); };
@@ -102,7 +105,7 @@ export function partidoVida(c: Carrera, d: DelPartido) {
   v.ultimo = { id: d.id, puesto: d.puesto, gane: g, marcador: d.marcador, ronda: d.ronda, falta: d.falta, torneo: d.torneo, cat: d.cat, va: v.va, jugado: !d.solo, sorpresa, remontada: g && vuelta, paliza: otros <= suyos * 0.34, aces: k?.aces ?? 0, dobles: k?.dobles ?? 0, winners: k?.winners ?? 0, errores: k?.errores ?? 0, larga: k?.larga ?? 0, quiebres: k?.quiebres ?? 0, chances: k?.chances ?? 0 };
   const h = (v.duelos[d.id] ??= [0, 0]); h[g ? 0 : 1]++; v.racha = g ? Math.max(1, v.racha + 1) : Math.min(-1, v.racha - 1); if (v.rival?.id === d.id) v.rival.cruces++;
   for (const x of v.estados) x.quedan--; v.estados = v.estados.filter((x) => x.quedan > 0 && !(ESTADOS[x.id]?.racha && !g)); if (g && v.racha >= 5) ponerEstado(v, 'racha', 99);
-  const grande = GRANDE.includes(d.cat); v.animo = entre(v.animo + (g ? 3 + 5 * Math.max(0, sorpresa) + (d.falta ? 0 : grande ? 14 : 8) : -3 + 5 * Math.min(0, sorpresa) + (d.chance < 0.3 ? 2 : 0)), 0, 100);
+  const grande = GRANDE.includes(d.cat); v.animo = entre(v.animo + (g ? 3 + 5 * Math.max(0, sorpresa) + (d.falta ? 0 : grande ? 14 : 8) : (-3 + 5 * Math.min(0, sorpresa) + (d.chance < 0.3 ? 2 : 0)) * (cree(c, 'amigo') ? 0.5 : 1)), 0, 100);
   v.conf.hinchas = rinde(v.conf.hinchas, g ? (d.falta ? (sorpresa > 0.3 && grande ? 2 : 0) : grande ? 8 : 3) : sorpresa < -0.5 && grande ? -2 : 0); if (g && sorpresa > 0.3) v.conf.entrenador = rinde(v.conf.entrenador, 1);
   const llego = g ? d.falta : d.falta + 1;
   for (const p of [...v.promesas]) {

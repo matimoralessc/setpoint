@@ -12,12 +12,12 @@ import { chance, ranking, torneo, type Temporada } from '../tour';
 import type { Efecto, Quien } from './tipos';
 import { aplicar, contar, unidad, type Cambio, type Vida } from './vida';
 
-export type IdDesafio = 'siete' | 'ventaja' | 'reves' | 'unsaque' | 'red' | 'cena' | 'nino' | 'viento' | 'largos' | 'canon';
+export type IdDesafio = 'siete' | 'ventaja' | 'reves' | 'unsaque' | 'red' | 'cena' | 'nino' | 'viento' | 'largos' | 'canon' | 'club';
 export type DeQuien = 'circuito' | 'amigo' | 'idolo' | 'nino' | 'entrenador';
 type Punto = Extract<A.Fallo, { tipo: 'punto' }>;
 /** A cuantos se juega y con cuanto parte cada uno, primero lo tuyo. */
 export interface Medida { hasta: [number, number]; parte: [number, number] }
-interface Nombres extends Medida { el: string; yo: string }
+interface Nombres extends Medida { el: string; yo: string; va: number }
 
 /** Un mini partido con una regla rara. */
 export interface Desafio {
@@ -104,8 +104,14 @@ export const DESAFIO: Record<IdDesafio, Desafio> = {
     texto: (n) => `Saco yo todos los puntos, ${n.yo}. Gáname ${n.hasta[0]} antes de que haga 7.\nY saco una sola vez: mi hombro ya no es el de antes.`, regla: (n) => `Él saca siempre, y un solo saque por punto. Tú ganas con ${n.hasta[0]} puntos, él con 7.`,
     gana: { animo: 6, conf: { hinchas: 2 }, estado: ['resto', 3] }, pierde: { animo: 1, estado: ['resto', 1] }, diceGana: () => 'Lees bien el saque. Eso no se enseña.', dicePierde: () => 'Mira el lanzamiento, no la raqueta. Ahí está todo.',
   },
+  /** No es un reto de los que llegan: esta siempre, para probar lo que entrenaste sin viajar ni gastar. */
+  club: {
+    id: 'club', nombre: 'Partido en el club', de: 'circuito', hasta: [2, 2], parte: [0, 0], games: true, xp: 0.2,
+    texto: (n) => [`Tengo cancha a las seis, ${n.yo}. Dos games, y el que pierde riega.`, '¿Peloteamos o jugamos en serio? A dos games, sin llorar.', `Me falta ritmo, y a ti también. Dos games, ${n.yo}, y después cada uno a su casa.`, 'La cancha del fondo está libre una hora. A dos games alcanzamos justo.'][n.va % 4], regla: () => 'Gana el primero en 2 games. Con 40 iguales, un solo punto.',
+    gana: { animo: 4, estado: ['confianza', 1] }, pierde: { animo: 1 }, diceGana: () => 'Buen partido. La próxima semana, revancha.', dicePierde: () => 'Hoy me tocó a mí. Cuando quieras, de nuevo.',
+  },
 };
-export const RETOS: Desafio[] = Object.values(DESAFIO);
+export const RETOS: Desafio[] = Object.values(DESAFIO).filter((d) => d.id !== 'club');
 /** El reto tal como va en esta carrera. */
 const elDe = (e: Temporada, id: IdDesafio): Desafio => ({ ...DESAFIO[id], ...DESAFIO[id].segun?.(e.c!.vida!) });
 /** La medida justa segun tu chance de ganarle un partido normal: el que es mucho mejor da ventaja. */
@@ -121,7 +127,7 @@ export class PartidoReto extends Partido {
   d!: Desafio; tanto!: [number, number]; mide!: Medida; private n = 0; private visto = 0; private suyo?: Ficha; private parejo: Ajustes['nivel'] = 'medio';
   constructor(id: IdDesafio, yo: Ficha, el: Ficha, sup: Superficie, aj: Ajustes, azar?: () => number, mide: Medida = medida(DESAFIO[id]), d: Desafio = DESAFIO[id]) {
     super(yo, el, sup, { games: 9, sets: 1 }, { ...aj, nivel: d.nivel ?? aj.nivel }, [false, true], azar, d.saca?.(0) ?? 0);
-    this.d = d; this.mide = mide; this.parejo = this.aj.nivel; this.tanto = d.games ? [0, 0] : [...mide.parte]; this.jueces = false; this.viento = d.viento && { ...d.viento }; this.pone(); this.prepararPunto(true);
+    this.d = d; this.mide = mide; this.parejo = this.aj.nivel; this.tanto = d.games ? [0, 0] : [...mide.parte]; this.jueces = false; if (!d.games) this.marcador.sinGames = true; this.viento = d.viento && { ...d.viento }; this.pone(); this.prepararPunto(true);
   }
   dado() { return this.azar(); }
   /** Lo que pide ponerMarca en hoy.ts, para que se vea a cuanto se juega. */
@@ -173,18 +179,24 @@ function quienReta(e: Temporada, d: Desafio, va: number): string {
 }
 const profe = (e: Temporada) => { const n = e.c!.equipo.entrenador; return n ? ROL.entrenador.gente[n - 1] : 'Don Lalo'; };
 const extraDe = (e: Temporada, d: Desafio) => Math.max(1, Math.round(entrenar(e.c!) * d.xp));
-const nombres = (e: Temporada, d: Desafio, rival: string, m: Medida): Nombres => ({ ...m, yo: partir(ficha(e.yo).nombre)[0] || partir(ficha(e.yo).nombre)[1], el: d.de === 'nino' ? 'Benja' : partir(ficha(rival).nombre)[1] });
+const nombres = (e: Temporada, d: Desafio, rival: string, m: Medida): Nombres => ({ ...m, va: e.c!.vida!.va, yo: partir(ficha(e.yo).nombre)[0] || partir(ficha(e.yo).nombre)[1], el: d.de === 'nino' ? 'Benja' : partir(ficha(rival).nombre)[1] });
 
 /** La semana en que se abre la ventana del proximo reto. Va de 4 a 6 semanas despues del anterior y queda abierta dos. */
 export function ventana(e: Temporada): number {
   const v = e.c!.vida!; let desde = v.marcas.reto ?? 0, k = 0, x = desde + ESPERA + Math.floor(3 * suerteDe(`${e.suerte}|${desde}|reto`)); while (v.va >= x + ABIERTO && k++ < 200) { desde = x + 1; x = desde + ESPERA + Math.floor(3 * suerteDe(`${e.suerte}|${desde}|reto`)); } return x;
 }
+const puede = (e: Temporada) => !!e.c?.vida && !e.c.lesion && e.c.energia >= 15;
 /** El reto abierto esta semana, si hay. No cambia aunque se pregunte de nuevo. */
 export function retoDe(e: Temporada): Reta | undefined {
-  const c = e.c, v = c?.vida; if (!c || !v || c.lesion || c.energia < 15) return undefined; const x = ventana(e); if (v.va < x) return undefined;
+  if (!puede(e)) return undefined; const v = e.c!.vida!, x = ventana(e); if (v.va < x) return undefined;
   const hace = (d: Desafio) => { const m = v.marcas[`reto-${d.id}`]; return m === undefined ? 999 : v.va - m; }, s = (d: Desafio) => suerteDe(`${e.suerte}|${x}|${d.id}`), l = RETOS.filter((d) => !d.segun || d.segun(v)), listos = l.filter((d) => hace(d) > DESCANSO);
-  const d = elDe(e, (listos.length ? listos.sort((a, b) => s(a) - s(b)) : l.sort((a, b) => hace(b) - hace(a)))[0].id), rival = quienReta(e, d, x), mide = medida(d, chance(e, e.yo, rival, torneo(e))), n = nombres(e, d, rival, mide), da = !d.mide && mide.parte[1] > 0;
-  return { id: d.id, nombre: d.nombre, de: d.de, quien: QUIEN[d.de], rival, firma: d.firma ?? (d.de === 'entrenador' ? profe(e) : ficha(rival).nombre), cargo: d.cargo ?? (d.de === 'entrenador' && !c.equipo.entrenador ? 'El profe de siempre' : CARGO[d.de]), mide, texto: d.texto(n) + (da ? (d.de === 'entrenador' ? ` Él parte con ${mide.parte[1]}.` : ` Eso sí, parto con ${mide.parte[1]}.`) : ''), regla: d.regla(n) + (da ? ` El otro parte con ${mide.parte[1]}.` : ''), cambios: contar(c, premioReto(e, d.id, true)), quedan: x + ABIERTO - v.va };
+  return reta(e, elDe(e, (listos.length ? listos.sort((a, b) => s(a) - s(b)) : l.sort((a, b) => hace(b) - hace(a)))[0].id), x, x + ABIERTO - v.va);
+}
+/** El partido suelto del club, con alguien de tu nivel. */
+export const enElClub = (e: Temporada) => (puede(e) ? reta(e, elDe(e, 'club'), e.c!.vida!.va, 1) : undefined);
+function reta(e: Temporada, d: Desafio, x: number, quedan: number): Reta {
+  const c = e.c!, rival = quienReta(e, d, x), mide = medida(d, chance(e, e.yo, rival, torneo(e))), n = nombres(e, d, rival, mide), da = !d.mide && mide.parte[1] > 0;
+  return { id: d.id, nombre: d.nombre, de: d.de, quien: QUIEN[d.de], rival, firma: d.firma ?? (d.de === 'entrenador' ? profe(e) : ficha(rival).nombre), cargo: d.cargo ?? (d.de === 'entrenador' && !c.equipo.entrenador ? 'El profe de siempre' : CARGO[d.de]), mide, texto: d.texto(n) + (da ? (d.de === 'entrenador' ? ` Él parte con ${mide.parte[1]}.` : ` Eso sí, parto con ${mide.parte[1]}.`) : ''), regla: d.regla(n) + (da ? ` El otro parte con ${mide.parte[1]}.` : ''), cambios: contar(c, premioReto(e, d.id, true)), quedan };
 }
 /** Una cena es una cena: nunca mas de 300 dolares, ni mas de lo que tienes. */
 const cuenta = (e: Temporada, gane: boolean) => { const c = e.c!, u = unidad(c.vida!.puesto), n = Math.min(0.1 * u, 300); return (gane ? n : -Math.min(n, Math.max(0, c.plata))) / u; };
@@ -195,7 +207,7 @@ export function armarReto(e: Temporada, r: Reta, yo: Ficha, aj: Ajustes, azar?: 
 }
 /** Cierra el reto. gane undefined es que dijiste que no o no lo jugaste: no pasa nada malo. Despues la semana sigue con empezar(e, false, 'entrena') si lo jugaste. */
 export function cerrarReto(e: Temporada, r: Reta, gane?: boolean): { firma: string; quien: Quien; dice: string; cambios: Cambio[] } {
-  const c = e.c!, v = c.vida!, d = elDe(e, r.id), n = nombres(e, d, r.rival, r.mide); v.marcas.reto = v.va; if (gane === undefined) return { firma: r.firma, quien: r.quien, dice: 'Dale, otro día será.', cambios: [] };
+  const c = e.c!, v = c.vida!, d = elDe(e, r.id), n = nombres(e, d, r.rival, r.mide); if (r.id !== 'club') v.marcas.reto = v.va; if (gane === undefined) return { firma: r.firma, quien: r.quien, dice: 'Dale, otro día será.', cambios: [] };
   const x = premioReto(e, r.id, gane), cambios = contar(c, x); aplicar(c, x, false); v.marcas[`reto-${r.id}`] = v.va; v.hechos[gane ? 'retosGanados' : 'retosPerdidos'] = (v.hechos[gane ? 'retosGanados' : 'retosPerdidos'] ?? 0) + 1;
   return { firma: r.firma, quien: r.quien, dice: gane ? d.diceGana(n) : d.dicePierde(n), cambios };
 }

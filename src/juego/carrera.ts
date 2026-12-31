@@ -9,7 +9,8 @@ import { COMISION, PARTIDA, ROL, ROLES, sueldos, viajan, type Equipo, type Rol }
 import { premioMinimo, usd, viaje, zonaDe, type Zona } from './plata';
 import { REAL } from './puntos';
 import { armarRaqueta, cuerdaDe, GOLPES, MANO, RAQUETAS } from './tienda';
-import { anoVida, enCasa, golpesVida, nuevaVida, semanaVida, type Vida } from './vida/vida';
+import { ESTADOS } from './vida/estados';
+import { anoVida, cree, enCasa, golpesVida, nuevaVida, semanaVida, type Vida } from './vida/vida';
 
 export type Hace = 'entrena' | 'descansa' | 'clases';
 export type Cuentas = Record<string, number>;
@@ -17,7 +18,7 @@ export interface Parte { titulo: string; semanas: number; entra: Cuentas; sale: 
 export interface Carrera {
   quien: string; notas: Atributos; xp: number; edad: number; base: Atributos; techo: Atributos; energia: number; plata: number; zona: Zona; equipo: Equipo;
   raqueta: { id: string; nivel: number }; cuerda: { tipo: string; kilos: number; siempre: boolean }; compras: string[]; golpes: string[]; ejecutiva: boolean;
-  contratos: Contrato[]; ofertas: Contrato[]; fama: number; peso: number; torneos: number; partidos: number; lesion?: { nombre: string; semanas: number }; hace?: Hace; viaje?: number; salio?: number; gano?: number;
+  contratos: Contrato[]; ofertas: Contrato[]; fama: number; peso: number; torneos: number; partidos: number; lesion?: { nombre: string; semanas: number; /** Vuelve antes de tiempo. */ apuro?: true }; hace?: Hace; viaje?: number; salio?: number; gano?: number;
   parte?: Parte; entra: Cuentas; sale: Cuentas;
   /** La gente, las decisiones y lo que recuerdan. Las carreras guardadas antes de esto la reciben al abrirse. */
   vida?: Vida;
@@ -79,14 +80,16 @@ export const frena = (c: Carrera, x: Pick<Torneo, 'id' | 'pais' | 'cat' | 'tam'>
 export function salir(c: Carrera, x: Torneo, semanas: number) { const v = irA(c, x, semanas); c.salio = c.energia; c.plata -= v.plata; c.viaje = v.plata; c.energia = Math.max(0, c.energia - v.energia); c.zona = zonaDeTorneo(c, x); c.partidos = c.gano = 0; c.hace = undefined; }
 export function quedarse(c: Carrera, hace: Hace) { c.salio = c.energia; c.viaje = undefined; c.partidos = c.gano = 0; c.hace = c.lesion ? 'descansa' : hace; }
 export const cansaPartido = (c: Carrera, cat: string, semanas: number) => ((cat === 'slam' ? 11.5 : 9.5) - (semanas > 1 ? 2 : 0)) * (1 - 0.03 * rol(c, 'preparador')) * (tiene(c, 'hielo') ? 0.92 : 1) * (c.edad > 29 ? 1 + 0.03 * (c.edad - 29) : 1) * (1.25 - 0.4 * (c.notas.fondo / 100));
+/** Simular paga lo normal. Jugarlo tu da esto encima. */
+export const porJugar = (cat: string) => (cat === 'slam' || cat === 'mil' || cat === 'finales' ? 2 : 1);
 export function partidoJugado(c: Carrera, cat: string, gane: boolean, final: boolean, solo: boolean, semanas: number) {
-  const x = (gane ? GANA[cat] : 2) + (final ? GANA[cat] : 0), n = Math.round(x * (solo ? 0.45 : 1) * (1 + 0.08 * rol(c, 'entrenador')) + (tiene(c, 'video') ? 1 : 0)); c.xp += n; c.gano = (c.gano ?? 0) + n; c.partidos++; c.energia = Math.max(0, c.energia - cansaPartido(c, cat, semanas));
+  const x = Math.max(1, (gane ? GANA[cat] : 2) + (final ? GANA[cat] : 0) - porJugar(cat)), n = Math.round(x * (1 + 0.08 * rol(c, 'entrenador')) + (tiene(c, 'video') ? 1 : 0)) + (solo ? 0 : porJugar(cat)); c.xp += n; c.gano = (c.gano ?? 0) + n; c.partidos++; c.energia = Math.max(0, c.energia - cansaPartido(c, cat, semanas));
 }
 export const costoCuerdas = (c: Carrera, partidos: number) => Math.round((cuerdaDe(c.cuerda.tipo).precio + (rol(c, 'encordador') ? 0 : MANO)) * RAQUETAS * (c.cuerda.siempre ? partidos : Math.min(1, partidos)));
-export const entrenar = (c: Carrera) => Math.round((2 + 1.2 * rol(c, 'entrenador') + (tiene(c, 'maquina') ? 1 : 0) + (tiene(c, 'gimnasio') ? 1 : 0) + (tiene(c, 'cancha') ? 2 : 0) + (tiene(c, 'laboratorio') ? 3 : 0)) * (c.edad < 22 ? 1.2 : 1));
-export const recupera = (c: Carrera) => 10 + 1.3 * rol(c, 'kine') + (tiene(c, 'bandas') ? 1 : 0) + (tiene(c, 'botas') ? 2 : 0) + (tiene(c, 'frio') ? 3 : 0) - (c.edad > 31 ? c.edad - 31 : 0), CLASES = 1100, DEUDA = -1500, ACADEMIA = 30000;
+export const entrenar = (c: Carrera) => Math.round((2 + 1.2 * rol(c, 'entrenador') + (tiene(c, 'maquina') ? 1 : 0) + (tiene(c, 'gimnasio') ? 1 : 0) + (tiene(c, 'cancha') ? 2 : 0) + (tiene(c, 'laboratorio') ? 3 : 0)) * (c.edad < 22 ? 1.2 : 1)) + (cree(c, 'entrenador') ? 1 : 0);
+export const recupera = (c: Carrera) => 10 + 1.3 * rol(c, 'kine') + (tiene(c, 'bandas') ? 1 : 0) + (tiene(c, 'botas') ? 2 : 0) + (tiene(c, 'frio') ? 3 : 0) - (c.edad > 31 ? c.edad - 31 : 0) + (cree(c, 'casa') ? 3 : 0), CLASES = 1100, DEUDA = -1500, ACADEMIA = 30000;
 const LESIONES: [nombre: string, semanas: number, gasto: number, hasta: number][] = [['Molestia en el hombro', 1, 600, 0.3], ['Esguince de tobillo', 2, 1200, 0.5], ['Contractura en la espalda', 2, 900, 0.7], ['Desgarro abdominal', 4, 3500, 0.85], ['Tendinitis en la muñeca', 5, 4200, 0.95], ['Lesión en la rodilla', 9, 18000, 1]];
-export const riesgo = (c: Carrera, energia = c.energia) => (0.012 + (energia < 50 ? ((50 - energia) / 100) * 0.9 : 0)) * (1 - 0.1 * rol(c, 'kine')) * (tiene(c, 'reloj') ? 0.8 : 1) * (c.edad > 30 ? 1 + 0.04 * (c.edad - 30) : 1);
+export const riesgo = (c: Carrera, energia = c.energia) => (0.012 + (energia < 50 ? ((50 - energia) / 100) * 0.9 : 0)) * (1 - 0.1 * rol(c, 'kine')) * (tiene(c, 'reloj') ? 0.8 : 1) * (c.edad > 30 ? 1 + 0.04 * (c.edad - 30) : 1) * (c.vida?.estados.some((x) => ESTADOS[x.id]?.duele) ? 1.6 : 1);
 export interface Semana { nombre: string; jugue: boolean; premio: number; semanas: number; puesto: number; /** Tu puesto antes de esta semana. */ antes?: number; ano: number; azar: () => number }
 export function cerrarSemana(c: Carrera, d: Semana) {
   const entra: Cuentas = {}, sale: Cuentas = {}, notas: string[] = [], antes = c.salio ?? c.energia, corta = Math.min(2, d.semanas); let xp = c.gano ?? 0;
@@ -94,7 +97,7 @@ export function cerrarSemana(c: Carrera, d: Semana) {
   else if (c.hace === 'entrena') { const n = entrenar(c) * corta; c.xp += n; xp += n; c.energia = Math.max(0, c.energia - 6 * corta); } else if (c.hace === 'clases') { suma(entra, 'Clases', CLASES * corta); c.energia = Math.max(0, c.energia - 5 * corta); }
   const caja = semanaVida(c, { jugue: d.jugue, entreno: c.hace === 'entrena', descanso: c.hace === 'descansa', semanas: d.semanas, puesto: d.puesto }); for (const k in caja.entra) suma(entra, k, caja.entra[k]); for (const k in caja.sale) suma(sale, k, caja.sale[k]); xp += caja.xp;
   if (tiene(c, 'academia')) suma(entra, 'Academia', ACADEMIA * d.semanas); suma(entra, 'Auspicios', c.contratos.reduce((s, x) => s + x.semana, 0) * d.semanas); suma(sale, 'Sueldos', sueldos(c.equipo) * d.semanas); c.energia = entre(c.energia + recupera(c) * d.semanas * (!d.jugue && c.hace !== 'entrena' && c.hace !== 'clases' ? 1.8 : 1), 0, 100);
-  if (c.lesion && (c.lesion.semanas -= d.semanas) <= 0) { c.lesion = undefined; notas.push('Ya estás recuperado de la lesión.'); }
+  if (c.lesion && (c.lesion.semanas -= d.semanas) <= 0) { notas.push(c.lesion.apuro ? 'Volviste antes de tiempo, y todavía duele.' : 'Ya estás recuperado de la lesión.'); c.lesion = undefined; }
   const total = (o: Cuentas) => Object.values(o).reduce((s, x) => s + x, 0), ya = (d.jugue ? c.viaje ?? 0 : 0) - total(caja.entra) + total(caja.sale), queda = c.plata + total(entra) - total(sale) + ya;
   if (queda < 0) { const pago = (r: Rol) => ROL[r].sueldo[rol(c, r) - 1], r = ROLES.filter((x) => rol(c, x)).sort((x, y) => pago(y) - pago(x))[0]; if (r) { notas.push(`No alcanzó para el sueldo de ${ROL[r].gente[rol(c, r) - 1]} y se fue.`); delete c.equipo[r]; } if (queda < DEUDA) { suma(entra, 'Ayuda recibida', DEUDA - queda); notas.push('La federación pagó parte de tu deuda.'); } }
   c.plata += total(entra) - total(sale) + ya; for (const [de, a] of [[entra, c.entra], [sale, c.sale]]) for (const k in de) suma(a, k, de[k]);
@@ -104,7 +107,7 @@ export function cerrarSemana(c: Carrera, d: Semana) {
 }
 const juntar = (a: Cuentas, b: Cuentas) => { const o = { ...a }; for (const k in b) suma(o, k, b[k]); return o; };
 const RAMOS: Ramo[] = ['ropa', 'raqueta', 'marca'];
-export function ofrecer(c: Carrera, puesto: number, ano: number, azar: () => number, chance: number) { let hay = false; for (const r of RAMOS) if (!c.contratos.some((x) => x.ramo === r) && !c.ofertas.some((x) => x.ramo === r) && azar() < chance) { const o = ofertas(r, puesto, c.edad, ano, azar, c.fama); if (o.length) { c.ofertas.push(...o); hay = true; } } return hay; }
+export function ofrecer(c: Carrera, puesto: number, ano: number, azar: () => number, chance: number) { let hay = false; for (const r of RAMOS) if (!c.contratos.some((x) => x.ramo === r) && !c.ofertas.some((x) => x.ramo === r) && azar() < chance) { const o = ofertas(r, puesto, c.edad, ano, azar, c.fama * (cree(c, 'agente') ? 1.1 : 1)); if (o.length) { c.ofertas.push(...o); hay = true; } } return hay; }
 export function firmar(c: Carrera, o: Contrato) { if (c.contratos.some((x) => x.ramo === o.ramo)) return; c.contratos.push(o); c.ofertas = c.ofertas.filter((x) => x.ramo !== o.ramo); if (o.ramo === 'raqueta') c.raqueta.nivel = Math.max(1, c.raqueta.nivel); }
 export function contratar(c: Carrera, r: Rol, n: number) { if (n) c.equipo[r] = n; else delete c.equipo[r]; }
 export function comprar(c: Carrera, id: string, precio: number) { if (c.plata < precio || tiene(c, id)) return false; c.plata -= precio; suma(c.sale, 'Tienda', precio); c.compras.push(id); return true; }

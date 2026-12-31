@@ -18,12 +18,12 @@ const escalon = (p: number) => [1, 3, 5, 10, 20, 30, 50, 75, 100, 150, 200, 300,
 const mal = (a: string) => { const [x, y] = [['v', 'b'], ['b', 'v'], ['z', 's'], ['s', 'z'], ['ll', 'y'], ['n', 'nn'], ['r', 'rr'], ['l', 'll'], ['t', 'tt']].find(([q]) => a.indexOf(q, 1) > 0) ?? ['', '']; return x ? a[0] + a.slice(1).replace(x, y) : `${a}h`; };
 
 /* gira: las cartas que vuelven no se dicen dos veces igual. En una carta todas las frases llevan la misma cantidad, para que la respuesta calce con lo que se pregunto. */
-/** La primera semana de la vida y solo esa: una partida guardada de antes no vuelve a empezar. El campeon retirado, que parte otra vez de 18, tiene su propia entrada. */
-const parte = (m: Mundo) => m.va === 0 && m.ganados + m.perdidos === 0, nuevo = (m: Mundo) => parte(m) && !m.hizo('leyenda');
+/** Las primeras semanas de la vida, y una sola vez: la carrera parte jugando y la gente habla despues. Una partida guardada de antes no vuelve a empezar. El campeon retirado, que parte otra vez de 18, tiene su propia entrada. */
+const parte = (m: Mundo) => m.va < 4 && m.ganados + m.perdidos < 8 && !m.hizo('inicio'), nuevo = (m: Mundo) => parte(m) && !m.hizo('leyenda');
 
 const PARTIDA: Carta[] = [
   { id: 'inicio-cero', de: 'entrenador', cuando: 'semana', una: true, peso: 20, si: (m) => nuevo(m) && m.puesto > 400,
-    texto: (m) => `Ya, ${m.nombre}. Tienes una raqueta, un bolso y mi teléfono, que a veces agarra señal. Antes de partir, dime la firme: ¿para qué te metes en esto?`,
+    texto: (m) => `Ya, ${m.nombre}. Tienes una raqueta, un bolso y mi teléfono, que a veces agarra señal. Antes de seguir, dime la firme: ¿para qué te metes en esto?`,
     salidas: [
       { t: 'Para ganarles a todos', da: { xp: 5, vuelve: { carta: 'inicio2', entre: [42, 50], dato: { dije: 'ganarles a todos' } } }, dice: 'Así me gusta. Después no me reclames cuando te llame a las siete de la mañana.' },
       { t: 'Para vivir del tenis', da: { plata: 1.6, vuelve: { carta: 'inicio2', entre: [42, 50], dato: { dije: 'vivir del tenis' } } }, dice: 'Sensato. Te conseguí unas clases sueltas para juntar los primeros pasajes.' },
@@ -196,11 +196,11 @@ const ABAJO: Carta[] = [
       { t: 'Te enseño y vamos a medias', da: { plata: 0.8, conf: { amigo: 12 } }, dice: 'Encuerda lento y canta. Pero cobra al tiro, que es lo difícil.' },
       { t: 'La vendo y vuelvo a dormir', da: { plata: 1, energia: 4 }, dice: 'Se la llevó un tipo feliz. Esa noche escuchaste el silencio. Ya casi no te acordabas de cómo era.' },
     ] },
-  { id: 'escalas', de: 'amigo', cuando: 'semana', si: (m) => sano(m) && m.puesto > 100,
-    texto: gira('Encontré pasajes a mitad de precio para nuestro próximo viaje. Tres escalas, y una es en una ciudad que no sale en el mapa. ¿Compro dos?', 'Para el próximo viaje hay un bus que cuesta la cuarta parte del avión. Son diecinueve horas, pero pasan dos películas y dan un alfajor. ¿Compro dos?', 'Hay un vuelo baratísimo a las cuatro de la mañana. Sale de un aeropuerto que queda lejos de todo, también de los aeropuertos. ¿Compro dos?'),
+  { id: 'escalas', de: 'amigo', cuando: 'llegada', si: (m) => sano(m) && m.puesto > 100,
+    texto: gira('Encontré pasajes de vuelta a mitad de precio. Tres escalas, y una es en una ciudad que no sale en el mapa. ¿Compro dos?', 'Para la vuelta hay un bus que cuesta la cuarta parte del avión. Son diecinueve horas, pero pasan dos películas y dan un alfajor. ¿Compro dos?', 'Hay un vuelo de vuelta baratísimo, a las cuatro de la mañana. Sale de un aeropuerto que queda lejos de todo, también de los aeropuertos. ¿Compro dos?'),
     salidas: [
       { t: 'Compra dos', da: (m) => ({ plata: vale(m, 1.2, 900), energia: -8, conf: { amigo: 5 } }), dice: gira('La ciudad existía. Tenía una pista, una banca y una señora vendiendo sopa muy buena.' , 'Pasaron la misma película dos veces. A la segunda, el bus entero se sabía los diálogos.', 'Llegaron, que es lo importante. En la sala de espera había una gallina suelta y nadie parecía sorprendido.')},
-      { t: 'Yo me voy directo', da: (m) => ({ plata: -vale(m, 0.5, 700), estado: ['fresco', 2] }), dice: gira('Llegaste descansado. Él llegó dos días después, con barba de náufrago.' , 'Fue una hora de vuelo. Él llegó al otro día, doblado en tres y contándote el final de la película.', 'Volaste de día y con ventana. Él todavía habla de una gallina.')},
+      { t: 'Yo me voy directo', da: (m) => ({ plata: -vale(m, 0.5, 700), energia: 6 }), dice: gira('Llegaste descansado. Él llegó dos días después, con barba de náufrago.' , 'Fue una hora de vuelo. Él llegó al otro día, doblado en tres y contándote el final de la película.', 'Volaste de día y con ventana. Él todavía habla de una gallina.')},
     ] },
 ];
 

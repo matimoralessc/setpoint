@@ -1,7 +1,7 @@
 import { CATEGORIA, POR, type Categoria } from '../calendario';
 import { nivelCarrera } from '../carrera';
 import { suerteDe } from '../nivel';
-import { chance, rival, torneo, type Temporada } from '../tour';
+import { chance, rival, SEMANAS, torneo, type Temporada } from '../tour';
 import { gira, mil } from './prensa';
 import type { Carta, Efecto } from './tipos';
 import { aplicar, contar, type Aviso, type Meta, type Vida } from './vida';
@@ -64,17 +64,15 @@ function hoyMeta(e: Temporada, m: Meta) {
 
 /** La plata se fija al elegir: subir en el ranking no cambia lo prometido. */
 export const premioMeta = (m: Meta): Efecto => [{ plata: m.premio, animo: 5, conf: { entrenador: 5 } }, { plata: m.premio, xp: 8, animo: 8, fama: 0.05, conf: { hinchas: 6, entrenador: 5 } }, { plata: m.premio, sube: { mente: 2 }, animo: 12, fama: 0.1, conf: { hinchas: 12, agente: 8 } }][m.nivel] as Efecto;
-/** Fallar la facil duele mas que fallar la locura: esa es la gracia de elegir. */
-export const costoMeta = (m: Meta): Efecto => [{ animo: -7, conf: { entrenador: -8 } }, { animo: -4, conf: { entrenador: -4 } }, { conf: { hinchas: -4 } }][m.nivel] as Efecto;
 
-/** Si hay que mostrar las tres metas ahora: una vez por ano y solo al principio. */
-export const tocaMeta = (e: Temporada) => { const v = e.c?.vida; return !!v && !v.carta && e.n < 6 && v.hechos['mt-ano'] !== e.ano && !(v.meta && parseInt(v.meta.id) === e.ano); };
-/** Deja puesta la que eligio. Sin meta es que la salto: ese ano no hay premio ni costo, y no se vuelve a preguntar. */
+/** Si hay que mostrar las tres metas ahora: una vez por ano y solo al principio. La primera de todas, despues de tu primer torneo. */
+export const tocaMeta = (e: Temporada) => { const v = e.c?.vida; return !!v && !v.carta && v.va > 0 && e.n < 6 && v.hechos['mt-ano'] !== e.ano && !(v.meta && parseInt(v.meta.id) === e.ano); };
+/** Deja puesta la que eligio. Sin meta es que la salto: ese ano no hay premio, y no se vuelve a preguntar. */
 export function ponerMeta(e: Temporada, m?: Meta) { const v = e.c!.vida!; v.hechos['mt-ano'] = e.ano; v.meta = m && { ...m }; }
 const junta = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l.at(-1)}` : l[0] ?? '');
 /** Lo que pide pintarMetas de hoy.ts. */
 export function vistaMetas(e: Temporada, l = ofrecerMetas(e)) {
-  const di = (x: Efecto, n: number) => junta(contar(e.c!, x).slice(0, n).map((y) => y.t)); return { titulo: `Tu meta de ${e.ano}`, detalle: 'Elige una. A mitad de año la conversas con tu entrenador y en diciembre se cobra.', elegida: 1, metas: l.map((m) => ({ id: m.id, nivel: m.nivel, t: m.t, hoy: hoyMeta(e, m), premio: di(premioMeta(m), 2), falla: `Si no: ${di(costoMeta(m), 2)}` })) };
+  const di = (x: Efecto, n: number) => junta(contar(e.c!, x).slice(0, n).map((y) => y.t)); return { titulo: `Tu meta de ${e.ano}`, detalle: 'Elige una. Apenas la cumplas te pagan y puedes ir por otra más grande. Si no sale, no pierdes nada.', elegida: 1, metas: l.map((m) => ({ id: m.id, nivel: m.nivel, t: m.t, hoy: hoyMeta(e, m), premio: di(premioMeta(m), 2) })) };
 }
 
 export interface Avance { parte: number; t: string; lista: boolean }
@@ -91,8 +89,8 @@ export function revisarMeta(e: Temporada): Avance | undefined {
 export const CARTAS_META: Carta[] = [
   {
     id: 'mt-lista', de: 'entrenador', cuando: 'semana', citada: true, cada: 40, texto: gira(
-      (m) => `Mitad de año y la meta ya está hecha: ${baja(m.dato.meta)}. Dilo en voz alta una vez, y seguimos. ¿Miramos más arriba o cuidamos lo que hay?`,
-      (m) => `La pizarra se quedó sin trabajo. Decía "${m.dato.meta}", y ya está. Queda medio año: ¿miramos más arriba o cuidamos lo que hay?`,
+      (m) => `La meta del año ya está hecha: ${baja(m.dato.meta)}. Dilo en voz alta una vez, y seguimos. ¿Miramos más arriba o cuidamos lo que hay?`,
+      (m) => `La pizarra se quedó sin trabajo. Decía "${m.dato.meta}", y ya está. Todavía queda año: ¿miramos más arriba o cuidamos lo que hay?`,
     ),
     salidas: [
       { t: 'Más arriba, y al tiro', da: { conf: { entrenador: 5 }, marca: 'mt-otra' }, dice: gira((m) => `Anoto en la pizarra: ${baja(m.dato.otra)}. Esta la firmas tú, no yo.`, (m) => `Listo: ${baja(m.dato.otra)}. Tuve que pararme en una silla para escribirlo tan arriba.`) },
@@ -123,13 +121,17 @@ export const CARTAS_META: Carta[] = [
   },
 ];
 const baja = (s = '') => (s ? s[0].toLowerCase() + s.slice(1) : 'una meta nueva');
-/** Lo que queda del ano medido desde hoy: 0.6 del camino de un ano se cumple cerca del 40 % de las veces, y 0.3 cerca del 67 %. */
-function media(e: Temporada, camino: number, nivel: 0 | 1, premio: number): Meta { const q = hoy(e), y = Math.log(q) + camino * (punto(MEJOR[1], yoSoy(e)) - Math.log(q)), n = PUESTOS.filter((k) => k < q).sort((a, b) => Math.abs(Math.log(a + 0.3) - y) - Math.abs(Math.log(b + 0.3) - y))[0] ?? 1; return meta(e, { tipo: 'puesto', n, p: 0 }, nivel, premio, '-julio'); }
+/** Lo que queda del ano medido desde hoy: a mitad de ano, 0.6 del camino de un ano se cumple cerca del 40 % de las veces, y 0.3 cerca del 67 %. */
+function media(e: Temporada, camino: number, nivel: 0 | 1, premio: number, k = '-julio'): Meta { const q = hoy(e), y = Math.log(q) + camino * (punto(MEJOR[1], yoSoy(e)) - Math.log(q)), n = PUESTOS.filter((k) => k < q).sort((a, b) => Math.abs(Math.log(a + 0.3) - y) - Math.abs(Math.log(b + 0.3) - y))[0] ?? 1; return meta(e, { tipo: 'puesto', n, p: 0 }, nivel, premio, k); }
+/** La que viene cuando ya cumpliste la del ano: un escalon mas arriba, segun lo que queda de temporada. */
+const otra = (e: Temporada) => media(e, entre(1.2 * (1 - e.n / SEMANAS.length), 0.25, 1), 1, 3, '-otra');
 
-const MITAD = [18, 24], CIERRA = { bien: ['Lo dijimos en enero y se hizo, sin escándalo.', 'Borré la pizarra con la manga. Hay que hacerle espacio a la otra.', 'En enero se rieron. Hoy nadie se está riendo.'], mal: ['Era la tranquila, por eso pica tanto.', 'Estaba alta y lo sabías. Enero trae otra pizarra.', 'Era una locura, y la intentaste.'] },
-  JULIO = { bien: ['La cambiamos en julio y salió. De la otra ya nadie se acuerda.', 'La pusimos en julio, y mira. Ando buscando una pizarra más grande.'], mal: ['Era la más corta y se escapó igual. Enero trae otra pizarra.', 'La subimos en julio y no alcanzó. Enero trae otra pizarra.'] };
+/** Despues de esta semana ya no queda ano para otra meta. */
+const MITAD = [18, 24], ULTIMA = 38, CIERRA = { bien: ['Lo dijimos en enero y se hizo, sin escándalo.', 'Borré la pizarra con la manga. Hay que hacerle espacio a la otra.', 'En enero se rieron. Hoy nadie se está riendo.'], mal: ['Era la tranquila, por eso pica tanto.', 'Estaba alta y lo sabías. Enero trae otra pizarra.', 'Era una locura, y la intentaste.'] },
+  JULIO = { bien: ['La cambiamos en julio y salió. De la otra ya nadie se acuerda.', 'La pusimos en julio, y mira. Ando buscando una pizarra más grande.'], mal: ['Era la más corta y se escapó igual. Enero trae otra pizarra.', 'La subimos en julio y no alcanzó. Enero trae otra pizarra.'] },
+  OTRA = { bien: ['', 'La de antes, y ahora esta. Ando buscando una pizarra más grande.'], mal: ['', 'La anterior salió, así que la cuenta sigue a favor. Enero trae otra pizarra.'] };
 function paga(e: Temporada, m: Meta, bien: boolean): Aviso {
-  const c = e.c!, v = c.vida!, x = bien ? premioMeta(m) : costoMeta(m), cambios = contar(c, x), a: Aviso = { de: 'entrenador', t: `${m.t}: ${bien ? 'cumplido' : 'no se dio'}. ${(m.id.endsWith('-julio') ? JULIO : CIERRA)[bien ? 'bien' : 'mal'][m.nivel]}`, bien, cambios }; aplicar(c, x, true); v.hechos[`metas-${bien ? 'si' : 'no'}`] = (v.hechos[`metas-${bien ? 'si' : 'no'}`] ?? 0) + 1; v.avisos.push(a); if (v.avisos.length > 3) v.avisos.shift(); return a;
+  const c = e.c!, v = c.vida!, x: Efecto = bien ? premioMeta(m) : {}, cambios = contar(c, x), a: Aviso = { de: 'entrenador', t: `${m.t}: ${bien ? 'cumplido' : 'no se dio'}. ${(m.id.endsWith('-julio') ? JULIO : m.id.endsWith('-otra') ? OTRA : CIERRA)[bien ? 'bien' : 'mal'][m.nivel]}`, bien, cambios }; aplicar(c, x, true); v.hechos[`metas-${bien ? 'si' : 'no'}`] = (v.hechos[`metas-${bien ? 'si' : 'no'}`] ?? 0) + 1; v.avisos.push(a); if (v.avisos.length > 3) v.avisos.shift(); return a;
 }
 /** Todo lo de la meta en una llamada: anota como te va jugando, paga apenas se cumple, cierra la del ano que termino y pide la conversacion de julio. Se llama al abrir la semana, antes y despues de cada partido; repetirla no hace nada. El aviso queda en v.avisos. */
 export function metaAlDia(e: Temporada): Aviso | undefined {
@@ -141,12 +143,13 @@ function pasa(e: Temporada): Aviso | undefined {
   const m = v.meta; if (!m) return undefined;
   if (parseInt(m.id) < e.ano) { v.meta = undefined; return m.lista ? undefined : paga(e, m, m.tipo === 'puesto' && (e.historia.at(-1)?.puesto ?? v.puesto) <= m.n); }
   if (M['mt-fuera'] !== undefined) { delete M['mt-fuera']; v.meta = undefined; return undefined; }
-  if (M['mt-otra'] !== undefined) { delete M['mt-otra']; v.meta = media(e, 0.6, 1, 3); return undefined; }
+  if (M['mt-otra'] !== undefined) { delete M['mt-otra']; v.meta = otra(e); return undefined; }
   if (M['mt-sube'] !== undefined) { delete M['mt-sube']; v.meta = media(e, 0.6, 1, m.premio + 3.5); return undefined; }
   if (M['mt-baja'] !== undefined) { delete M['mt-baja']; v.meta = media(e, 0.3, 0, 1.2); return undefined; }
   const a = revisarMeta(e)!; let o: Aviso | undefined; if (a.lista && !m.lista) { m.lista = true; o = paga(e, m, true); }
+  if (m.lista && !m.sigue && !e.cuadro) { m.sigue = true; const x = otra(e); if (e.n <= ULTIMA && x.n < hoy(e)) v.citas.push({ carta: 'mt-lista', semana: v.va, dato: { meta: m.t, va: a.t, otra: x.t } }); }
   if (!e.cuadro && e.n >= MITAD[0] && e.n <= MITAD[1] && H['mt-mitad'] !== e.ano) {
-    H['mt-mitad'] = e.ano; const cual = m.lista ? 'lista' : a.parte < 0.35 ? 'mal' : a.parte >= 0.75 && m.nivel < 2 && m.n < m.parte ? 'bien' : '', otra = media(e, cual === 'mal' ? 0.3 : 0.6, 1, 0); if (cual && !(otra.n >= hoy(e) && cual !== 'mal')) v.citas.push({ carta: `mt-${cual}`, semana: v.va, dato: { meta: m.t, va: a.t, otra: otra.t } });
+    H['mt-mitad'] = e.ano; const cual = m.lista ? '' : a.parte < 0.35 ? 'mal' : a.parte >= 0.75 && m.nivel < 2 && m.n < m.parte ? 'bien' : '', x = media(e, cual === 'mal' ? 0.3 : 0.6, 1, 0); if (cual && !(x.n >= hoy(e) && cual !== 'mal')) v.citas.push({ carta: `mt-${cual}`, semana: v.va, dato: { meta: m.t, va: a.t, otra: x.t } });
   }
   return o;
 }

@@ -31,7 +31,7 @@ const sirve = (c: Carta, m: Mundo) => { try { return (!c.si || c.si(m)) && vivas
 const fresca = (v: Vida, c: Carta) => v.vistas[c.id] === undefined || (!c.una && v.va - v.vistas[c.id] >= (c.cada ?? 52));
 /** Que tan seguido habla la gente en cada momento, si no hay nada pendiente. Todos miran el mismo reloj: hace cuanto que no te habla nadie. Si hay algo grave (peso 9 o mas) sale eso y al tiro; con una lesion hablan mas. */
 const HABLA: Record<Momento, number> = { semana: 0, llegada: 0.3, antes: 0.25, despues: 0.3, pretemporada: 1 };
-function abrir(v: Vida, c: Carta, dato?: Record<string, string>) { v.carta = { id: c.id, ...(dato ? { dato } : {}) }; v.vistas[c.id] = v.va; v.ultimaCarta = v.va; v.cuantas++; v.ultimoQuien = c.de; return c; }
+function abrir(v: Vida, c: Carta, dato?: Record<string, string>) { v.carta = { id: c.id, ...(dato ? { dato } : {}) }; v.vistas[c.id] = v.va; v.ultimaCarta = v.va; v.cuantas++; v.ultimoQuien = c.de; if (c.id.startsWith('inicio-') && !c.citada) v.marcas.inicio = v.va; return c; }
 function sortear<T>(v: Vida, l: T[], peso: (x: T) => number): T | undefined { let s = l.reduce((n, x) => n + peso(x), 0); if (!l.length || s <= 0) return undefined; s *= azarVida(v); for (const x of l) if ((s -= peso(x)) <= 0) return x; return l.at(-1); }
 
 export const cartaAbierta = (e: Temporada) => { const k = e.c?.vida?.carta, c = k && POR_ID.get(k.id); return c && { carta: c, dato: k!.dato ?? {} }; };

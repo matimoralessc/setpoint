@@ -47,8 +47,8 @@ export interface VistaParte {
 export interface VistaRazon { t: string; bien: boolean; vale?: string }
 export interface VistaNota { titulo: string; marcador: string; detalle?: string; /** De 1 a 10. */ nota: number; razones: VistaRazon[]; meta?: { t: string; va: string; cumplida: boolean; cambios: Cambio[] }; dice?: VistaDicho; cambios?: Cambio[] }
 
-export interface VistaGente extends VistaPersona { id: Persona; conf: number; /** Solo si quieres otra palabra que palabraDe(id, conf). */ palabra?: string; recuerdo?: string; /** Todavía no existe, por ejemplo sin rival. */ falta?: string }
-export interface VistaMetaAno { id: string; nivel: 0 | 1 | 2; t: string; hoy: string; premio: string; falla: string }
+export interface VistaGente extends VistaPersona { id: Persona; conf: number; /** Solo si quieres otra palabra que palabraDe(id, conf). */ palabra?: string; recuerdo?: string; /** Desde dónde te da lo suyo, de 0 a 100, y qué es. */ raya?: number; da?: { t: string; ya: boolean }; /** Todavía no existe, por ejemplo sin rival. */ falta?: string }
+export interface VistaMetaAno { id: string; nivel: 0 | 1 | 2; t: string; hoy: string; premio: string }
 export interface VistaMetas { titulo: string; detalle: string; metas: VistaMetaAno[]; elegida: number }
 export interface VistaDiario { titulo: string; diario?: string; fecha: string; titular: string; baja: string; foto: Cara; dibujo?: string; tinte?: string; datos: { t: string; d: string }[] }
 export interface VistaLogro { titulo: string; detalle: string; estrellas?: 0 | 1 | 2 | 3; marca?: boolean; puntos?: string; cambios: Cambio[]; dice?: VistaDicho; otra?: string; boton?: string }
@@ -146,7 +146,7 @@ ${v.opciones.length ? `<div class="h-ops" role="group" aria-label="Otra cosa est
 /** Botón con las caras, para el lado derecho del encabezado de Hoy. Se ata por #hgente. */
 export const botonGente = (l: Cara[]) => `<button id="hgente" class="pl" aria-label="Tu gente"><span>${l.slice(0, 6).map((c) => cara(c)).join('')}</span><b>Tu gente</b></button>`;
 export function pintarGente(caja: HTMLElement, l: VistaGente[]) {
-  const una = (g: VistaGente) => { const r = g.id === 'rival', t = g.palabra ?? palabraDe(g.id, g.conf); return `<div>${cara(g.cara)}<b${largo(g.nombre, 14)}>${g.nombre}</b><small>${g.cargo}</small><span class="barra ${r ? 'duelo' : g.conf < 40 ? 'fria' : ''}" role="img" aria-label="${t}, ${Math.round(g.conf)} de 100"><i style="${r ? 'left' : 'width'}:${entre(g.conf, 4, r ? 96 : 100)}%"></i></span><p><em class="${g.conf < 20 ? 'mal' : g.conf < 40 ? 'fria' : ''}">${t}.</em> ${g.recuerdo ?? 'Todavía no han pasado por nada juntos.'}</p></div>`; };
+  const una = (g: VistaGente) => { const r = g.id === 'rival', t = g.palabra ?? palabraDe(g.id, g.conf); return `<div>${cara(g.cara)}<b${largo(g.nombre, 14)}>${g.nombre}</b><small>${g.cargo}</small><span class="barra ${r ? 'duelo' : g.conf < 40 ? 'fria' : ''}" role="img" aria-label="${t}, ${Math.round(g.conf)} de 100"><i style="${r ? 'left' : 'width'}:${entre(g.conf, 4, r ? 96 : 100)}%"></i>${g.raya ? `<s style="left:${g.raya}%"></s>` : ''}</span>${g.da ? `<q class="${g.da.ya ? 'ya' : ''}">${g.da.ya ? DIBUJO.si : ''}${g.da.ya ? g.da.t : `Al pasar la raya: ${g.da.t[0].toLowerCase()}${g.da.t.slice(1)}`}</q>` : ''}<p><em class="${g.conf < 20 ? 'mal' : g.conf < 40 ? 'fria' : ''}">${t}.</em> ${g.recuerdo ?? 'Todavía no han pasado por nada juntos.'}</p></div>`; };
   caja.innerHTML = `<div class="h-gente" data-aj="div">${l.map((g) => (g.falta ? `<div class="falta"><b>${g.cargo}</b><p>${g.falta}</p></div>` : una(g))).join('')}</div>`; ajusta(caja);
 }
 
@@ -200,7 +200,7 @@ const NIVEL = ['Segura', 'Exigente', 'Una locura'], CERRO = ['M0 60V47C40 45 74 
 const cerro = (n: number) => `<svg class="h-cerro" viewBox="0 -30 240 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60V44c50 6 70-14 120-10 44 4 70-14 120-8v34z" opacity=".35"/><path d="${CERRO[n]}"/></svg><svg class="h-bandera" viewBox="0 0 14 20" style="left:${(CIMA[n][0] / 2.4).toFixed(1)}%;bottom:${(((60 - CIMA[n][1]) / 90) * 100).toFixed(1)}%" aria-hidden="true"><path d="M1.6 20V1.4" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M1.6 1.4h11l-3 4 3 4h-11z"/></svg>`;
 /** alPasar pone el botón "Sin meta": el año sigue igual, sin premio ni costo. */
 export function pintarMetas(m: HTMLElement, v: VistaMetas, con: { volver(): void; alElegir(i: number): void; alPasar?(): void }) {
-  let i = v.elegida; hoja(m, v.titulo, { boton: 'Esta es mi meta', otro: con.alPasar && 'Sin meta' }, `<div class="h-metas" data-aj="button"><p>${v.detalle}</p><div class="h-tres" role="group" aria-label="Tu meta del año">${v.metas.map((x, k) => `<button data-i="${k}" class="nv${x.nivel}" aria-pressed="${k === i}"><em>${NIVEL[x.nivel]}${'<i></i>'.repeat(x.nivel + 1)}</em><b>${x.t}</b><p>${x.hoy}</p><div class="h-subida">${cerro(x.nivel)}</div><span>${DIBUJO.si}${junto(x.premio)}</span><span class="falla">${DIBUJO.equis}${junto(x.falla)}</span></button>`).join('')}</div></div>`, { ...con, seguir: () => con.alElegir(i), otro: con.alPasar });
+  let i = v.elegida; hoja(m, v.titulo, { boton: 'Esta es mi meta', otro: con.alPasar && 'Sin meta' }, `<div class="h-metas" data-aj="button"><p>${v.detalle}</p><div class="h-tres" role="group" aria-label="Tu meta del año">${v.metas.map((x, k) => `<button data-i="${k}" class="nv${x.nivel}" aria-pressed="${k === i}"><em>${NIVEL[x.nivel]}${'<i></i>'.repeat(x.nivel + 1)}</em><b>${x.t}</b><p>${x.hoy}</p><div class="h-subida">${cerro(x.nivel)}</div><span>${DIBUJO.si}${junto(x.premio)}</span></button>`).join('')}</div></div>`, { ...con, seguir: () => con.alElegir(i), otro: con.alPasar });
   ata(m, '[data-i]', (b) => { i = +b.dataset.i!; marca(m, '[data-i]', b); });
 }
 

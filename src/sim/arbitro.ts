@@ -102,6 +102,7 @@ export interface Marcador {
   sacador: Lado; tiebreak: boolean; primeroTB: Lado;
   campo0: 1 | -1;
   ganador?: Lado;
+  /** Se juega a puntos, sin games: el marcador no los muestra. */ sinGames?: true;
 }
 export const nuevoMarcador = (formato: Formato, sacador: Lado = 0): Marcador => ({
   formato, puntos: [0, 0], games: [0, 0], sets: [0, 0], cerrados: [], sacador, tiebreak: false, primeroTB: sacador, campo0: 1,

@@ -170,7 +170,7 @@ export const TITULARES: Titular[] = [
       (m) => B(`El número redondo cayó ${en(m)}, ante ${de(m).apellido}. Ya hay que contarlas dos veces.`),
       (m) => B(`El último fue ${en(m)}, ante ${de(m).apellido}. En su casa ya sacaron los libros de la repisa.`),
     ) },
-  { id: 'copa-solo', peso: 7, si: (m) => copa(m) && !m.equipo.entrenador && !m.equipo.preparador && !m.equipo.kine, t: () => 'Campeón, y sin nadie en el palco', baja: (m) => B(`${m.apellido} ganó ${el(m)} viajando solo. Buscó a quién abrazar y abrazó al juez de silla.`, `${m.apellido} ganó viajando solo. Buscó a quién abrazar y abrazó al juez de silla.`) },
+  { id: 'copa-solo', peso: 7, si: (m) => copa(m) && !m.equipo.entrenador && !m.equipo.preparador && !m.equipo.kine, t: () => 'Campeón, y sin nadie en el palco', baja: (m) => B(`${m.apellido} ganó ${el(m)} viajando solo. Buscó a quién abrazar, abrazó al juez de silla y llamó a su profe.`, `${m.apellido} ganó viajando solo. Abrazó al juez de silla y llamó a su profe.`) },
   { id: 'copa-pobre', peso: 8, si: (m) => copa(m) && m.pobre, t: (m) => T(`Con lo justo para el pasaje, ${m.apellido} es campeón`, 'Con lo justo para el pasaje, y campeón'), baja: (m) => B(`Ganó ${el(m)} y el cheque alcanza para seguir viajando. Esta noche se come con postre.`) },
   { id: 'copa-abajo', peso: 9, si: (m) => copa(m) && chico(m) && m.mejor < 70, t: (m) => T(`${m.apellido} vuelve a ganar, lejos de las cámaras`, 'Vuelve a ganar, lejos de las cámaras'), baja: (m) => B(`Fue ${m.mejor} del mundo y hoy celebra ${en(m)}. "Había echado de menos esto", dijo.`) },
   { id: 'copa-pasto', peso: 6, si: (m) => copa(m) && m.juegas?.sup === 'pasto',

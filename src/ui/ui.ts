@@ -303,7 +303,7 @@ export class UI {
   }
   marcador(m: Marcador, n: [string, string], ids: [string, string]) {
     const p = textoPuntos(m), sigue = m.ganador === undefined, q = llama(n);
-    this.placa = [0, 1].map((i) => ({ nombre: q[i], foto: bandera(ids[i]), saca: sigue && m.sacador === i, celdas: [...m.cerrados.map((c): Celda => ({ v: `${c.games[i]}`, tipo: c.games[i] > c.games[1 - i] ? 'set' : 'perdido' })), ...(sigue ? [{ v: `${m.games[i]}`, tipo: 'game' } as Celda, { v: p[i], tipo: 'punto' } as Celda] : [])] }));
+    this.placa = [0, 1].map((i) => ({ nombre: q[i], foto: bandera(ids[i]), saca: sigue && m.sacador === i, celdas: [...m.cerrados.map((c): Celda => ({ v: `${c.games[i]}`, tipo: c.games[i] > c.games[1 - i] ? 'set' : 'perdido' })), ...(sigue ? [...(m.sinGames ? [] : [{ v: `${m.games[i]}`, tipo: 'game' } as Celda]), { v: p[i], tipo: 'punto' } as Celda] : [])] }));
     this.hud?.marcador(this.placa, sigue ? importante(m) ?? '' : ''); this.lugar();
   }
   aviso(t: string, d = '', seg = 1.9) { const a = $('aviso'); a.children[0].textContent = t; a.children[1].textContent = d; a.classList.toggle('on', !!t); this.tA = seg; }
