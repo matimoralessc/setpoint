@@ -209,7 +209,7 @@ export function pintarLogro(m: HTMLElement, v: VistaLogro, con: { volver(): void
 /* ---------- Piezas en la cancha. Se agregan solas dentro de #ui y se esconden con el menú, la pausa y las repeticiones ---------- */
 
 export interface VistaMarca { t: string; lleva: number; de: number; cumplida: boolean }
-export interface VistaMomento { n: number; titulo: string; detalle: string }
+export interface VistaMomento { /** Sin número no queda la ficha chica. */ n?: number; titulo: string; detalle: string }
 export interface VistaEleccion { titulo: string; opciones: { id: string; t: string; detalle?: string }[]; /** La que va si nadie toca. Sin ella el reloj corre bajo el título y al final no pasa nada. */ defecto?: string; /** Segundos para elegir. */ seg?: number; cara?: Cara }
 export interface VistaTanda { t: string; puntos: number; /** Puntos para una, dos y tres estrellas. */ cortes: [number, number, number]; /** Listo para leer: "Quedan 5 pelotas" o "12 segundos". */ queda: string }
 
@@ -223,8 +223,8 @@ export function ponerMarca(v?: VistaMarca) {
 let tM = 0;
 /** Parte un momento. Se queda seg segundos arriba al centro y después se guarda como ficha chica. */
 export function ponerMomento(v?: VistaMomento, seg = 2.4) {
-  clearTimeout(tM); if (!v) { el('hmomento')?.remove(); el('hcuantos')?.remove(); return; } const d = pieza('hmomento', 'centro'), c = pieza('hcuantos', 'chips', 'hmarca');
-  d.innerHTML = `<strong>${v.titulo}</strong>${v.detalle ? `<span>${v.detalle}</span>` : ''}`; c.textContent = `Momento ${v.n}`; d.classList.add('on'); tM = window.setTimeout(() => d.classList.remove('on'), seg * 1000);
+  clearTimeout(tM); if (!v) { el('hmomento')?.remove(); el('hcuantos')?.remove(); return; } const d = pieza('hmomento', 'centro'); if (v.n) pieza('hcuantos', 'chips', 'hmarca').textContent = `Momento ${v.n}`;
+  d.innerHTML = `<strong>${v.titulo}</strong>${v.detalle ? `<span>${v.detalle}</span>` : ''}`; d.classList.add('on'); tM = window.setTimeout(() => d.classList.remove('on'), seg * 1000);
 }
 /** Guarda el aviso antes de tiempo: pasó algo que hay que anunciar en ese mismo lugar. */
 export const callarMomento = () => el('hmomento')?.classList.remove('on');

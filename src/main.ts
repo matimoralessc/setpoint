@@ -34,6 +34,7 @@ import { despues, EnCancha, enfrente, jugada, publicoDe, terminarEjercicio, term
 import { limpiarCancha, ponerMarca, ponerTanda, saltar } from './ui/hoy';
 import { ayudanteDe, Entreno, vaEn } from './juego/vida/ejercicios';
 import { largoMomentos, manoDe } from './juego/vida/escalera';
+import { tacto } from './juego/vida/tacto';
 import { Momentos } from './juego/vida/momentos';
 import { armarReto, PartidoReto, type Reta } from './juego/vida/retos';
 import { Blancos } from './escena/blancos';
@@ -124,7 +125,7 @@ function practicar() {
 }
 ui.alPracticar = practicar; ui.alPortada = () => portada.entra();
 ui.alEjercicio = () => { if (!practica) return; practica.sucesos.length = 0; practica.elegirEjercicio(ui.o.ejercicio); figs[0].reiniciar(); bola.limpiar(); camLista = false; rivalVisible(); ui.cuenta(practica); };
-const ajustes = () => (duelo ? { ayuda: duelo.t.ayuda, nivel: 'medio' as const, rapidez: duelo.t.rapidez, carrera: duelo.t.carrera } : { ayuda: ui.o.ayuda, nivel: elegido().nivel, mano: elegido().mano, rapidez: elegido().rapidez, carrera: ui.o.carrera });
+const ajustes = () => (duelo ? { ayuda: duelo.t.ayuda, nivel: 'medio' as const, rapidez: duelo.t.rapidez, carrera: duelo.t.carrera } : { ayuda: ui.o.ayuda, nivel: elegido().nivel, mano: elegido().mano, siente: enGira && !reto ? tacto(ui.gira?.c) : undefined, rapidez: elegido().rapidez, carrera: ui.o.carrera });
 ui.alCambiar = () => { if (ui.o.calidad !== antesQ) nitidez(true); son.activo = ui.o.sonido; if (p) lleno(); if (!ui.o.sonido || !ui.o.juez) son.callar(); if (demo) mostrarElegidos(); else { p.aj = ajustes(); nitidez(true); } };
 const empezarPartido = (detalle = '') => {
   nuevo(false); ui.mostrar('juego'); corriendo = true; mandos.soltar(); pantalla(); son.despertar(); voces = [...VOCES].sort(() => son.azar() - 0.5).slice(0, 2);
@@ -242,7 +243,7 @@ function efectos(s: Extract<(typeof p.sucesos)[number], { tipo: 'golpe' }>) {
 }
 function sucesos() {
   for (const s of p.sucesos.splice(0)) {
-    const dice = cancha?.oye(s); if (dice) ui.aviso(...dice, 2.6);
+    const dice = cancha?.oye(s); if (dice && s.tipo === 'fallo') s.detalle = dice.filter(Boolean).join(': '); else if (dice) ui.aviso(...dice, 2.6);
     if (s.tipo === 'golpe') { bola.cortar(); primero = undefined; recien = true; tGolpe = p.t; pego = s.quien;
       const g = p.j[s.quien].golpe ?? ''; if (!demo) efectos(s); if (!demo && g === 'willy') { ui.aviso('Gran Willy', p.j[s.quien].f.nombre, 1.4); if (ui.o.publico) son.tocar('publico-ooh', 0.6); } if (!demo) son.golpe(s, g, Math.hypot(p.pelota.giro.x, p.pelota.giro.y, p.pelota.giro.z), (s.pos.x * p.campo(0)) / 9);
       if (s.saque && !demo) ui.velocidad(s.kmh, s.tipoSaque && { plano: 'Plano', cortado: 'Cortado', liftado: 'Liftado', abajo: 'Por abajo' }[s.tipoSaque]); if (!demo && s.quien === 0) vibrar(p.t - tAzul < 0.05 ? [45, 25, 80] : Math.round(8 + 26 * s.fuerza)); }

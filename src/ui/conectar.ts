@@ -14,6 +14,7 @@ import { acabarSolo, dejado, dejar, olvidar, volver } from '../juego/vida/guarda
 import { logro, ofrecer, paraRepetir, premiar, tarjeta, type Entreno, type IdEjercicio } from '../juego/vida/ejercicios';
 import { acomodarMano, anotarMinutos, largoMomentos, minutosDe } from '../juego/vida/escalera';
 import { ESTADOS } from '../juego/vida/estados';
+import { afinados, comoVienes, luce } from '../juego/vida/tacto';
 import { cartaAbierta, mundo, responder, sacar, salidas, textoCarta, vivas } from '../juego/vida/mazo';
 import { metaAbierta, ofrecerMetas, ponerMeta, tocaMeta, vistaMetas } from '../juego/vida/metaano';
 import { Momentos } from '../juego/vida/momentos';
@@ -270,24 +271,26 @@ export function terminarReto(e: Temporada, r: Reta, gane: boolean, detalle: stri
 /** main.ts la crea junto con el partido, le pasa cada suceso y la llama una vez por cuadro. */
 export class EnCancha {
   readonly meta?: Meta; /** Tu entrenador te está hablando en el cambio de lado: el partido espera, máximo 6 segundos. */ espera = false;
-  private de: string; private charla?: Charla; private dice?: Conversacion; private n = 0; private abierta?: unknown; private cierra?: () => void; private reloj = 0; private tapa = 0; private seg: number; private con: Pick<Con, 'cara'>;
+  private de: string; private charla?: Charla; private dice?: Conversacion; private n = 0; private abierta?: unknown; private cierra?: () => void; private reloj = 0; private tapa = 0; private seg: number; private con: Pick<Con, 'cara'>; private finos: (keyof Atributos)[]; private mio = { golpe: '', saca: false };
   constructor(readonly e: Temporada, readonly p: Partido, readonly a: Antes, con: Pick<Con, 'cara'>) {
-    this.con = con; this.seg = a.seg ?? 0; H.limpiarCancha(); llegar(p, { energia: a.energia, estados: vidaDe(e).estados.map((x) => x.id), lesion: !!e.c!.lesion });
+    this.con = con; this.seg = a.seg ?? 0; this.finos = afinados(e.c); H.limpiarCancha(); llegar(p, { energia: a.energia, estados: vidaDe(e).estados.map((x) => x.id), lesion: !!e.c!.lesion });
     if (a.plan) { this.meta = new Meta(a.plan.plan, a.plan.de, a.plan.entrenador); this.charla = new Charla(p, this.meta.oido); }
     this.de = cual(e); const x = dejado(this.de); if (x) volver(p, x.g, this.meta, this.charla);
   }
-  /** Devuelve [título, detalle] cuando hay algo que avisar. */
+  /** Devuelve [título, detalle] cuando hay algo que avisar. En un punto, va debajo de cómo terminó. */
   oye(s: Suceso): [string, string] | undefined {
     this.a.seg = this.seg; const t = this.meta?.oye(this.p, s); if (s.tipo === 'turno') { this.charla?.vencer(); dejar(this.de, this.a, this.p, false, this.meta, this.charla); } else if (s.tipo === 'fallo' && s.fallo.tipo === 'punto') dejar(this.de, this.a, this.p, true, this.meta, this.charla); if (s.tipo === 'fallo' || s.tipo === 'pide') H.callarMomento(); if (s.tipo === 'fin') H.limpiarCancha();
     if (s.tipo === 'cambio' && !(this.p instanceof Momentos) && (this.dice = this.charla?.cambio())) { this.espera = true; this.tapa = 0.8; }
-    return t ? ['Meta cumplida', t.replace(/^Meta cumplida: ./, (x) => x.at(-1)!.toUpperCase())] : undefined;
+    if (s.tipo === 'turno') this.mio.golpe = ''; else if (s.tipo === 'golpe' && !s.quien) this.mio = { golpe: this.p.j[0].golpe ?? '', saca: s.saque };
+    if (t) return ['Meta cumplida', t.replace(/^Meta cumplida: ./, (x) => x.at(-1)!.toUpperCase())]; if (!this.finos.length || s.tipo !== 'fallo' || s.fallo.tipo !== 'punto' || s.fallo.para || !this.mio.golpe || /^(Game|Set|Partido) /.test(s.detalle)) return;
+    const p = this.p, m = luce(this.finos, { ...this.mio, golpes: p.golpes, resta: p.punto.sacador === 1, grande: p.tension > 0.6 }); return m ? [m, ''] : undefined;
   }
   /** Lo que te dice tu entrenador, cuando ya pasó la cortina. */
   private habla(c: Conversacion) { this.dice = undefined; H.ponerEleccion({ titulo: c.dice, cara: quien(this.e, this.con, 'entrenador').cara, opciones: c.opciones, seg: c.segundos }, (id, toco) => { this.espera = false; this.charla!.responde(toco ? id : undefined); }); }
   /** ritmo es la velocidad del juego. */
   cuadro(dt: number, ritmo = 1) {
-    this.seg += dt; const m = this.meta, p = this.p; if (m) H.ponerMarca({ t: m.plan.t, lleva: m.lleva, de: m.de, cumplida: m.cumplida }); if (this.dice && (this.tapa -= dt) <= 0) this.habla(this.dice); if (!(p instanceof Momentos)) return;
-    if (p.momento.n !== this.n) { this.reloj = this.n ? p.quieta / ritmo + 0.3 : 2.6; this.n = p.momento.n; } if (this.reloj > 0 && (this.reloj -= dt) <= 0) H.ponerMomento(p.momento);
+    this.seg += dt; const m = this.meta, p = this.p; if (m) H.ponerMarca({ t: m.plan.t, lleva: m.lleva, de: m.de, cumplida: m.cumplida }); if (this.dice && (this.tapa -= dt) <= 0) this.habla(this.dice); if (!(p instanceof Momentos)) { if (this.reloj < 2.6 && (this.reloj += dt) >= 2.6 && !this.a.seg) { const x = comoVienes(this.e.c); if (x) H.ponerMomento(x); } return; }
+    if (p.momento.n !== this.n) { this.reloj = this.n ? p.quieta / ritmo + 0.3 : 2.6; this.n = p.momento.n; } if (this.reloj > 0 && (this.reloj -= dt) <= 0) H.ponerMomento(p.momento.n === 1 ? { ...p.momento, ...comoVienes(this.e.c) } : p.momento);
     if (p.eleccion !== this.abierta) { this.abierta = p.eleccion; this.cierra?.(); this.cierra = undefined; if (p.eleccion) this.cierra = H.ponerEleccion({ ...p.eleccion, seg: Math.max(1.5, (p.faltaPausa - 0.5) / ritmo) }, (id, toco) => { if (toco) p.escoger(id); }); }
   }
   /** Lo que pide despues(). */

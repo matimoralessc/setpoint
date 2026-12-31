@@ -5,6 +5,7 @@ import { ficha, INVENTADOS, partir } from '../jugadores';
 import { nivelBase, suerteDe } from '../nivel';
 import { usd } from '../plata';
 import { ESTADOS } from './estados';
+import { acostumbrar } from './tacto';
 import { PERSONAS, type Efecto, type Persona, type Promesa, type Quien, type Reto } from './tipos';
 
 /** Un partido ya jugado, como lo recuerda la gente. va es la semana de la carrera en que fue. */
@@ -27,7 +28,7 @@ export interface Vida {
   estados: { id: string; quedan: number }[]; promesas: Compromiso[]; avisos: Aviso[]; caja: { entra: Cuentas; sale: Cuentas; xp: number };
   amigo: string; rival?: Rival; duelos: Record<string, [number, number]>; racha: number; sinJugar: number; ultimo?: Hecho; torneos: number;
   /** Cuanto se corre la dificultad a tu medida, y con cuantos partidos lo aprendio. */ escalera?: [corre: number, partidos: number]; /** Segundos de tus ultimos cinco partidos. */ tarda?: Partial<Record<'momentos' | 'completo', number[]>>;
-  /** Las pantallas que faltan por ver. Las escribe conectar.ts. */ espera?: object[]; /** El golpe que te pidio tu entrenador en la ultima nota, y cuando. */ pide?: [golpe: keyof Atributos, va: number];
+  /** Las pantallas que faltan por ver. Las escribe conectar.ts. */ espera?: object[]; /** Los golpes a los que ya te acostumbraste: lo que subas por encima se siente en la cancha. */ huella?: Atributos; /** El golpe que te pidio tu entrenador en la ultima nota, y cuando. */ pide?: [golpe: keyof Atributos, va: number];
   lesion?: [nombre: string, semanas: number]; casa?: number; invita?: number; meta?: Meta; plan?: string; estrellas: Record<string, number>; hechos: Record<string, number>; diario: Recorte[];
 }
 
@@ -121,10 +122,10 @@ export function semanaVida(c: Carrera, d: DeLaSemana) {
   const caja = v.caja; v.caja = { entra: {}, sale: {}, xp: 0 }; return caja;
 }
 /** Parte otra semana. */
-export function otraSemana(c: Carrera, semanas: number) { const v = c.vida; if (!v) return; v.va += semanas; v.cuantas = 0; v.plan = undefined; v.citas = v.citas.filter((x) => v.va - x.semana < 30); }
+export function otraSemana(c: Carrera, semanas: number) { const v = c.vida; if (!v) return; acostumbrar(c, semanas); v.va += semanas; v.cuantas = 0; v.plan = undefined; v.citas = v.citas.filter((x) => v.va - x.semana < 30); }
 
 /** Fin de ano: se revisa la meta y pasan las semanas de pretemporada. Devuelve lo que se cuenta en el cierre. */
 export function anoVida(c: Carrera, d: { puesto: number; titulos: number; semanas: number }): string[] {
-  const v = c.vida; if (!v) return []; const notas: string[] = []; v.puesto = d.puesto; v.torneos = 0; v.va += d.semanas; for (const p of v.promesas) p.hasta += d.semanas; v.cuantas = 0; v.sinJugar = 0; v.animo = entre(v.animo + (NORMAL + 5 - v.animo) * 0.5, 0, 100); v.estados = v.estados.filter((x) => x.quedan > 3 || ESTADOS[x.id]?.racha);
+  const v = c.vida; if (!v) return []; const notas: string[] = []; acostumbrar(c, d.semanas); v.puesto = d.puesto; v.torneos = 0; v.va += d.semanas; for (const p of v.promesas) p.hasta += d.semanas; v.cuantas = 0; v.sinJugar = 0; v.animo = entre(v.animo + (NORMAL + 5 - v.animo) * 0.5, 0, 100); v.estados = v.estados.filter((x) => x.quedan > 3 || ESTADOS[x.id]?.racha);
   return notas;
 }
