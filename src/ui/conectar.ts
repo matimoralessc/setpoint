@@ -59,7 +59,15 @@ export function contestar(e: Temporada, i: number, con: Pick<Con, 'cara'>): H.Vi
 }
 /** Lo que te da cada uno cuando su barra pasa la raya. */
 const TE_DA: [keyof typeof RAYA, string][] = [['entrenador', '+1 punto en cada entrenamiento'], ['casa', '+3 de energía cada semana'], ['agente', 'Auspicios 10 % mejores'], ['amigo', 'Perder te duele la mitad'], ['hinchas', 'Te empujan en los puntos grandes']];
-function cambioDeRaya(e: Temporada, antes: typeof TE_DA) { const x = TE_DA.find((q) => cree(e.c!, q[0]) !== antes.includes(q)); return x && `${nombrePersona(vidaDe(e), x[0])} ${antes.includes(x) ? 'bajó de la raya. Pierdes' : 'pasó la raya. Ahora tienes'}: ${x[1][0].toLowerCase()}${x[1].slice(1)}.`; }
+/** Lo que se dice cuando alguien cruza su raya: [para arriba, para abajo]. # es el apellido del amigo. */
+const CRUZA: Record<keyof typeof RAYA, [string, string]> = {
+  entrenador: ['Tu entrenador ya confía en ti. Ganas +1 punto en cada entrenamiento.', 'Tu entrenador ya no confía tanto en ti. Pierdes el +1 punto en cada entrenamiento.'],
+  casa: ['En tu casa están contigo. Ganas +3 de energía cada semana.', 'En tu casa te sienten lejos. Pierdes el +3 de energía cada semana.'],
+  agente: ['Tu agente ya se la juega por ti. Los auspicios nuevos pagan 10 % más.', 'Tu agente ya no se la juega por ti. Los auspicios nuevos ya no traen el 10 % extra.'],
+  amigo: ['# ya es tu amigo de verdad. Ahora perder te duele la mitad.', '# se está alejando. Perder te vuelve a doler entero.'],
+  hinchas: ['Los hinchas ya son tuyos. Te empujan en los puntos grandes.', 'Los hinchas se enfriaron. Ya no te empujan en los puntos grandes.'],
+};
+function cambioDeRaya(e: Temporada, antes: typeof TE_DA) { const x = TE_DA.find((q) => cree(e.c!, q[0]) !== antes.includes(q)); return x && CRUZA[x[0]][antes.includes(x) ? 1 : 0].replace('#', nombrePersona(vidaDe(e), 'amigo')); }
 export const vistaAviso = (e: Temporada, a: Aviso, con: Pick<Con, 'cara'>): H.VistaRespuesta => ({ ...quien(e, con, a.de, undefined, a.bien ? 'bien' : 'mal'), dice: a.t, cambios: a.cambios });
 
 /* ---------- Hoy ---------- */
