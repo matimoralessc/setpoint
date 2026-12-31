@@ -2,3 +2,7 @@ node_modules
 dist
 despliegue/claves.env
 *.local.json
+app/ios/juego
+app/ios/build
+*.local.xcconfig
+xcuserdata

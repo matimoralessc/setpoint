@@ -1,0 +1,4 @@
+// Tu cuenta de Apple va en Equipo.local.xcconfig, que no se sube. Cómo se hace está en app/LEEME.md
+PRODUCT_BUNDLE_IDENTIFIER = com.setpoint.tenis
+DEVELOPMENT_TEAM =
+#include? "Equipo.local.xcconfig"
