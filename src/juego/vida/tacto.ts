@@ -26,12 +26,12 @@ export function comoVienes(c?: Carrera): { titulo: string; detalle: string } | u
   const pesa = (id: string) => Object.values(ESTADOS[id].da).reduce((s, x) => s + Math.abs(x), 0), l = (c?.vida?.estados ?? []).filter((x) => ESTADOS[x.id]).sort((a, b) => pesa(b.id) - pesa(a.id)).map((x) => ESTADOS[x.id]); if (!l.length) return;
   return l.length === 1 ? { titulo: l[0].nombre, detalle: l[0].cancha } : { titulo: l[0].nombre, detalle: `${l[0].cancha}. ${l[1].nombre}` };
 }
-const LUCE: Record<keyof Atributos, string> = { derecha: 'Esa derecha la entrenaste', reves: 'Ese revés lo entrenaste', saque: 'Ese saque lo entrenaste', resto: 'Ese resto lo entrenaste', volea: 'Esa volea la entrenaste', slice: 'Esa cortada la entrenaste', toque: 'Esa mano la entrenaste', piernas: 'Esas piernas las entrenaste', fondo: 'Ese aire lo entrenaste', mente: 'Esa cabeza fría la entrenaste' };
+export const LUCE: Record<keyof Atributos, string> = { derecha: 'Esa derecha la entrenaste', reves: 'Ese revés lo entrenaste', saque: 'Ese saque lo entrenaste', resto: 'Ese resto lo entrenaste', volea: 'Esa volea la entrenaste', slice: 'Esa cortada la entrenaste', toque: 'Esa mano la entrenaste', piernas: 'Esas piernas las entrenaste', fondo: 'Ese aire lo entrenaste', mente: 'Esa cabeza fría la entrenaste' };
 /** Un punto ganado. golpe es el ultimo tuyo y golpes cuantos tuvo el punto. */
 export interface Ganado { golpe: string; saca: boolean; golpes: number; resta: boolean; grande: boolean }
 const VE: Record<keyof Atributos, (g: Ganado) => boolean> = {
   derecha: (g) => !g.saca && g.golpe === 'drive', reves: (g) => /^reves|^willy/.test(g.golpe), saque: (g) => g.saca, volea: (g) => /^volea|^smash/.test(g.golpe), slice: (g) => !g.saca && /^cortado/.test(g.golpe), toque: (g) => /^dejada|^globo/.test(g.golpe),
   resto: (g) => g.resta && g.golpes < 4, piernas: (g) => g.golpes > 5, fondo: (g) => g.golpes > 7, mente: (g) => g.grande,
 };
-/** La primera vez que un golpe afinado te gana un punto, se dice. Saca ese golpe de la lista. */
-export function luce(l: (keyof Atributos)[], g: Ganado) { const i = l.findIndex((k) => VE[k](g)); return i < 0 ? undefined : LUCE[l.splice(i, 1)[0]]; }
+/** Los golpes afinados que te dieron ese punto. */
+export const sirvieron = (l: (keyof Atributos)[], g: Ganado) => l.filter((k) => VE[k](g));

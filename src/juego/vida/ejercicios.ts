@@ -314,7 +314,7 @@ export function premioDe(c: Carrera, id: IdEjercicio, estrellas: number, semanas
 }
 /** Cobra el ejercicio: guarda la marca, cambia de nivel y entrega el extra. Despues la semana sigue con empezar(e, false, 'entrena'), que ya da lo de siempre y gasta la energia. Con repite no se jugo: se cobra la mejor marca. */
 export function premiar(e: Temporada, id: IdEjercicio, estrellas: number, repite = false): Premio {
-  const c = e.c!, v = c.vida!, m = marca(v, id), p = premioDe(c, id, estrellas, semanasDe(e.n), repite); aplicar(c, { ...(p.extra ? { xp: p.extra } : {}), ...(p.estado ? { estado: p.estado } : {}) }, false); v.marcas[`entreno-${id}`] = v.va; if (repite) return p;
+  const c = e.c!, v = c.vida!, m = marca(v, id), p = premioDe(c, id, estrellas, semanasDe(e.n), repite); aplicar(c, { ...(p.extra ? { xp: p.extra } : {}), ...(p.estado ? { estado: p.estado } : {}) }, false); v.marcas[`entreno-${id}`] = v.va; if (v.pide && DE_ATR[v.pide[0]] === id) v.pide = undefined; if (repite) return p;
   if (estrellas) v.estrellas[id] = Math.max(m.mejor, m.nivel * 3 + estrellas); v.estrellas[`${id}-n`] = clamp(m.nivel + (estrellas === 3 ? 1 : estrellas === 0 ? -1 : 0), 0, NIVELES - 1); v.hechos.ejercicios = (v.hechos.ejercicios ?? 0) + 1; return p;
 }
 const MUESTRA = ['Mañana sale', 'Una estrella', 'Dos estrellas', 'Tres estrellas'], CUAL = ['primera', 'segunda', 'tercera'];
@@ -350,10 +350,11 @@ const QUE: Record<keyof Atributos, string> = { derecha: 'Tu derecha', reves: 'Tu
 /** Los tres ejercicios de esta semana, cada uno con su porque. No cambian aunque se pregunte de nuevo. */
 export function ofrecer(e: Temporada): Oferta[] {
   const c = e.c!, v = c.vida, va = v?.va ?? 0, s = (k: string) => suerteDe(`${e.suerte}|${va}|${k}`), hace = (id: IdEjercicio) => { const x = v?.marcas[`entreno-${id}`]; return x === undefined ? 99 : va - x; };
-  const atrs = Object.keys(NOMBRE_ATR) as (keyof Atributos)[], libre = atrs.filter((a) => hace(DE_ATR[a]) > 2), o: { a: keyof Atributos; porque: string; de: Oferta['de'] }[] = [], usa = (a: keyof Atributos, porque: string, de: Oferta['de']) => { if (o.length < 3 && libre.includes(a) && !o.some((x) => x.a === a)) o.push({ a, porque, de }); };
+  const atrs = Object.keys(NOMBRE_ATR) as (keyof Atributos)[], libre = atrs.filter((a) => hace(DE_ATR[a]) > 2), o: { a: keyof Atributos; porque: string; de: Oferta['de'] }[] = [], usa = (a: keyof Atributos, porque: string, de: Oferta['de'], siempre = false) => { if (o.length < 3 && (siempre || libre.includes(a)) && !o.some((x) => x.a === a)) o.push({ a, porque, de }); };
+  const n = c.equipo.entrenador ? profe(c).split(' ')[0] : profe(c); if (v?.pide && va - v.pide[1] < 5) usa(v.pide[0], `${n} te lo pidió después del partido`, 'entrenador', true);
   const p = v && porDerrota(v); if (p) usa(p[0], p[1], 'derrota');
   const bajo = [...libre].sort((a, b) => c.notas[a] - c.notas[b]), k = s('bajo'), i = k < 0.36 ? 0 : k < 0.64 ? 1 : k < 0.85 ? 2 : 3; for (const a of [...bajo.slice(i), ...bajo.slice(0, i)]) if (!o.some((x) => x.de === 'flojo')) usa(a, a === bajo[0] ? `${QUE[a]} ${a === 'piernas' ? 'son' : 'es'} lo más bajo que tienes` : `${QUE[a]} se ${a === 'piernas' ? 'están' : 'está'} quedando atrás`, 'flojo');
-  const n = c.equipo.entrenador ? profe(c).split(' ')[0] : profe(c), pide = [...libre].sort((a, b) => s(`pide${b}`) + Math.min(1, hace(DE_ATR[b]) / 40) - s(`pide${a}`) - Math.min(1, hace(DE_ATR[a]) / 40)); for (const a of pide) usa(a, `${n} ${FRASE[a]}`, 'entrenador');
+  const pide = [...libre].sort((a, b) => s(`pide${b}`) + Math.min(1, hace(DE_ATR[b]) / 40) - s(`pide${a}`) - Math.min(1, hace(DE_ATR[a]) / 40)); for (const a of pide) usa(a, `${n} ${FRASE[a]}`, 'entrenador');
   return o.map((x) => { const d = EJERCICIO[DE_ATR[x.a]], q = vaEn(c, d.id); return { id: d.id, nombre: d.nombre, como: d.como, premio: d.premio, atr: x.a, porque: x.porque, de: x.de, nivel: q.nivel, estrellas: q.estrellas, repetir: mejorMarca(c, d.id), da: [0, 1, 2, 3].map((k) => premioDe(c, d.id, k, semanasDe(e.n))) as Oferta['da'] }; });
 }
 /** La oferta como la pide pintarEjercicios en hoy.ts. */

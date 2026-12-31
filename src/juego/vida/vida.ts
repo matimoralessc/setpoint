@@ -28,7 +28,7 @@ export interface Vida {
   estados: { id: string; quedan: number }[]; promesas: Compromiso[]; avisos: Aviso[]; caja: { entra: Cuentas; sale: Cuentas; xp: number };
   amigo: string; rival?: Rival; duelos: Record<string, [number, number]>; racha: number; sinJugar: number; ultimo?: Hecho; torneos: number;
   /** Cuanto se corre la dificultad a tu medida, y con cuantos partidos lo aprendio. */ escalera?: [corre: number, partidos: number]; /** Segundos de tus ultimos cinco partidos. */ tarda?: Partial<Record<'momentos' | 'completo', number[]>>;
-  /** Las pantallas que faltan por ver. Las escribe conectar.ts. */ espera?: object[]; /** Los golpes a los que ya te acostumbraste: lo que subas por encima se siente en la cancha. */ huella?: Atributos; /** El golpe que te pidio tu entrenador en la ultima nota, y cuando. */ pide?: [golpe: keyof Atributos, va: number];
+  /** Las pantallas que faltan por ver. Las escribe conectar.ts. */ espera?: object[]; /** Los golpes a los que ya te acostumbraste: lo que subas por encima se siente en la cancha. */ huella?: Atributos; /** El golpe que te pidio tu entrenador en la ultima nota, y cuando. */ pide?: [golpe: keyof Atributos, va: number]; /** Las razones de la ultima nota, para no repetirlas. */ dichas?: string[]; /** El plan que usas cuando el partido no pide pensarlo. */ siempre?: string;
   lesion?: [nombre: string, semanas: number]; casa?: number; invita?: number; meta?: Meta; plan?: string; estrellas: Record<string, number>; hechos: Record<string, number>; diario: Recorte[];
 }
 

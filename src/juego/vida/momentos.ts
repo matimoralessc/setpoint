@@ -148,7 +148,7 @@ export const dondeVan = (m: Marcador, c: Caso, el = 'él') => DONDE[c](marca(m.g
 /** van y sets: como iba el marcador al partir. */
 export interface Momento { n: number; titulo: string; detalle: string; caso: Caso; van?: [number, number]; sets?: number }
 /** cambio: cuanto se movio tu chance de ganar el partido en ese momento, de -1 a 1. */
-export interface Jugado { titulo: string; caso: Caso; marca: string; puntos: number; ganados: number; cambio: number }
+export interface Jugado { titulo: string; caso: Caso; /** Los juegos al empezarlo. */ marca: string; puntos: number; ganados: number; cambio: number }
 interface Salto { m: Marcador; caso: Caso; t: Tramo; stats: [Stats, Stats]; impulso: number; hecho?: Jugado }
 const CIERRA = 0.5, PIENSA = 5, MIRA = 1.3, EMPUJA = 0.02;
 
@@ -218,7 +218,7 @@ export class Momentos extends Partido {
     }
     t.ahora = [...m.games]; caso ??= 'juego'; this.salto = { m, caso, t, stats, impulso, hecho: this.resumen(cambio) }; this.cortina = this.relatar(t, m, caso); this.quieta = entre(0.9 + this.cortina.length / 26, 1.6, 3.2);
   }
-  private resumen(cambio: number): Jugado { return { titulo: this.momento.titulo, caso: this.momento.caso, marca: marca(this.marcador.games), puntos: this.vivos - this.desde, ganados: this.stats[0].puntos - this.ganados, cambio: Math.round(cambio * 100) / 100 }; }
+  private resumen(cambio: number): Jugado { return { titulo: this.momento.titulo, caso: this.momento.caso, marca: marca(this.momento.van ?? this.marcador.games), puntos: this.vivos - this.desde, ganados: this.stats[0].puntos - this.ganados, cambio: Math.round(cambio * 100) / 100 }; }
   /** Reparte en las cuentas un punto que nadie vio. */
   private contar(x: [Stats, Stats], s: Lado, g: Lado, quiebra: boolean) {
     const f = this.j[s].f, S = x[s], u = this.azar(), v = this.azar(), pri = this.azar() < f.primero; x[g].puntos++; S.saques++; if (pri) S.primeros++; if (g === s) S[pri ? 'gana1' : 'gana2']++; if (quiebra) { x[otro(s)].chances++; if (g !== s) x[g].quiebres++; }

@@ -47,7 +47,7 @@ export class Oido {
 
 // ---------- los planes ----------
 /** Lo que se sabe antes de entrar. mios son tus golpes de hoy (enCancha en la carrera). ultimo es el plan que usaste la vez anterior. */
-export interface Previa { yo: Ficha; rival: Ficha; sup: Superficie; formato: Formato; momentos: boolean; chance: number; mios?: Atributos; energia?: number; ultimo?: string }
+export interface Previa { yo: Ficha; rival: Ficha; sup: Superficie; formato: Formato; momentos: boolean; chance: number; mios?: Atributos; energia?: number; ultimo?: string; /** Cuantos puntos se juegan en los momentos. Las metas estan pensadas para 16. */ puntos?: number }
 interface Mira extends Previa { m: Atributos; r: Atributos; j: NonNullable<(typeof JUEGO)[string]> }
 export interface Plan {
   id: string; t: string; familia: 'saque' | 'resto' | 'fondo' | 'red' | 'cabeza';
@@ -77,20 +77,27 @@ export const PLANES: Plan[] = [
 export const planDe = (id?: string) => PLANES.find((x) => x.id === id);
 /** Puntos de un partido completo, comparado con uno de 4 juegos. */
 const LARGO = ({ games: g, sets: s }: Formato) => (g < 3 ? 0.55 : g < 5 ? 1 : 1.38) * (s === 1 ? 1 : s === 2 ? 2.5 : 4.2);
-export const cuantoPide = (p: Plan, e: Pick<Previa, 'formato' | 'momentos'>) => { const n = e.momentos ? p.pide[1] : p.pide[0] * LARGO(e.formato), paso = n > 100 ? 10 : 1; return Math.max(1, Math.round(n / paso) * paso); };
+/** Los puntos que tendria un partido normal: con eso se miden las metas. */
+export const cuantos = (e: Pick<Previa, 'formato' | 'momentos' | 'puntos'>) => (e.momentos ? e.puntos ?? 16 : 45 * LARGO(e.formato));
+export const cuantoPide = (p: Plan, e: Pick<Previa, 'formato' | 'momentos' | 'puntos'>) => { const n = e.momentos ? (p.pide[1] * cuantos(e)) / 16 : p.pide[0] * LARGO(e.formato), paso = n > 100 ? 10 : 1; return Math.max(1, Math.round(n / paso) * paso); };
 
-export interface Propuesta { plan: Plan; dice: string; meta: string; de: number; /** Lo propone tu entrenador. */ entrenador: boolean; /** Es el que usaste la vez anterior. */ repite: boolean }
+export interface Propuesta { plan: Plan; dice: string; meta: string; de: number; /** Para cuantos puntos esta pensada esa meta. */ por?: number; /** Lo propone tu entrenador. */ entrenador: boolean; /** Es el que usaste la vez anterior. */ repite: boolean }
 /** Los tres que tocan contra este rival. El primero es el del entrenador. Siempre salen de familias distintas. */
 export function proponer(e: Previa): Propuesta[] {
   const x: Mira = { ...e, m: e.mios ?? notasDe(e.yo), r: notasDe(e.rival), j: JUEGO[e.rival.id] ?? {} }, orden = PLANES.map((plan) => ({ plan, v: plan.va(x) })).sort((a, b) => b.v - a.v), van: Plan[] = [];
   for (const { plan } of orden) if (van.length < 3 && !van.some((q) => q.familia === plan.familia)) van.push(plan);
-  return van.map((plan, i) => { const de = cuantoPide(plan, e); return { plan, dice: plan.dice(x), meta: plan.meta(de), de, entrenador: !i, repite: plan.id === e.ultimo }; });
+  return van.map((plan, i) => { const de = cuantoPide(plan, e); return { plan, dice: plan.dice(x), meta: plan.meta(de), de, por: cuantos(e), entrenador: !i, repite: plan.id === e.ultimo }; });
+}
+/** El plan de siempre, cuando el partido no pide pensarlo. Si contra este rival no calza, manda el del entrenador. */
+export function deSiempre(l: Propuesta[], e: Previa): Propuesta[] {
+  const q = planDe(e.ultimo); if (!q || l[0]?.plan.id === q.id) return l; const x: Mira = { ...e, m: e.mios ?? notasDe(e.yo), r: notasDe(e.rival), j: JUEGO[e.rival.id] ?? {} }; if (q.va(x) < 0.22) return l;
+  const de = cuantoPide(q, e); return [{ plan: q, dice: q.dice(x), meta: q.meta(de), de, por: cuantos(e), entrenador: false, repite: true }, ...l.filter((p) => p.plan.id !== q.id)].slice(0, 3);
 }
 
 /** Sigue la meta durante el partido. main.ts le pasa cada suceso. */
 export class Meta {
   lleva = 0; cumplida = false; readonly oido = new Oido(); private medio = false;
-  constructor(readonly plan: Plan, readonly de: number, readonly delEntrenador = false) {}
+  constructor(readonly plan: Plan, public de: number, readonly delEntrenador = false, private por = 0) {}
   get texto() { return this.plan.meta(this.de); }
   get parte() { return Math.min(1, this.lleva / this.de); }
   /** Devuelve lo que hay que avisar, si pasó algo. A media meta el rival se incomoda un poco y al cumplirla, mas. */
@@ -99,6 +106,8 @@ export class Meta {
     this.lleva = Math.min(this.de, this.plan.cuenta(p.stats, this.oido)); if (this.lleva >= this.de) { this.cumplida = true; incomodar(p, this.medio ? 0.08 : 0.16); this.medio = true; return `Meta cumplida: ${this.texto.toLowerCase()}. Lo tienes incómodo.`; }
     if (!this.medio && this.de > 2 && this.lleva * 2 >= this.de) { this.medio = true; incomodar(p, 0.08); }
   }
+  /** Al terminar. Ganar rapido no castiga: con menos puntos jugados, la meta pide menos. */
+  cerrar(puntos: number) { if (this.cumplida || !this.por || puntos >= this.por) return; const paso = this.de > 100 ? 10 : 1; this.de = Math.max(1, Math.ceil((this.de * puntos) / this.por / paso) * paso); this.cumplida = this.lleva >= this.de; this.lleva = Math.min(this.de, this.lleva); }
   /** Premio al terminar. Si no se cumple no pasa nada malo. */
   premio(grande = false): Efecto { return this.cumplida ? { xp: grande ? 2 : 1, animo: 2, conf: { entrenador: this.delEntrenador ? 3 : 1 } } : {}; }
 }

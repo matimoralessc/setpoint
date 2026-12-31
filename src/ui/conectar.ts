@@ -1,4 +1,4 @@
-import { NOMBRE_ATR, type Atributos } from '../juego/atributos';
+import type { Atributos } from '../juego/atributos';
 import { CATEGORIA, POR, tablaDe } from '../juego/calendario';
 import { CLASES, enCancha, entrenar, fichaDeCarrera, recupera, type Hace } from '../juego/carrera';
 import { ficha } from '../juego/jugadores';
@@ -14,12 +14,12 @@ import { acabarSolo, dejado, dejar, olvidar, volver } from '../juego/vida/guarda
 import { logro, ofrecer, paraRepetir, premiar, tarjeta, type Entreno, type IdEjercicio } from '../juego/vida/ejercicios';
 import { acomodarMano, anotarMinutos, largoMomentos, minutosDe } from '../juego/vida/escalera';
 import { ESTADOS } from '../juego/vida/estados';
-import { afinados, comoVienes, luce } from '../juego/vida/tacto';
+import { afinados, comoVienes, LUCE, sirvieron } from '../juego/vida/tacto';
 import { cartaAbierta, mundo, responder, sacar, salidas, textoCarta, vivas } from '../juego/vida/mazo';
 import { metaAbierta, ofrecerMetas, ponerMeta, tocaMeta, vistaMetas } from '../juego/vida/metaano';
-import { Momentos } from '../juego/vida/momentos';
-import { nota, setsDe } from '../juego/vida/nota';
-import { llegar, Meta, notasDe, proponer, type Propuesta } from '../juego/vida/plan';
+import { Momentos, type Caso } from '../juego/vida/momentos';
+import { nota, PESA, pideEntrenar, setsDe } from '../juego/vida/nota';
+import { deSiempre, llegar, Meta, notasDe, proponer, type Previa, type Propuesta } from '../juego/vida/plan';
 import { abrirPrensa, tocaPrensa } from '../juego/vida/prensa';
 import { cerrarReto, retoDe, type Reta } from '../juego/vida/retos';
 import { alDia, climaRival, ETAPAS, etapaRival, fichaDuelo, rivalAbierto, sinQuemar } from '../juego/vida/rivales';
@@ -124,19 +124,21 @@ export type Modo = 'completo' | 'momentos' | 'simular';
 /** Lo que se sabe antes de entrar. Se guarda para la nota. */
 export interface Antes { id: string; chance: number; donde: string; plan?: Propuesta; modo: Modo; energia: number; animo: number; hinchas: number; xp: number; grande: boolean; /** Cuánto más largo que uno normal es el formato. */ entero?: number; /** Segundos que llevas en la cancha. */ seg?: number }
 /** Lo que deja un partido jugado en la cancha. */
-export interface Juego { stats: [Stats, Stats]; /** Lo que duró en la cancha, en segundos. */ seg?: number; /** La dificultad que está elegida en Ajustes. */ nivel?: Nivel; /** Energía que costaron las elecciones entre momentos. */ gasto?: number; historia?: { titulo: string; marca: string; cambio: number }[]; meta?: Meta; errores?: { derecha: number; reves: number } }
-const planes = (e: Temporada, momentos: boolean) => { const c = e.c!, id = rival(e)!, to = torneo(e); return sinQuemar(proponer({ yo: fichaDeCarrera(ficha(e.yo), c), rival: enfrente(e), sup: to.sup, formato: { games: e.games, sets: e.sets }, momentos, chance: chance(e, e.yo, id, to), mios: enCancha(c), energia: c.energia, ultimo: c.vida!.plan }), climaRival(e)); };
+export interface Juego { stats: [Stats, Stats]; /** Solo los puntos que jugaste tú, sin los que pasaron solos. */ tuyos?: [Stats, Stats]; /** El golpe entrenado que más puntos te dio. */ luce?: { golpe: keyof Atributos; n: number }; /** Lo que duró en la cancha, en segundos. */ seg?: number; /** La dificultad que está elegida en Ajustes. */ nivel?: Nivel; /** Energía que costaron las elecciones entre momentos. */ gasto?: number; historia?: { caso: Caso; marca: string; cambio: number }[]; meta?: Meta; errores?: { derecha: number; reves: number } }
+const planes = (e: Temporada, momentos: boolean) => { const c = e.c!, id = rival(e)!, to = torneo(e), q: Previa = { yo: fichaDeCarrera(ficha(e.yo), c), rival: enfrente(e), sup: to.sup, formato: { games: e.games, sets: e.sets }, momentos, puntos: largoMomentos(e), chance: chance(e, e.yo, id, to), mios: enCancha(c), energia: c.energia, ultimo: c.vida!.siempre }, l = proponer(q); return pensar(e) ? sinQuemar(l, climaRival(e)) : deSiempre(l, q); };
+/** El plan se elige cuando el partido lo pide: tu rival, alguien que ya te ganó, uno mejor que tú o una final. En los demás sigues con el tuyo. */
+const pensar = (e: Temporada) => { const id = rival(e)!; return !!climaRival(e) || (vidaDe(e).duelos[id]?.[1] ?? 0) > 0 || !faltan(e) || chance(e, e.yo, id, torneo(e)) < 0.42; };
 export function antesDe(e: Temporada, modo: Modo, plan?: string): Antes {
   const c = e.c!, v = vidaDe(e), id = rival(e)!, to = torneo(e); return { id, chance: chance(e, e.yo, id, to), donde: `${corta(rondaDe(e))}, ${corto(to)}`, plan: modo === 'simular' ? undefined : planes(e, modo === 'momentos').find((x) => x.plan.id === plan), modo, energia: c.energia, animo: v.animo, hinchas: v.conf.hinchas, xp: c.xp, grande: GRANDES.includes(to.cat), entero: entero(e, modo) };
 }
-/** Lo mejor y lo más flojo del rival, dicho para usarlo. Siempre es verdad: sale de sus notas. */
-const PISTA: Record<keyof Atributos, [mucho: string, poco: string, nombre: string]> = {
-  derecha: ['Su derecha hace mucho daño', 'Con la derecha se equivoca seguido', 'la derecha'], reves: ['El revés le sale solo', 'Por el revés no hace daño', 'el revés'], saque: ['Saca muy fuerte', 'Su saque se puede atacar', 'el saque'], resto: ['Devuelve casi todos los saques', 'Le cuesta devolver un buen saque', 'el resto'], volea: ['En la red casi no falla', 'En la red se complica', 'la volea'],
-  slice: ['Corta la pelota y te la deja abajo', 'No le sale la cortada', 'la cortada'], toque: ['Tiene mucha mano para la dejada', 'No tiene mano para la dejada', 'la mano'], piernas: ['Llega a todas', 'Es lento de piernas', 'las piernas'], fondo: ['Aguanta los puntos largos', 'Se cansa en los puntos largos', 'el aire'], mente: ['En los puntos grandes juega mejor', 'Los puntos grandes le pesan', 'la cabeza'],
+/** Lo que hay que cuidar del rival. Lo flojo ya lo dice el plan. Siempre es verdad: sale de sus notas. */
+const PISTA: Record<Exclude<keyof Atributos, 'slice' | 'toque'>, [mucho: string, masQueTu: string]> = {
+  derecha: ['Su derecha hace mucho daño', 'Su derecha es mejor que la tuya'], reves: ['El revés le sale solo', 'Su revés es mejor que el tuyo'], saque: ['Saca muy fuerte', 'Saca mejor que tú'], resto: ['Devuelve casi todos los saques', 'Devuelve mejor que tú'], volea: ['En la red casi no falla', 'En la red es mejor que tú'],
+  piernas: ['Llega a todas', 'Corre más que tú'], fondo: ['Aguanta los puntos largos', 'Tiene más aire que tú'], mente: ['En los puntos grandes juega mejor', 'Tiene la cabeza más fría que tú'],
 };
 export function pistasDe(e: Temporada, id: string): H.VistaPista[] {
-  const n = notasDe(ficha(id)), l = (Object.keys(PISTA) as (keyof Atributos)[]).sort((a, b) => n[b] - n[a]), mejor = l[0], peor = l.filter((k) => k !== 'slice' && k !== 'toque').at(-1)!, k = climaRival(e)?.pista;
-  const a: H.VistaPista = { t: n[mejor] > 81 ? PISTA[mejor][0] : `Lo mejor que tiene: ${PISTA[mejor][2]}`, bien: false }, b: H.VistaPista = { t: n[peor] < 73 ? PISTA[peor][1] : `Lo más flojo: ${PISTA[peor][2]}`, bien: true }; return k ? (k.bien ? [a, k] : [k, b]) : [a, b];
+  const n = notasDe(ficha(id)), m = enCancha(e.c!), l = Object.keys(PISTA) as (keyof typeof PISTA)[], media = l.reduce((s, k) => s + n[k], 0) / l.length, va = (k: keyof typeof PISTA) => (k === 'volea' ? ficha(id).estilo.red * 1.3 : PESA[k]) * (n[k] - media + 6 + (n[k] - m[k]) * 0.5), g = l.sort((a, b) => va(b) - va(a))[0], k = climaRival(e)?.pista, en = Math.round(e.c!.energia);
+  return [...(en < 50 ? [{ t: `Vienes cansado: energía ${en}`, bien: false }] : []), k ?? (n[g] > 80 ? { t: PISTA[g][0], bien: false } : n[g] - m[g] > 3 ? { t: PISTA[g][1], bien: false } : { t: 'En nada es mejor que tú', bien: true })];
 }
 /** Segundos de un partido, contando pausas: 13,5 por punto. Después de jugar uno manda lo que te demoras tú. */
 const POR_PUNTO = 13.5, entero = (e: Temporada, m: Modo) => (m === 'momentos' ? largoMomentos(e) / 11 : (e.games < 5 ? 1 : 1.38) * (e.sets < 2 ? 1 : 2.5)), dura = (e: Temporada, m: 'momentos' | 'completo') => cuantos(minutosDe(e, m, (m === 'momentos' ? 14 : 45) * entero(e, m) * POR_PUNTO, entero(e, m)), 'minuto', 'minutos');
@@ -144,7 +146,7 @@ export function vistaPrevia(e: Temporada, con: Con, modo: Modo): H.VistaPrevia {
   const c = e.c!, v = vidaDe(e), id = rival(e)!, f = ficha(id), to = torneo(e), fila = ranking(e).find((x) => x.id === id), A = planes(e, false), B = planes(e, true), edad = REAL[id] && REAL[id].edad + e.ano - 2027, profe = quien(e, con, 'entrenador'), q = new Meta(A[0].plan, A[0].de, true); q.cumplida = true;
   return {
     titulo: `${corta(rondaDe(e))}, ${corto(to)}`, sup: to.sup, zurdo: f.zurdo, foto: foto(id, con), bandera: con.bandera(id), nombre: f.nombre, datos: [fila?.puntos ? `Va ${mil(fila.puesto)}` : 'Sin ranking', f.zurdo ? 'Zurdo' : f.reves === 1 ? 'Revés a una mano' : 'Diestro', edad ? `${edad} años` : `${f.altura.toFixed(2).replace('.', ',')} m`],
-    lazo: climaRival(e)?.lazo, entre: v.duelos[id], pistas: pistasDe(e, id), planes: A.map((p) => ({ id: p.plan.id, t: p.plan.t, meta: { completo: conPunto(p.meta), momentos: conPunto(B.find((x) => x.plan.id === p.plan.id)?.meta ?? p.meta) }, dice: p.dice })), plan: A[0].plan.id, de: { cara: profe.cara, nombre: profe.nombre }, premio: contar(c, q.premio(GRANDES.includes(to.cat))),
+    lazo: climaRival(e)?.lazo, entre: v.duelos[id], pistas: pistasDe(e, id), planes: A.map((p) => ({ id: p.plan.id, t: p.plan.t, meta: { completo: conPunto(p.meta), momentos: conPunto(B.find((x) => x.plan.id === p.plan.id)?.meta ?? p.meta) }, dice: p.repite && !pensar(e) ? ['Sigue con lo tuyo.', 'Con tu plan de siempre alcanza.', 'Este no tiene misterio: lo de siempre.'][(v.va + e.cuadro!.length) % 3] : p.dice })), fijo: !pensar(e), plan: A[0].plan.id, de: { cara: profe.cara, nombre: profe.nombre }, premio: contar(c, q.premio(GRANDES.includes(to.cat))),
     modos: [{ id: 'momentos', t: 'Los momentos', detalle: `Unos ${dura(e, 'momentos')}`, boton: 'Jugar' }, { id: 'completo', t: 'Completo', detalle: `Unos ${dura(e, 'completo')}`, boton: 'Jugar' }, { id: 'simular', t: 'Simular', detalle: 'Sin jugar', boton: 'Simular', solo: true }], modo,
   };
 }
@@ -153,10 +155,11 @@ const conPunto = (t: string) => t.replace(/\d{4,}/g, (n) => mil(+n)), CUADRA: [R
 export const bienDicho = (t: string) => CUADRA.reduce((x, [de, a]) => x.replace(de, a), t);
 export const vistaNota = (e: Temporada, a: Antes, con: Pick<Con, 'cara'>, j?: Juego): H.VistaNota => conVoz(e, con, laNota(e, a, j));
 function laNota(e: Temporada, a: Antes, j?: Juego): Mudo<H.VistaNota> {
-  const c = e.c!, v = vidaDe(e), u = v.ultimo!, n = nota({ gane: u.gane, sets: setsDe(u.marcador, u.gane), chance: a.chance, rival: apellido(a.id), stats: j?.stats, historia: j?.historia, plan: j?.meta && { texto: j.meta.texto, cumplida: j.meta.cumplida }, errores: j?.errores, notas: c.notas }), m = j?.meta, xp = c.xp - a.xp, sigue = !e.listo, en = Math.round(c.energia - a.energia), an = Math.round(v.animo - a.animo);
+  const c = e.c!, v = vidaDe(e), u = v.ultimo!, tuyos = j?.tuyos ?? j?.stats, rapido = tuyos?.[0].rapido ?? 0, marca = v.hechos.rapido ?? 0, m = j?.meta, xp = c.xp - a.xp, sigue = !!miPartida(e), n = nota({ gane: u.gane, sets: setsDe(u.marcador, u.gane), chance: a.chance, rival: apellido(a.id), stats: tuyos, historia: j?.historia, errores: j?.errores, notas: c.notas, suyas: notasDe(ficha(a.id)), luce: j?.luce, record: marca && rapido > marca + 1 ? rapido : undefined, dichas: v.dichas, pedido: v.pide?.[0] });
+  v.dichas = n.razones.map((r) => r.id); v.hechos.rapido = Math.max(marca, rapido); v.pide = n.entrena && [n.entrena, v.va]; const en = Math.round(c.energia - a.energia), an = Math.round(v.animo - a.animo);
   return {
-    titulo: u.gane ? `Le ganaste a ${apellido(a.id)}` : `Perdiste con ${apellido(a.id)}`, marcador: setsDe(u.marcador, u.gane).map((s) => s.join('-')).join(', '), detalle: a.donde, nota: n.n, razones: n.razones.filter((r) => !m || !/plan:/.test(r.texto)).map((r) => ({ t: bienDicho(r.texto), bien: r.bien })),
-    meta: m && { t: conPunto(m.texto), va: `${mil(m.lleva)} de ${mil(m.de)}`, cumplida: m.cumplida, cambios: contar(c, m.premio(a.grande)) }, dice: { de: 'entrenador', animo: u.gane ? 'bien' : 'normal', t: `${bienDicho(n.porque)}. Toca entrenar ${NOMBRE_ATR[n.entrena].toLowerCase()}.` },
+    titulo: u.gane ? `Le ganaste a ${apellido(a.id)}` : `Perdiste con ${apellido(a.id)}`, marcador: setsDe(u.marcador, u.gane).map((s) => s.join('-')).join(', '), detalle: a.donde, nota: n.n, razones: n.razones.map((r) => ({ t: conPunto(r.texto), bien: r.bien })),
+    meta: m && { t: conPunto(m.texto), va: `${mil(m.lleva)} de ${mil(m.de)}`, cumplida: m.cumplida, cambios: contar(c, m.premio(a.grande)) }, dice: { de: 'entrenador', animo: u.gane ? 'bien' : 'normal', t: `${n.porque}.${n.entrena ? ` ${pideEntrenar(n.entrena, sigue, v.va + e.cuadro!.length)}` : ''}` },
     cambios: [...(xp > 0 ? [{ q: 'puntos', t: `${signo(xp)} ${xp === 1 ? 'punto' : 'puntos'}`, bien: true } as Cambio] : []), ...(sigue && en ? [{ q: 'energia', t: `${signo(en)} energía`, bien: en > 0 } as Cambio] : []), ...(sigue && an ? [{ q: 'animo', t: `${signo(an)} ánimo`, bien: an > 0 } as Cambio] : [])],
   };
 }
@@ -243,7 +246,7 @@ export function simularAhora(e: Temporada, callado = false) { if (aMedias(e)) { 
 export const abrirPrevia = (m: HTMLElement, e: Temporada, con: ConHoy) => { con.barrer(() => previa(m, e, con)); };
 function previa(m: HTMLElement, e: Temporada, con: ConHoy) {
   const v = vidaDe(e), k = v.va * 100 + e.cuadro!.length, ficha = () => H.pintarPrevia(m, vistaPrevia(e, con, ultimoModo(e)), { volver: con.otra, alJugar: (plan, q) => {
-    const modo = q as Modo, a = antesDe(e, modo, plan); recuerdaModo(modo); v.plan = a.plan?.plan.id; elegida = a; if (modo === 'simular') con.barrer(() => { simularAhora(e); con.otra(); }); else { guardarTemporada(e); con.jugar(); } } });
+    const modo = q as Modo, a = antesDe(e, modo, plan); recuerdaModo(modo); v.plan = a.plan?.plan.id; if (a.plan) v.siempre = a.plan.plan.id; elegida = a; if (modo === 'simular') con.barrer(() => { simularAhora(e); con.otra(); }); else { guardarTemporada(e); con.jugar(); } } });
   alDia(e); if (v.hechos['hoy-antes'] !== k) { v.hechos['hoy-antes'] = k; const h = sacar(e, 'antes'); guardarTemporada(e); if (h) { conversar(e, () => H.enHoja(m, 'Antes del partido', con.otra), con, ficha); return; } } ficha();
 }
 /** Se llama con el partido ya anotado. Cobra el plan y deja en fila la nota, la prensa o alguien que habla y, si terminó el torneo, el diario; si sigues adentro, la ficha del próximo rival. callado es para simular desde el cuadro: solo queda el diario. */
@@ -271,10 +274,10 @@ export function terminarReto(e: Temporada, r: Reta, gane: boolean, detalle: stri
 /** main.ts la crea junto con el partido, le pasa cada suceso y la llama una vez por cuadro. */
 export class EnCancha {
   readonly meta?: Meta; /** Tu entrenador te está hablando en el cambio de lado: el partido espera, máximo 6 segundos. */ espera = false;
-  private de: string; private charla?: Charla; private dice?: Conversacion; private n = 0; private abierta?: unknown; private cierra?: () => void; private reloj = 0; private tapa = 0; private seg: number; private con: Pick<Con, 'cara'>; private finos: (keyof Atributos)[]; private mio = { golpe: '', saca: false };
+  private de: string; private charla?: Charla; private dice?: Conversacion; private n = 0; private abierta?: unknown; private cierra?: () => void; private reloj = 0; private tapa = 0; private seg: number; private con: Pick<Con, 'cara'>; private finos: (keyof Atributos)[]; private dio: Partial<Record<keyof Atributos, number>> = {}; private mio = { golpe: '', saca: false };
   constructor(readonly e: Temporada, readonly p: Partido, readonly a: Antes, con: Pick<Con, 'cara'>) {
     this.con = con; this.seg = a.seg ?? 0; this.finos = afinados(e.c); H.limpiarCancha(); llegar(p, { energia: a.energia, estados: vidaDe(e).estados.map((x) => x.id), lesion: !!e.c!.lesion });
-    if (a.plan) { this.meta = new Meta(a.plan.plan, a.plan.de, a.plan.entrenador); this.charla = new Charla(p, this.meta.oido); }
+    if (a.plan) { this.meta = new Meta(a.plan.plan, a.plan.de, a.plan.entrenador, a.plan.por); this.charla = new Charla(p, this.meta.oido); }
     this.de = cual(e); const x = dejado(this.de); if (x) volver(p, x.g, this.meta, this.charla);
   }
   /** Devuelve [título, detalle] cuando hay algo que avisar. En un punto, va debajo de cómo terminó. */
@@ -282,8 +285,8 @@ export class EnCancha {
     this.a.seg = this.seg; const t = this.meta?.oye(this.p, s); if (s.tipo === 'turno') { this.charla?.vencer(); dejar(this.de, this.a, this.p, false, this.meta, this.charla); } else if (s.tipo === 'fallo' && s.fallo.tipo === 'punto') dejar(this.de, this.a, this.p, true, this.meta, this.charla); if (s.tipo === 'fallo' || s.tipo === 'pide') H.callarMomento(); if (s.tipo === 'fin') H.limpiarCancha();
     if (s.tipo === 'cambio' && !(this.p instanceof Momentos) && (this.dice = this.charla?.cambio())) { this.espera = true; this.tapa = 0.8; }
     if (s.tipo === 'turno') this.mio.golpe = ''; else if (s.tipo === 'golpe' && !s.quien) this.mio = { golpe: this.p.j[0].golpe ?? '', saca: s.saque };
-    if (t) return ['Meta cumplida', t.replace(/^Meta cumplida: ./, (x) => x.at(-1)!.toUpperCase())]; if (!this.finos.length || s.tipo !== 'fallo' || s.fallo.tipo !== 'punto' || s.fallo.para || !this.mio.golpe || /^(Game|Set|Partido) /.test(s.detalle)) return;
-    const p = this.p, m = luce(this.finos, { ...this.mio, golpes: p.golpes, resta: p.punto.sacador === 1, grande: p.tension > 0.6 }); return m ? [m, ''] : undefined;
+    const p = this.p, l = this.finos.length && s.tipo === 'fallo' && s.fallo.tipo === 'punto' && !s.fallo.para && this.mio.golpe ? sirvieron(this.finos, { ...this.mio, golpes: p.golpes, resta: p.punto.sacador === 1, grande: p.tension > 0.6 }) : [], primera = s.tipo === 'fallo' && !/^(Game|Set|Partido) /.test(s.detalle) ? l.find((k) => !this.dio[k]) : undefined; for (const k of l) if (this.dio[k] || primera === k) this.dio[k] = (this.dio[k] ?? 0) + 1;
+    return t ? ['Meta cumplida', t.replace(/^Meta cumplida: ./, (x) => x.at(-1)!.toUpperCase())] : primera && [LUCE[primera], ''];
   }
   /** Lo que te dice tu entrenador, cuando ya pasó la cortina. */
   private habla(c: Conversacion) { this.dice = undefined; H.ponerEleccion({ titulo: c.dice, cara: quien(this.e, this.con, 'entrenador').cara, opciones: c.opciones, seg: c.segundos }, (id, toco) => { this.espera = false; this.charla!.responde(toco ? id : undefined); }); }
@@ -294,6 +297,6 @@ export class EnCancha {
     if (p.eleccion !== this.abierta) { this.abierta = p.eleccion; this.cierra?.(); this.cierra = undefined; if (p.eleccion) this.cierra = H.ponerEleccion({ ...p.eleccion, seg: Math.max(1.5, (p.faltaPausa - 0.5) / ritmo) }, (id, toco) => { if (toco) p.escoger(id); }); }
   }
   /** Lo que pide despues(). */
-  juego(): Juego { const p = this.p; return { seg: this.seg, gasto: p instanceof Momentos ? p.gasto : undefined, stats: p instanceof Momentos ? p.total : p.stats, historia: p instanceof Momentos ? p.historia : undefined, meta: this.meta, errores: this.meta?.oido.errores }; }
+  juego(): Juego { const p = this.p, dio = (Object.entries(this.dio) as [keyof Atributos, number][]).sort((a, b) => b[1] - a[1])[0]; this.meta?.cerrar(p.stats[0].puntos + p.stats[1].puntos); return { seg: this.seg, tuyos: p.stats, luce: dio && { golpe: dio[0], n: dio[1] }, gasto: p instanceof Momentos ? p.gasto : undefined, stats: p instanceof Momentos ? p.total : p.stats, historia: p instanceof Momentos ? p.historia : undefined, meta: this.meta, errores: this.meta?.oido.errores }; }
 }
 export type { Momento };
