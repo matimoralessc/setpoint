@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { crearCuerpo, crearRaqueta, HUESOS, LARGO, PUNTERA, REPOSO, type Aspecto, type Hueso } from './cuerpo';
 import { hundido } from './torso';
-import { gesto, Marcha, vaiven } from './marcha';
-import { Planta } from './planta';
+import { gesto, Marcha, PISA, vaiven, type Cambio } from './marcha';
+import { TRANSITO } from './transito';
+import { Planta, PLANTA } from './planta';
 import { aVector, contacto, contactoMundo, DULCE, FINALES, GOLPES, LAZO, SEGUN, LISTA, PUNO, RELAJO, botar, muestrear, unir, UNION, VECTOR, type Clave, type NombreGolpe } from './golpes';
 
 const CAD = REPOSO.cadera[2];
@@ -40,7 +41,9 @@ function orientar(q: THREE.Quaternion, dir: THREE.Vector3, frente: THREE.Vector3
 }
 
 const rumbo = (q: THREE.Quaternion) => Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)), qF = new Q4(), qG = new Q4();
-function porFrente(q: THREE.Quaternion, m: THREE.Quaternion, w: number) { const a = rumbo(q), b = rumbo(m); q.premultiply(qF.setFromAxisAngle(Y, -a)); q.slerp(qG.copy(m).premultiply(qF.setFromAxisAngle(Y, -b)), w).premultiply(qF.setFromAxisAngle(Y, a + (b - a) * w)); }
+/** Giro sobre la vertical, aunque el pie apunte hacia abajo. */
+const vuelta = (q: THREE.Quaternion) => giroCorto(2 * Math.atan2(q.y, q.w));
+function porFrente(q: THREE.Quaternion, m: THREE.Quaternion, w: number, b = rumbo(m), a = rumbo(q)) { q.premultiply(qF.setFromAxisAngle(Y, -a)); q.slerp(qG.copy(m).premultiply(qF.setFromAxisAngle(Y, -b)), w).premultiply(qF.setFromAxisAngle(Y, a + (b - a) * w)); }
 const RECTO = Object.fromEntries((['musI', 'rodI', 'musD', 'rodD'] as Hueso[]).map((n) => { const a = REPOSO[n], b = REPOSO[n.replace('rod', 'pie').replace('mus', 'rod') as Hueso]; return [n, orientar(new Q4(), new V3(b[1] - a[1], b[2] - a[2], b[3] - a[3]), new V3(0, 0, 1)).invert()]; })) as Record<string, THREE.Quaternion>;
 
 export class Figura {
@@ -58,7 +61,7 @@ export class Figura {
   private tGesto = 0; private gestoW = 0; private gestoN = 'puno'; private espera = 0;
   private topePie = 9;
   private dirD = new THREE.Vector2(0, 1); private avanza = 0; private velW = new THREE.Vector2();
-  private frena = 0; private adel = [0, 0]; private esperaD = 0; private pasoG = 1; private deG = new THREE.Vector2(); private topeW = 1; private topeV = 0; private dirF = new THREE.Vector2(0, 1);
+  private frena = 0; private adel = [0, 0]; private esperaD = 0; private pasoG = 1; private deG = new THREE.Vector2(); private topeW = 1; private dirF = new THREE.Vector2(0, 1);
   private quieto = { relajo: aVector(RELAJO, new Float64Array(VECTOR)), puno: aVector(PUNO, new Float64Array(VECTOR)), lamento: aVector(RELAJO, new Float64Array(VECTOR)) };
   private fuente = '';
   private pies: Pie[] = [];
@@ -97,7 +100,7 @@ export class Figura {
   }
   private rodar(n: Hueso, dir: THREE.Vector3, frente: THREE.Vector3) { return orientar(this.W[n], dir, this.limitar(n, rA.copy(dir).negate().normalize(), frente, /^hom/.test(n) ? this.giroMax : 26)); }
 
-  reiniciar() { this.iniciada = false; this.pesoE.set(0, 0); this.pesoV.set(0, 0); this.pasoG = this.topeW = 1; this.sobraE = this.sobraV = 0; this.prepara = undefined; this.va2.set(0, 0); this.va2V.set(0, 0); this.jala.set(0, 0, 0); this.resto.set(0, 0); this.aparta.set(0, 0, 0); this.apartaM.set(0, 0, 0); this.planta.reiniciar(); this.frentes = {}; this.giros = {}; this.palma = {}; this.dirM = {}; this.torsion = {}; this.relM = {}; this.cede2.I.set(0, 0, 0); this.cede2.D.set(0, 0, 0); this.giroCodo = { I: 0, D: 0 }; this.cede = { I: 0, D: 0 }; this.fuente = ''; }
+  reiniciar() { this.iniciada = false; this.pesoE.set(0, 0); this.pesoV.set(0, 0); this.pasoG = this.topeW = 1; this.sobraE = this.sobraV = 0; this.prepara = undefined; this.va2.set(0, 0); this.va2V.set(0, 0); this.jala.set(0, 0, 0); this.resto.set(0, 0); this.aparta.set(0, 0, 0); this.apartaM.set(0, 0, 0); this.planta.reiniciar(); this.marcha.reiniciar(); this.paraS = this.ladoC = 0; this.empina.fill(0); this.rodea.fill(0); this.frentes = {}; this.giros = {}; this.palma = {}; this.dirM = {}; this.torsion = {}; this.relM = {}; this.cede2.I.set(0, 0, 0); this.cede2.D.set(0, 0, 0); this.giroCodo = { I: 0, D: 0 }; this.cede = { I: 0, D: 0 }; this.fuente = ''; }
 
   private prepara?: NombreGolpe; private va2 = new THREE.Vector2(); private va2V = new THREE.Vector2(); private jala = new V3(); private resto = new THREE.Vector2(); private tAnt = 0; private enG = 0; private inclA = 0;
   private llegar(o: Orden, dt: number): Orden {
@@ -115,6 +118,7 @@ export class Figura {
   }
 
   private altoB = 0; private largoB = 0; private varia = new Float64Array(VECTOR); private suma = new Float64Array(VECTOR); private mueveE = new V3(); private sobraE = 0; private sobraV = 0; private centroE = new THREE.Vector2(); private pesoE = new THREE.Vector2(); private pesoV = new THREE.Vector2(); private corria = false; private vuelve = 0; private desde = [new V3(), new V3()];
+  private ladoC = 0; private hinca = 0; private giraM = new THREE.Vector2(); private paraS = 0; private cambio: Cambio & { apoya: boolean[] } = { para: 0, falta: 0, parte: false, cad: 0, fin: 0, apoya: [true, true], vuelve: false, choca: false, no: true, pisa: 0, guia: 0, centro: false };
   private lapso = 0; private viva = new Float64Array(VECTOR);
   actualizar(orden: Orden, dt: number) {
     this.lapso = dt;
@@ -171,9 +175,8 @@ export class Figura {
     { const a = ex * ex + ez * ez, b = bx * ex + bz * ez, c = bx * bx + bz * bz - CORRE.tumba ** 2, r = b * b - a * c, f = a < 1e-9 ? 1 : clamp(r > 0 ? (Math.sqrt(r) - b) / a : b > 0 ? 0 : 1, 0, 1); ex *= f; ez *= f; }
     const ilx = nx + ex, ilz = nz + ez, tx = ex * PALANCA, tz = ez * PALANCA, ty = -(tx * tx + tz * tz) / (2 * PALANCA);
 
-    this.topeV = Math.max(rapF, this.topeV - 2 * dt);
-    const hacia = (o.vx * this.dirD.x + o.vz * this.dirD.y) / (rap || 1), ucD = Math.sin(giroCorto(Math.atan2(this.dirD.x * cy + this.dirD.y * sy, -this.dirD.x * sy + this.dirD.y * cy) - this.cadG)), cruza = prep ? 0.75 : FRENA.cruza, alReves = this.guia >= 0 && !prep && this.pasoG >= 1 && Math.abs(ucD) > (rap < FRENA.quieto ? 0.65 : cruza) && (ucD > 0 ? 0 : 1) !== this.guia, tuerce = this.guia >= 0 && ((rap > 1 && hacia < 0.4) || (alReves && rap < FRENA.quieto)), sigue = orden.va && !prep && rapF > 0.5 ? suave(0.3, 1, ((orden.va.x - orden.x) * fx + (orden.va.z - orden.z) * fz) / rapF) : 0;
-    const pideD = tuerce ? 0 : Math.max(o.desl ?? 0, o.animo ? 0 : FRENA.max * (1 - sigue) * suave(FRENA.fuerza[0], FRENA.fuerza[1], para) * suave(FRENA.rap[0], FRENA.rap[1], rapF) * suave(FRENA.baja[0], FRENA.baja[1], 1 - rapF / (this.topeV || 1)));
+    const hacia = (o.vx * this.dirD.x + o.vz * this.dirD.y) / (rap || 1), ucD = Math.sin(giroCorto(Math.atan2(this.dirD.x * cy + this.dirD.y * sy, -this.dirD.x * sy + this.dirD.y * cy) - this.cadG)), cruza = prep ? 0.75 : FRENA.cruza, alReves = this.guia >= 0 && !prep && this.pasoG >= 1 && Math.abs(ucD) > (rap < FRENA.quieto ? 0.65 : cruza) && (ucD > 0 ? 0 : 1) !== this.guia, tuerce = this.guia >= 0 && ((rap > 1 && hacia < 0.4) || (alReves && rap < FRENA.quieto));
+    const pideD = tuerce ? 0 : o.desl ?? 0;
     if (this.guia < 0 && rap > 0.3) this.dirD.set(o.vx / rap, o.vz / rap);
     { const ux = this.dirD.x * cy + this.dirD.y * sy, uz = -this.dirD.x * sy + this.dirD.y * cy, A = this.adel, lado = Math.abs(ucD) > cruza ? (ucD > 0 ? 0 : 1) : -1; let q0 = 0, q1 = 0; const pasa = (i: number) => { this.guia = i; this.esperaD = 0; this.pasoG = 0; this.deG.set(this.pies[i].pos.x - o.x, this.pies[i].pos.z - o.z); };
       for (let i = 0; i < 2; i++) { const d = this.tob[i].x * ux + this.tob[i].z * uz, v = clamp((d - A[i]) / dt, -9, 9); A[i] = d; const q = d + v * FRENA.mira + (i === lado ? FRENA.lado : 0); if (i) q1 = q; else q0 = q; }
@@ -181,12 +184,14 @@ export class Figura {
     const de = this.desl += ((this.guia < 0 ? 0 : pideD) - this.desl) * (1 - Math.exp(-(pideD > this.desl ? FRENA.entra : tuerce ? 22 : FRENA.sale) * dt)), pasoL = 1 - suave(0.05, 0.6, de);
     const corre = suave(CORRE.trote[0], CORRE.trote[1], rapF), mx = fx + this.va2V.x * corre, mz = fz + this.va2V.y * corre, M = this.marcha, lejos = orden.va ? Math.hypot(orden.va.x - orden.x, orden.va.z - orden.z) : fx * orden.x < 0 ? Math.abs(orden.x) + 0.3 : 1.2, arranca = suave(4.5, 8, -para) * suave(0.2, 0.8, rapF) * suave(1.2, 2.2, lejos);
     this.vuelve += ((o.vuelve && !prep ? 1 : 0) - this.vuelve) * (1 - Math.exp(-9 * dt)); for (let i = 0; i < 2; i++) this.desde[i].copy(this.tob[i]).sub(this.P.cadera ?? tmpA.set(0, 0, 0));
-    M.avanzar((mx * cy + mz * sy) / k, (-mx * sy + mz * cy) / k, dt, enGolpe, -hom * RAD * s * enGolpe, arranca, pasoL, this.desde);
+    this.paraS += (para - this.paraS) * (1 - Math.exp(-30 * dt)); const pS = this.paraS, prox = orden.va && rapF > 0.3 ? ((orden.va.x - orden.x) * fx + (orden.va.z - orden.z) * fz) / rapF : 0, tieso = rapF * rapF, P = this.planta.pie, rumM = giroCorto(Math.atan2(mx * cy + mz * sy, -mx * sy + mz * cy)), choca = Math.abs(giroCorto(rumM + (prep ? hom * RAD * s : 0)));
+    this.cambio.para = prep && rapF * Math.exp(-3.2 * Math.max(0, o.falta! - 0.41)) > 1.3 ? Math.min(pS, 0) : pS; this.cambio.falta = (rapF > 2.7 * prox && prox > 0.05 ? Math.max(prox, tieso / 30) : tieso / 26) / k; this.cambio.parte = -pS > TRANSITO.parte && rapF > 0.15 && rapF < 2.6 && lejos > TRANSITO.lejos && Math.abs(rumM) < 2.25 && choca < TRANSITO.choca && !o.animo && !(o.golpe && (o.golpe === 'saque' || (o.t > -0.35 && o.t < 0.2))); this.cambio.cad = this.cadG; this.cambio.fin = prep ? -cad * RAD * s : 0; this.cambio.vuelve = !!orden.va && prox < -0.05; this.cambio.choca = choca > TRANSITO.choca + 0.25 && enGolpe > 0.4; this.cambio.centro = !!o.vuelve && !prep && Math.abs(Math.sin(rumM)) > 0.5 && (orden.va ? prox > 0 : fx * orden.x < 0); this.cambio.no = pideD > 0.02 || !!o.animo || !this.iniciada; { const E = o.golpe ? EMPUJE[o.golpe] : undefined; this.cambio.pisa = E && prep && o.golpe !== 'smash' ? o.falta! - PISA.antes : 0; if (E) this.cambio.guia = (E.atras > 0) === (s > 0) ? 0 : 1; } for (let i = 0; i < 2; i++) this.cambio.apoya[i] = P[i].u >= 1;
+    M.avanzar((mx * cy + mz * sy) / k, (-mx * sy + mz * cy) / k, dt, enGolpe, -hom * RAD * s * enGolpe, arranca, pasoL, this.desde, this.cambio); const vivo = M.tr.tramo;
     if (de > 0.01) M.w = Math.min(M.w, 1 - suave(0.02, 0.85, de));
-    if (br > 0.01 && !prep) M.w = Math.min(M.w, 1 - 0.8 * br * (1 - suave(FRENA.lento[0], FRENA.lento[1], rap)));
+    if (br > 0.01 && !prep && !vivo) M.w = Math.min(M.w, 1 - 0.8 * br * (1 - suave(FRENA.lento[0], FRENA.lento[1], rap)));
     this.topeW = br > 0.3 && !prep && para > 1 ? Math.min(this.topeW, M.w) : Math.min(1, this.topeW + 7 * dt); M.w = Math.min(M.w, this.topeW);
     if (o.golpe === 'saque' && o.t < 0.5) M.w = Math.min(M.w, suave(0.3, 0.5, o.t));
-    if (o.golpe && o.t > 0) M.w = Math.min(M.w, 1 - suave(0, 0.12, o.t) * (1 - suave(0.9, 2.6, rap)));
+    if (o.golpe && o.t > 0) M.w = Math.min(M.w, Math.max(vivo && !vivo.para ? suave(0.15, 0.3, o.t) : 0, 1 - suave(0, 0.12, o.t) * (1 - suave(0.9, 2.6, rap))));
     this.tGesto += dt; const conGesto = !o.golpe && o.animo === this.gestoN && this.tGesto < 1.75 ? 1 : 0; this.gestoW += (conGesto - this.gestoW) * (1 - Math.exp(-9 * dt)); const gw = this.gestoW, gEsp = s > 0;
     this.espera += ((o.golpe || o.animo || rap > 0.6 ? 0 : 1) - this.espera) * (1 - Math.exp(-5 * dt)); const es = this.espera;
     const w = M.w, wT = w * (1 - enGolpe);
@@ -283,7 +288,7 @@ export class Figura {
     const rebote = rap > 1.2 && w < 0.5 ? (this.pies[0].u < 1 && this.pies[1].u < 1 ? 0.02 : -0.02) : 0;
     let cadMeta = CAD - 0.025 * this.cansa - ((baja0 + bajaExtra) * (1 - 0.5 * de) + 0.2 * de + 0.07 * br * (1 - de)) - carga + vuelo + estira + respira + rebote;
     if (es > 0.01) cadMeta += vaiven(this.tiempo, vG).y * es * 0.6;
-    if (w > 0) cadMeta += (M.alto - 0.02 + 0.045 * M.lateral - bajaExtra - cadMeta) * w * (1 - 0.6 * enGolpe);
+    if (w > 0) cadMeta += (M.alto - 0.02 + 0.045 * M.lateral - bajaExtra - cadMeta) * w * (1 - 0.6 * enGolpe); { const r = Math.min(this.P.rodI.y, this.P.rodD.y); this.hinca = clamp(this.hinca + (r < RODILLA ? (RODILLA - r) * 20 : -0.3) * dt, 0, 0.07); if (!this.iniciada) this.hinca = 0; cadMeta += this.hinca; }
     this.cadY += (cadMeta - this.cadY) * (1 - Math.exp(-(vuelo > 0 || enGolpe > 0.5 ? 60 : 22) * dt)); cadMeta = this.cadY;
     const cadP = tmpC.set(0, cadMeta, 0);
     const pI = aLocal(this.pies[0].pos.x, this.pies[0].pos.z, tmpD), pD = aLocal(this.pies[1].pos.x, this.pies[1].pos.z, tmpE);
@@ -305,11 +310,14 @@ export class Figura {
     inclinar(W.cadera, 0.5, cadG);
     inclinar(W.columna, 0.78, cadG * 0.55 + homG * 0.45 + this.acompana * 0.45, -0.07);
     inclinar(W.pecho, 1, homG + this.acompana, 0.07);
-    if (w > 0.003) {
-      porFrente(W.cadera, M.W.cadera, w * (1 - enGolpe * 0.75)); const m = FRENA.tuerce + (1 - w) * 3, g = rumbo(W.cadera) - rumbo(M.W.cadera), x = giroCorto(g); if (Math.abs(x) > m) W.cadera.premultiply(qa.setFromAxisAngle(Y, Math.sign(x) * m - x));
-      const tr = wT * (1 - 0.55 * M.lateral); if (wT > 0.003) { porFrente(W.columna, M.W.columna, tr * 0.85); porFrente(W.pecho, M.W.pecho, tr * 0.7); }
-      const c = rumbo(W.cadera), p = rumbo(W.pecho), l = rumbo(W.columna); W.columna.premultiply(qa.setFromAxisAngle(Y, (c + giroCorto(p - c) * 0.5 - l) * Math.min(1, w * 1.5)));
-    }
+    { const a0 = rumbo(W.cadera), p0 = rumbo(W.pecho), S = this.giraM, mx = GIRA * dt; let dC = 0, dP = 0;
+      if (w > 0.003) {
+        const we = w * (1 - enGolpe * 0.75), m = FRENA.tuerce + (1 - w) * 3; let r = giroCorto(rumbo(M.W.cadera) - a0); if (we > 0.04 && Math.abs(r) > 2.4 && r * this.ladoC < 0 && Math.abs(this.ladoC) > 1.2) { const o = r - Math.sign(r) * Math.PI * 2; if (Math.abs(o) < 4) r = o; } this.ladoC = r;
+        const rM = a0 + r, cerca = (q: THREE.Quaternion, c: number) => c + giroCorto(rumbo(q) - c), x = -r * (1 - we); porFrente(W.cadera, M.W.cadera, we, rM, a0); dC = r + clamp(x, -m, m); if (Math.abs(x) > m) W.cadera.premultiply(qa.setFromAxisAngle(Y, Math.sign(x) * m - x));
+        const tr = wT * (1 - 0.55 * M.lateral); if (wT > 0.003) { porFrente(W.columna, M.W.columna, tr * 0.85, cerca(M.W.columna, rM), cerca(W.columna, a0)); porFrente(W.pecho, M.W.pecho, tr * 0.7, cerca(M.W.pecho, rM), cerca(W.pecho, a0)); dP = rumbo(W.pecho) - p0; }
+      } else this.ladoC = 0;
+      if (this.iniciada) { S.x = giroCorto(S.x + clamp(giroCorto(dC - S.x), -mx, mx)); S.y = giroCorto(S.y + clamp(giroCorto(dP - S.y), -mx, mx)); } else S.set(giroCorto(dC), giroCorto(dP)); W.cadera.premultiply(qa.setFromAxisAngle(Y, S.x - dC)); W.pecho.premultiply(qa.setFromAxisAngle(Y, S.y - dP));
+      if (w > 0.003 || Math.abs(S.x) + Math.abs(S.y) > 0.01) { const c = rumbo(W.cadera), p = rumbo(W.pecho), l = rumbo(W.columna), t = Math.min(1, w * 1.5), g = giroCorto(p - c) * 0.5; W.columna.premultiply(qa.setFromAxisAngle(Y, giroCorto(c + g - l) * Math.max(t, suave(0, 0.3, Math.abs(S.x) + Math.abs(S.y))))); } }
     for (const n of ['columna', 'pecho'] as Hueso[]) { if (es > 0.01 && gesto('espera', n, this.tiempo, s < 0, qa, true)) W[n].slerp(qa, es * 0.3); if (gw > 0.01 && gesto(this.gestoN, n, this.tGesto, gEsp, qa)) W[n].slerp(qa, gw * 0.7); }
     h.cadera.position.copy(cadP);
     const pos = this.P;
@@ -321,7 +329,7 @@ export class Figura {
     const libre = 1 - enGolpe;
     const mano = L(5, tmpF); mano.x += pesoX + tx; mano.y += ty; mano.z += pesoZ + tz; mano.x -= dx * s; mano.y += dy; mano.z += dz; mano.add(mE);
     const alto = cadMeta - (CAD - baja0); if (!(o.golpe && o.punto && Math.abs(o.t) < 0.3)) mano.y += alto * libre;
-    const giroP = wT > 0.003 ? Math.atan2(vz.set(0, 0, 1).applyQuaternion(W.pecho).x, vz.z) - homG : 0, bra = suave(2.6, 4.6, rap) * wT * 0.55 * (1 - M.lateral) * (1 - 0.75 * this.vuelve);
+    const giroP = wT > 0.003 || Math.abs(this.giraM.y) > 1e-3 ? Math.atan2(vz.set(0, 0, 1).applyQuaternion(W.pecho).x, vz.z) - homG : 0, bra = suave(2.6, 4.6, rap) * wT * 0.55 * (1 - M.lateral) * (1 - 0.75 * this.vuelve);
     const conPecho = (v: THREE.Vector3) => v.applyAxisAngle(Y, giroCorto(giroP));
     const braceo = (l: 'I' | 'D') => tmpJ.set(0, -LARGO.brazo, 0).applyQuaternion(M.W[`hom${l}`]).add(vx.set(0, -LARGO.antebrazo - LARGO.puno, 0).applyQuaternion(M.W[`cod${l}`])).add(pos[`hom${l}`]);
     conPecho(mano); if (bra > 0) mano.lerp(braceo(s > 0 ? 'D' : 'I'), bra);
@@ -537,13 +545,35 @@ export class Figura {
 
   private dedos = [0, 0]; private abre = [0, 0]; private tob = [new V3(), new V3()]; private cadG = 0;
   private pisa = [0, 1].map(() => { const m = new THREE.Mesh(PISA_G, PISA_M); m.renderOrder = 1; return m; });
-  private pide = [0, 1].map(() => ({ t: new V3(), polo: new V3(), q: new Q4() })); private planta = new Planta(); private pun = [new V3(), new V3()]; private cadW = [new V3(), new V3()]; private ejeC = new V3();
+  private pide = [0, 1].map(() => ({ t: new V3(), polo: new V3(), q: new Q4(), f: new Q4(), r: new V3(), h: new Q4(), n: new V3() })); private planta = new Planta(); private pun = [new V3(), new V3()]; private talones = [0, 0]; private puntas = [0, 0]; private yawP = [0, 0]; private ejeC = new V3();
   private plantar(rap: number, desl: number, vuelo: number, dt: number) {
-    const m = this.c.raiz, inv = bA; for (let i = 0; i < 2; i++) { const q = this.pide[i], l = i ? 'D' : 'I'; m.localToWorld(this.pun[i].set(0, -LARGO.tobillo, 0.12).applyQuaternion(q.q).add(q.t)); this.pun[i].y = Math.max(0, this.pun[i].y - vuelo * 1.05 * this.k); m.localToWorld(this.cadW[i].copy(this.P[`mus${l}`])); }
-    const x = this.ejeC.set(1, 0, 0).applyQuaternion(this.W.cadera).applyQuaternion(m.quaternion).setY(0).normalize();
-    const antes = [this.pun[0].y, this.pun[1].y]; this.planta.ancho = this.marcha.lateral * this.marcha.w; this.planta.avanzar(this.pun, x, this.cadW, (LARGO.muslo + LARGO.pierna) * 1.03 * this.k, rap, desl * this.avanza, this.k, dt, this.a.zurdo ? 1 : 0, this.velW.x, this.velW.y);
-    for (let i = 0; i < 2; i++) { const p = this.planta.pie[i], g = this.pun[i], q = this.pide[i]; inv.set(p.pos.x, m.position.y, p.pos.z); m.worldToLocal(inv); const y = q.t.y; bB.set(0, -LARGO.tobillo, 0.12).applyQuaternion(q.q); q.t.x = inv.x - bB.x; q.t.z = inv.z - bB.z; q.t.y = y + (g.y - antes[i] + Math.max(0, p.alto - g.y)) / this.k;
-      const s = this.pisa[i], h = Math.max(0, m.position.y + q.t.y * this.k - LARGO.tobillo * this.k), g2 = Math.max(0.01, 1 - h * 3.2); if (!s.parent) this.grupo.add(s); s.position.set(p.pos.x, 0.006, p.pos.z); this.grupo.worldToLocal(s.position); s.rotation.y = this.yaw; s.scale.set(0.3 * g2 * this.k, 1, 0.5 * g2 * this.k); }
+    const m = this.c.raiz, k = this.k, alza = vuelo * 1.05 * k, inv = bA; for (let i = 0; i < 2; i++) { const q = this.pide[i]; m.localToWorld(this.pun[i].copy(BOLA).applyQuaternion(q.q).add(q.t)); this.pun[i].y = Math.max(0, this.pun[i].y - m.position.y - alza); this.talones[i] = bB.copy(TALON).applyQuaternion(q.q).y * k; this.puntas[i] = bB.copy(DEDO).applyQuaternion(q.q).y * k; this.yawP[i] = vuelta(q.q) + this.yaw; }
+    const rc = rumbo(this.W.cadera), cd = this.yaw + rc + giroCorto(rumbo(this.marcha.W.cadera) - rc) * this.marcha.w, x = this.ejeC.set(Math.cos(cd), 0, -Math.sin(cd));
+    this.planta.ancho = this.marcha.lateral * this.marcha.w; this.planta.avanzar(this.pun, this.talones, this.puntas, this.yawP, cd, x, rap, desl * this.avanza, k, dt, this.a.zurdo ? 1 : 0, this.velW.x, this.velW.y);
+    for (let i = 0; i < 2; i++) { const p = this.planta.pie[i], q = this.pide[i], g = clamp(giroCorto(p.yaw - cd) - giroCorto(this.yawP[i] - cd), -1.6, 1.6); q.f.copy(q.q).premultiply(qa.setFromAxisAngle(Y, g)); q.r.copy(q.polo).applyAxisAngle(Y, g * 0.85);
+      inv.set(p.pos.x, m.position.y + p.alto + p.cae + alza, p.pos.z); m.worldToLocal(inv); q.t.copy(inv).sub(bB.copy(BOLA).applyQuaternion(q.f)); this.planta.corta[i] = this.alcanzar(i, q.f, q.t, this.P[i ? 'musD' : 'musI'], p.alto / k, p.gira);
+      const s = this.pisa[i], h = Math.max(0, m.position.y + q.t.y * k - LARGO.tobillo * k), g2 = Math.max(0.01, 1 - h * 3.2); if (!s.parent) this.grupo.add(s); s.position.set(p.pos.x, 0.006, p.pos.z); this.grupo.worldToLocal(s.position); s.rotation.y = this.yaw; s.scale.set(0.3 * g2 * k, 1, 0.5 * g2 * k); }
+  }
+  private empina = [0, 0]; private rodea = [0, 0];
+  /** Si la pierna queda corta o el pie pivotea, gira el pie sobre la punta o sobre el talón, como al empujar. Devuelve lo que falta. */
+  private alcanzar(i: number, f: THREE.Quaternion, t: THREE.Vector3, cad: THREE.Vector3, alto: number, gira: number) {
+    const max = (LARGO.muslo + LARGO.pierna) * 0.995, ax = bC.set(1, 0, 0).applyQuaternion(f).setY(0).normalize(), cae = -bB.copy(TALON).applyQuaternion(f).y, bajo = 1 - suave(0.01, 0.05, alto), corta = t.distanceTo(cad) - max; let pide = 0;
+    const rota = (r: THREE.Vector3, a: number) => { t.sub(r); qa.setFromAxisAngle(ax, a); f.premultiply(qa); t.add(r.applyQuaternion(qa)); };
+    if (corta > 0 && bajo > 0) { const f0 = qR.copy(f), t0 = bI.copy(t); let lado = 0;
+      for (let v = 0; v < 5; v++) {
+        const u = bD.copy(t).sub(cad), n = u.length(), s = n - max; if (s <= 0) break; u.divideScalar(n);
+        const rA = bE.copy(BOLA).applyQuaternion(f).negate(), rB = bF.copy(TACO).applyQuaternion(f).negate(), gA = lado < 0 || cae > 0.015 ? 0 : -bG.crossVectors(ax, rA).dot(u), gB = lado > 0 || cae < -0.015 ? 0 : bG.crossVectors(ax, rB).dot(u); if (!lado) lado = gA > gB ? 1 : -1; const g = lado > 0 ? gA : gB; if (g < 0.02 || Math.abs(pide) > 0.7) break;
+        const a = Math.min(0.25, (s + 0.001) / g) * lado; pide += a; rota(lado > 0 ? rA : rB, a);
+      }
+      f.copy(f0); t.copy(t0); }
+    pide = Math.max(pide, cae > 0.015 || pide < 0 ? pide : 0.13 * gira) * bajo; const m = 9 * this.lapso, e = (this.empina[i] += clamp(pide - this.empina[i], -m, m));
+    if (Math.abs(e) > 1e-3) rota(bE.copy(e > 0 ? BOLA : TACO).applyQuaternion(f).negate(), e);
+    this.porFuera(i, t, cad, 1 - bajo); return Math.max(0, t.distanceTo(cad) - max);
+  }
+  /** Con la cadera muy baja no cabe la pierna debajo: el pie que va por el aire pasa por fuera en vez de arrastrarse. */
+  private porFuera(i: number, t: THREE.Vector3, cad: THREE.Vector3, aire: number) {
+    const w = bD.copy(t).sub(cad), fuera = bE.set(i ? -1 : 1, 0, 0).applyQuaternion(this.W.cadera).setY(0).normalize(), b = w.dot(fuera), c = w.lengthSq() - 0.31 ** 2, m = 4 * this.lapso, s = c < 0 ? (Math.sqrt(b * b - c) - b) * aire * (1 - suave(0.52, 0.64, cad.y)) : 0;
+    this.rodea[i] += clamp(s - this.rodea[i], -m, m); if (this.rodea[i] > 1e-3) t.addScaledVector(fuera, this.rodea[i]);
   }
   private pierna(l: 'I' | 'D', i: number, sx: number, vuelo: number) {
     const cad = this.P[`mus${l}`], pie = this.pies[i], raiz = this.c.raiz, a = LARGO.muslo, b = LARGO.pierna;
@@ -563,17 +593,18 @@ export class Figura {
     if (w > 0.003) {
       const f = bD.copy(this.P.cadera).add(bE.set((REPOSO[`mus${l}`][1]), REPOSO[`mus${l}`][2] - CAD, REPOSO[`mus${l}`][3] - REPOSO.cadera[3]).applyQuaternion(M.cadera));
       f.y += this.marcha.alto - this.P.cadera.y; f.add(tramo(`mus${l}`, `rod${l}`).applyQuaternion(M[`mus${l}`])).add(tramo(`rod${l}`, `pie${l}`).applyQuaternion(M[`rod${l}`]));
-      const D = this.marcha.dir, q = f.x * D.x + f.z * D.z; f.addScaledVector(D, q * (this.marcha.amp - 1) + FRENA.corre * this.frena); f.y += Math.max(0, f.y - LARGO.tobillo - 0.03) * 1 * Math.max(0, this.marcha.amp - 1);
-      t.lerp(f, w); polo.lerp(bF.set(0, 0, 1).applyQuaternion(M[`mus${l}`]), w).normalize(); pieQ.slerp(M[`pie${l}`], w);
+      const D = this.marcha.dir, q = f.x * D.x + f.z * D.z; f.addScaledVector(D, q * (this.marcha.amp - 1) + FRENA.corre * this.frena * (1 - this.marcha.real)); f.y += Math.max(0, f.y - LARGO.tobillo - 0.03) * 1 * Math.max(0, this.marcha.amp - 1);
+      f.y = LARGO.tobillo + (f.y - LARGO.tobillo) * Math.min(1, this.P.cadera.y / this.marcha.alto) ** 1.5; t.lerp(f, w); polo.lerp(bF.set(0, 0, 1).applyQuaternion(M[`mus${l}`]), w).normalize(); pieQ.slerp(M[`pie${l}`], w);
     }
     t.y = Math.min(t.y, LARGO.tobillo + this.topePie + vuelo * 1.05);
-    const o = this.pide[i]; o.t.copy(t); if (this.planta.lista) { o.polo.lerp(polo, 1 - Math.exp(-45 * this.lapso)).normalize(); o.q.rotateTowards(pieQ, 22 * this.lapso); } else { o.polo.copy(polo); o.q.copy(pieQ); }
+    const o = this.pide[i], r = rumbo(this.W.cadera), h = qR.copy(pieQ).premultiply(qa.setFromAxisAngle(Y, -r)), n = bF.copy(polo).applyAxisAngle(Y, -r); o.t.copy(t); if (this.planta.lista) { o.n.lerp(n, 1 - Math.exp(-45 * this.lapso)).normalize(); o.h.rotateTowards(h, 22 * this.lapso); } else { o.n.copy(n); o.h.copy(h); }
+    o.polo.copy(o.n).applyAxisAngle(Y, r); o.q.copy(o.h).premultiply(qa.setFromAxisAngle(Y, r));
   }
   private doblar(l: 'I' | 'D', i: number) {
-    const { t, polo, q } = this.pide[i], pie = this.W[`pie${l}`], bola = this.bola.set(0, -LARGO.tobillo, 0.12).applyQuaternion(q).add(t), polo0 = this.polo0.copy(polo), suelo = Math.min(0, this.suela(q, t)); this.tob[i].copy(t);
+    const { t, r: polo, f: q } = this.pide[i], pie = this.W[`pie${l}`], bola = this.bola.copy(BOLA).applyQuaternion(q).add(t), polo0 = this.polo0.copy(polo), suelo = Math.min(PLANTA.alza * 0.8, this.suela(q, t)); this.tob[i].copy(t);
     const m = this.metaP.copy(t), pisa = 1 - suave(0.03, 0.1, bola.y), suelto = Math.max(1 - pisa, 0.85 * suave(0.2, 0.55, 2 * (q.w * q.x - q.y * q.z))); this.flexar(l, i, m, polo);
     for (let v = 0; v < 3 && this.tobillo(l, i, q, pie, suelto) > 0.01; v++) {
-      m.copy(t).lerp(bN.copy(bola).sub(bO.set(0, -LARGO.tobillo, 0.12).applyQuaternion(pie)), pisa); const h = this.suela(pie, m); if (h < suelo) m.y += suelo - h; this.flexar(l, i, m, polo.copy(polo0));
+      m.copy(t).lerp(bN.copy(bola).sub(bO.copy(BOLA).applyQuaternion(pie)), pisa); const h = this.suela(pie, m); if (h < suelo) m.y += suelo - h; this.flexar(l, i, m, polo.copy(polo0));
     }
     this.tobillo(l, i, q, pie, suelto); polo.copy(polo0);
   }
@@ -581,7 +612,7 @@ export class Figura {
   private suela(q: THREE.Quaternion, t: THREE.Vector3) { let y = 9; for (const p of SUELA) y = Math.min(y, bM.copy(p).applyQuaternion(q).y); return y + t.y; }
   private tobillo(l: 'I' | 'D', i: number, q: THREE.Quaternion, o: THREE.Quaternion, suelto: number) {
     const s = i ? -1 : 1, r = qR.copy(this.W[`rod${l}`]).invert().multiply(q); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w);
-    const g = 2 * Math.atan2(r.y, r.w), T = TOBILLO, b = T.blando; qT.setFromAxisAngle(EJE_Y, -g); r.premultiply(qT); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w);
+    const g = this.planta.torc[i] = 2 * Math.atan2(r.y, r.w), T = TOBILLO, b = T.blando; qT.setFromAxisAngle(EJE_Y, -g); r.premultiply(qT); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w);
     const n = Math.hypot(r.x, r.z), a = 2 * Math.atan2(n, r.w), k = n > 1e-6 ? a / n : 2, x = r.x * k, z = r.z * k, g2 = s * tope(s * g, T.giro[0], T.giro[1], b), x2 = tope(x, T.punta[0], T.punta[1], b), c2 = 1 - T.suelta * suelto, z2 = -s * tope(-s * z, T.canto[0] * c2, T.canto[1] * c2, b * c2), a2 = Math.hypot(x2, z2);
     if (a2 > 1e-6) { const c = Math.sin(a2 / 2) / a2; r.set(x2 * c, 0, z2 * c, Math.cos(a2 / 2)); } else r.identity();
     o.copy(this.W[`rod${l}`]).multiply(qT.setFromAxisAngle(EJE_Y, g2)).multiply(r); return Math.abs(g2 - g) * 0.3 + Math.abs(x2 - x) + Math.abs(z2 - z);
@@ -608,7 +639,7 @@ export const CIERRE = { alta: [0.06, 0.3], baja: [-0.08, -0.32] };
 export const CODO = { alto: 14, vueltas: 44 };
 export const ABRE = { desde: 0.2, parte: 1.2, max: 0.7 };
 export const TOBILLO = { punta: [-0.7, 0.72], canto: [-0.42, 0.54], giro: [-0.42, 0.52], blando: 0.17, suelta: 0.55 };
-const SUELA = [[0, -0.09], [0.042, 0.1], [-0.042, 0.1], [0, 0.13]].map(([x, z]) => new V3(x, -LARGO.tobillo + 0.003, z)), qR = new Q4(), qT = new Q4();
+const BOLA = new V3(0, -LARGO.tobillo, 0.12), TALON = new V3(0, 0, -0.195), DEDO = new V3(0, 0, 0.07), TACO = new V3(0, -LARGO.tobillo, -0.075), SUELA = [[0, -0.09], [0.042, 0.1], [-0.042, 0.1], [0, 0.13]].map(([x, z]) => new V3(x, -LARGO.tobillo + 0.003, z)), qR = new Q4(), qT = new Q4();
 const tope = (x: number, a: number, b: number, s: number) => (x > b - s ? b - s + s * Math.tanh((x - b + s) / s) : x < a + s ? a + s - s * Math.tanh((a + s - x) / s) : x);
 const [tmpA, tmpB, tmpC, tmpD, tmpE, tmpF, tmpG, tmpH, tmpI, tmpJ, tmpK, tmpL] = Array.from({ length: 12 }, () => new V3());
 const [bA, bB, bC, bD, bE, bF, bG, bT, bP, bI, bJ, bK, bL, bM, bN, bO] = Array.from({ length: 16 }, () => new V3());
@@ -616,7 +647,8 @@ const [bQ, sA, sB, sC, sD, sE, sF] = Array.from({ length: 7 }, () => new V3());
 const [rA, rB, rC] = Array.from({ length: 3 }, () => new V3()), CUELLO = 1.15;
 const PALANCA = 0.5 * (REPOSO.columna[2] - REPOSO.cadera[2]) + 0.78 * (REPOSO.pecho[2] - REPOSO.columna[2]) + REPOSO.homD[2] - REPOSO.pecho[2];
 export const CORRE = { max: 0.95, parte: 0.82, desde: 0.5, fuerza: 45, arranca: 9.5, vuelve: 5, para: 9, lanza: 0.5, tumba: 0.66, trote: [1.5, 3.5], baja: 0.05, brazo: 0.64, jala: 30 }, TRONCO = ['cadera', 'columna', 'pecho', 'cuello', 'homI', 'homD', 'musI', 'musD'] as const;
-export const FRENA = { fuerza: [6, 10], rap: [2.6, 3.8], baja: [0.1, 0.22], max: 0.85, entra: 15, sale: 9, mira: 0.07, lado: 0.15, espera: 0.1, cruza: 0.3, paso: 0.2, alza: 0.09, quieto: 1.8, zanco: 0.5, tuerce: 0.35, lento: [1.1, 2.2], alcance: 0.62, atras: 0.2, corre: 0.1 };
+export const GIRA = 12, RODILLA = 0.17;
+export const FRENA = { entra: 15, sale: 9, mira: 0.07, lado: 0.15, espera: 0.1, cruza: 0.3, paso: 0.2, alza: 0.09, quieto: 1.8, zanco: 0.5, tuerce: 0.35, lento: [1.1, 2.2], alcance: 0.62, atras: 0.2, corre: 0.1 };
 const restoF = new THREE.Vector2();
 function faltara(o: Orden, X: number, Z: number, T: number) {
   let x = X - o.x, z = Z - o.z, vx = o.vx, vz = o.vz; const tope = Math.max(5.6, Math.hypot(vx, vz));

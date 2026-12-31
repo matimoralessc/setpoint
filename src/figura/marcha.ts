@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { HUESOS, MUSLO, REPOSO, type Hueso } from './huesos';
+import { MUEVE, Transito, TRANSITO } from './transito';
 
 export interface Pista { nombre: string; dur: number; vx: number; vz: number; canal(h: Hueso, r: 'giro' | 'lugar'): ArrayLike<number> }
 interface Paso { dur: number; vel: number; ang: number; n: number; q: Float32Array; p: Float32Array; pie: Float32Array; medio?: number[] }
@@ -31,9 +32,11 @@ function espejado(a: Paso): Paso {
 export const hayPasos = () => !!PASOS.corre;
 const S = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const corto = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-export const CRUZA: [number, number] = [3.6, 4.5], PEGA: [number, number] = [0.8, 1.6], VUELTA: [number, number] = [100, 125], LADO: [number, number] = [40, 75];
+export const CRUZA: [number, number] = [3.6, 4.5], PEGA: [number, number] = [0.8, 1.6], VUELTA: [number, number] = [100, 125], LADO: [number, number] = [40, 75], FUNDE = 0.18, PISA = { cae: 0.07, antes: 0.05, apura: 0.3, demora: 0.22, desde: [1.8, 3] };
 const TRONCO: Partial<Record<Hueso, number>> = { columna: 0.75, pecho: 0.5, cuello: 0.3, cabeza: 0.2, homI: 0.5, codI: 0.5, manI: 0.5, homD: 0.5, codD: 0.5, manD: 0.5 };
 
+/** Lo que la marcha necesita saber para partir, frenar o girar con una animación real. */
+export interface Cambio { para: number; falta: number; parte: boolean; cad: number; fin: number; apoya: readonly boolean[]; vuelve: boolean; choca: boolean; no: boolean; pisa: number; guia: number; centro: boolean }
 const otroLado = (h: Hueso) => (/[ID]$/.test(h) ? h.slice(0, -1) + (h.endsWith('I') ? 'D' : 'I') : h) as Hueso;
 
 export class Marcha {
@@ -41,22 +44,31 @@ export class Marcha {
   readonly W = Object.fromEntries(HUESOS.map((h) => [h, new THREE.Quaternion()])) as Record<Hueso, THREE.Quaternion>;
   private modo = 0; private rum = 0; private izq = true; private iz = 1; private pesos: [Paso, number, number][] = [];
   constructor(private espejo = false) {}
-  sube = false;
-  avanzar(vx: number, vz: number, dt: number, golpe = 0, mira = 0, arranca = 0, anda = 1, pies?: readonly THREE.Vector3[]) {
+  sube = false; real = 0; readonly tr = new Transito(); private corre = 0; private antes?: Transito['tramo']; private sobra = MUEVE.map(() => new THREE.Quaternion()); private viejo = MUEVE.map(() => new THREE.Quaternion()); private funde = 0; private altoS = 0; private ampS = 0;
+  reiniciar() { this.tr.tramo = this.antes = undefined; this.funde = this.corre = this.real = 0; }
+  private transita(v: number, rum: number, dt: number, pies?: readonly THREE.Vector3[], C?: Cambio) {
+    const tr = this.tr, T = TRANSITO; if (!C || !pies || C.no) return (tr.tramo = undefined); const x = tr.tramo;
+    if (x) { const vive = tr.avanzar(v, C.falta, dt), recto = tr.sigue(rum, v, dt); if (!vive || (!recto && v > 0.8) || (x.para ? (v < 0.25 && tr.firme) || (C.para < -3 && recto && v > 1) || (C.para < 2 && v > 1.2 && v > 1.6 * tr.rapidez + 0.4) : C.choca || (C.para > T.frena && v > 1.3))) tr.tramo = undefined; if (tr.tramo && (x.para || !C.parte) && !(x.para && C.parte && !recto)) return tr.tramo; }
+    if (C.para > T.frena && v > 1.3 && !C.centro && (x ? !x.para : this.w > 0.6 && this.modo > 0.6)) tr.elegir(true, v, C.falta, rum, C.cad, C.fin, pies, C.apoya, C.vuelve); else if (C.parte && (x ? x.para : !C.centro && (this.w < 0.6 || this.corre < 0.5))) tr.elegir(false, v, 0, rum, C.cad, C.fin, pies, C.apoya);
+    return tr.tramo;
+  }
+  avanzar(vx: number, vz: number, dt: number, golpe = 0, mira = 0, arranca = 0, anda = 1, pies?: readonly THREE.Vector3[], C?: Cambio) {
     if (!hayPasos()) return; const e = this.espejo ? -1 : 1; vx *= e;
-    const v = Math.hypot(vx, vz), parte = this.w < 0.12, va = corto(Math.atan2(vx, vz) - this.rum), tope = 12 * S(0.15, 0.9, v) * dt; if (parte || (Math.abs(va) > 2.1 && v > 0.3)) this.rum += va; else this.rum += Math.min(tope, Math.max(-tope, va));
-    const a = this.rum = corto(this.rum), r = corto(a - mira * e), g = Math.abs(r) * 57.3, q = 30 * S(3, 4.5, v), rapido = Math.max(arranca, S(CRUZA[0], CRUZA[1], v), golpe * S(PEGA[0], PEGA[1], v));
+    const v = Math.hypot(vx, vz), parte = this.w < 0.12, va = corto(Math.atan2(vx, vz) - this.rum), tope = 12 * S(0.15, 0.9, v) * dt, salta = Math.abs(va) > 2.1 && v > 0.3; if (parte || salta) this.rum += va; else this.rum += Math.min(tope, Math.max(-tope, va));
+    const a = this.rum = corto(this.rum), x0 = this.transita(v, a * e, dt, pies, C), nuevo = x0 !== this.antes || (salta && !x0), visto = this.w > 0.05; this.antes = x0; this.real += ((x0 ? 1 : 0) - this.real) * (1 - Math.exp(-14 * dt));
+    if (nuevo && visto) { MUEVE.forEach((h, k) => this.viejo[k].copy(this.W[h])); this.altoS = this.alto; this.ampS = this.amp; }
+    const pide = Math.max(arranca, S(CRUZA[0], CRUZA[1], v)), gira = Math.abs(va) > 1.2; this.corre = x0 ? 1 : v > 1.3 && !gira && !C?.centro ? Math.max(this.corre, pide) : Math.max(pide, this.corre - 5 * dt);
+    const r = corto(a - mira * e), g = Math.abs(r) * 57.3, q = 30 * Math.max(S(3, 4.5, v), this.corre), rapido = Math.max(this.corre, golpe * S(PEGA[0], PEGA[1], v));
     const suelto = 1 - S(50, 78, g) - S(112, 135, g), modo = suelto + (1 - 2 * S(VUELTA[0] + q, VUELTA[1] + q, g) - suelto) * rapido;
-    if (parte) this.modo = modo; this.modo += Math.min(5.5 * dt, Math.max(-5.5 * dt, modo - this.modo)); const mo = this.modo, cr = Math.abs(mo), ad = Math.max(0, mo), at = Math.max(0, -mo), l = 1 - cr;
-    const meta = v < 0.05 ? 0 : cr * S(0.45, 1.0, v) + l * S(0.8, 1.5, v) * (1 - golpe), cf = Math.max(S(1.9, 3.2, v), arranca), cb = S(1.5, 2.3, v), de = S(LADO[0], LADO[1], g), sen = Math.sin(a - mira * e * 0.5); if (parte || Math.abs(sen) > 0.2) this.izq = sen > 0; this.iz = parte ? +this.izq : Math.min(1, Math.max(0, this.iz + (this.izq ? 9 : -9) * dt)); const iz = this.iz;
+    if (parte || x0 || salta || this.w < 0.35) this.modo = x0 ? 1 : modo; this.modo += Math.min(5.5 * dt, Math.max(-5.5 * dt, modo - this.modo)); const mo = this.modo, cr = Math.abs(mo), ad = Math.max(0, mo), at = Math.max(0, -mo), l = 1 - cr;
+    const meta = Math.max(x0 ? 1 - golpe : 0, v < 0.05 ? 0 : cr * S(0.45, 1.0, v) + l * S(0.8, 1.5, v) * (1 - golpe)), cf = Math.max(S(1.9, 3.2, v), arranca), cb = S(1.5, 2.3, v), de = S(LADO[0], LADO[1], g), sen = Math.sin(a - mira * e * 0.5); if (parte || salta || Math.abs(sen) > 0.2) this.izq = sen > 0; this.iz = parte || salta ? +this.izq : Math.min(1, Math.max(0, this.iz + (this.izq ? 9 : -9) * dt)); const iz = this.iz;
     this.sube = meta > this.w + 0.05; this.w += (meta - this.w) * (1 - Math.exp(-(meta > this.w ? 11 : 13) * dt)); if (this.w < 0.004) { this.w = 0; if (meta === 0) return; }
     const L = this.pesos; L.length = 0; const pon = (n: string, w: number) => { if (w > 0.01) { const p = PASOS[n]; L.push([p, w, corto(a - p.ang)]); } }, es = S(-25, 25, corto(r - Math.PI) * -57.3);
     pon('camina', ad * (1 - cf)); pon('corre', ad * cf * (1 - de)); pon('ladoI', ad * cf * de * iz); pon('ladoD', ad * cf * de * (1 - iz)); pon('atras', at * (1 - cb)); pon('correAtras', at * cb * (1 - es)); pon('correAtrasE', at * cb * es); pon('pasoI', l * iz); pon('pasoD', l * (1 - iz));
     this.lateral += (l - this.lateral) * (1 - Math.exp(-10 * dt));
     if (!L.length) return; let t = 0, zan = 0, vm = 0; for (const [p, w] of L) { t += w; zan += w * p.vel * p.dur; vm += w * p.vel; } zan /= t; vm /= t;
-    this.amp = Math.min(1.3 - 0.18 * l, Math.max(0.62, Math.sqrt(v / vm))); if (parte && pies) this.calzar(pies, t, Math.sin(a), Math.cos(a), e); this.fase = (this.fase + (v * dt * anda) / (zan * this.amp)) % 1; this.dir.set(Math.sin(a) * e, 0, Math.cos(a));
-    this.alto = 0;
-    HUESOS.forEach((h, k) => {
+    this.amp = Math.min(1.3 - 0.18 * l, Math.max(0.62, Math.sqrt(v / vm))); if ((parte || (nuevo && !x0)) && pies) this.calzar(pies, t, Math.sin(a), Math.cos(a), e); const cad = (v * anda) / (zan * this.amp); this.fase = (this.fase + cad * dt * (C && !x0 ? this.acomoda(C, cad, v) : 1)) % 1; this.dir.set(Math.sin(a) * e, 0, Math.cos(a));
+    this.alto = 0; if (x0) { this.tr.poner(this.W); this.alto = this.tr.alto; this.amp = 1; } else HUESOS.forEach((h, k) => {
       const W = this.W[this.espejo ? otroLado(h) : h]; let x = 0, y = 0, z = 0, w = 0;
       for (const [p, pe, giro] of L) {
         const u = this.fase * (p.n - 1), i = Math.min(p.n - 2, Math.floor(u)), r = u - i, o = (i * NH + k) * 4, s = NH * 4, q = p.q;
@@ -66,6 +78,12 @@ export class Marcha {
       }
       W.set(x, y * e, z * e, w).normalize();
     });
+    if (nuevo) { this.funde = visto ? 1 : 0; if (visto) { MUEVE.forEach((h, k) => this.sobra[k].copy(this.viejo[k]).multiply(qa.copy(this.W[h]).invert())); this.altoS -= this.alto; this.ampS -= this.amp; } }
+    if (this.funde > 0) { this.funde = Math.max(0, this.funde - dt / FUNDE); const f = this.funde * this.funde * (3 - 2 * this.funde); MUEVE.forEach((h, k) => { this.W[h].premultiply(qa.identity().slerp(this.sobra[k], f)); }); this.alto += this.altoS * f; this.amp += this.ampS * f; }
+  }
+  /** Apura o demora los últimos pasos para que el pie de adelante caiga justo antes del golpe. */
+  private acomoda(C: Cambio, cad: number, v: number) {
+    if (C.pisa < 0.03 || C.pisa > 0.9 || cad < 0.3) return 1; const n = cad * C.pisa, d = PISA.cae + (C.guia === (this.espejo ? 0 : 1) ? 0.5 : 0) - this.fase - n, e = d - Math.round(d); return 1 + S(PISA.desde[0], PISA.desde[1], v) * Math.min(PISA.apura, Math.max(-PISA.demora, e / n));
   }
   private calzar(pies: readonly THREE.Vector3[], t: number, sx: number, cz: number, e: number) {
     const A = [0, 1].map((j) => { const p = pies[e < 0 ? 1 - j : j]; return p.x * e * sx + p.z * cz; }); let mejor = 9e9;
