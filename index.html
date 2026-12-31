@@ -3,11 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#edf3ec">
+<meta name="theme-color" content="#063021">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23d4ee3a'/><path d='M5 8c8 4 8 12 0 16M27 8c-8 4-8 12 0 16' fill='none' stroke='%23fff' stroke-width='2'/></svg>">
 <title>SetPoint</title>
-<style>html{background:#edf3ec}</style>
+<style>
+/* El afiche va aquí adentro, y no con los demás estilos, para que se vea apenas abre el juego: lo demás todavía viene en camino. */
+:root{--h:1vh;--sube:0}@supports(height:1dvh){:root{--h:1dvh}}
+html,body{margin:0;height:100%;overflow:hidden;background:#063021}
+#afiche,#afiche *,#portal{position:absolute}#afiche{inset:0;overflow:hidden;contain:strict;background:radial-gradient(110% 150% at 80% 26%,#0d5338 0,#07382600 62%),linear-gradient(100deg,#04261a,#063021 46%,#0a3f2b);transition:opacity .22s,visibility 0s}
+body:not(.casa) #afiche{opacity:0;visibility:hidden;transition:opacity .16s,visibility 0s .16s}body:not(.casa) #afiche *{animation-play-state:paused}
+#afiche>*{right:0;bottom:0;pointer-events:none}#afiche svg{height:100%;width:calc(230*var(--h));overflow:visible}
+.sol,.salto{will-change:transform}.sol{width:calc(104*var(--h));height:calc(104*var(--h));right:calc(-28*var(--h))!important;bottom:calc(8*var(--h))!important;transform:translateY(calc((1 - var(--sube))*66*var(--h))) scale(calc(.8 + .2*var(--sube)));transition:transform .9s cubic-bezier(.3,.7,.3,1)}.sol img{inset:0;width:100%;height:100%;animation:mece 17s ease-in-out infinite alternate}
+.salto{width:calc(65*var(--h));height:calc(96.6*var(--h));right:calc(7*var(--h))!important;bottom:calc(1.6*var(--h))!important;transition:transform .62s cubic-bezier(.16,1.1,.3,1),opacity .12s}.salto img{inset:0;width:100%;height:100%;animation:flota 5.6s ease-in-out infinite alternate}
+.sombra{width:calc(46*var(--h));height:calc(5.4*var(--h));right:calc(20*var(--h))!important;bottom:calc(2.2*var(--h))!important;border-radius:50%;background:radial-gradient(closest-side,#020b1ab3,#020b1a00);transform:rotate(-15deg);transition:opacity .5s}
+.cargando .salto{opacity:0;transform:translate(calc(-34*var(--h)),calc(46*var(--h))) rotate(-9deg);transition:none}.cargando .sombra{opacity:0}
+@keyframes mece{from{transform:rotate(-5deg)}to{transform:rotate(6deg)}}@keyframes flota{from{transform:translateY(.7%) rotate(-.5deg)}to{transform:translateY(-1%) rotate(.6deg)}}
+#portal{inset:0;z-index:5;cursor:pointer;touch-action:manipulation}#portal>*{position:absolute;left:max(calc(8*var(--h)),calc(env(safe-area-inset-left,0px) + 3*var(--h)))}
+#portal h1{margin:0;top:calc(27*var(--h));width:min(calc(92*var(--h)),calc(100vw - 86*var(--h)))}#portal h1 img{display:block;width:100%;height:auto;transform-origin:0 0}
+#portal i{top:calc(60*var(--h));width:min(calc(62*var(--h)),calc(100vw - 100*var(--h)));height:calc(1*var(--h));border-radius:9px;background:#ffffff2b;overflow:hidden;transition:opacity .2s}#portal i:before{content:'';position:absolute;inset:0;border-radius:9px;background:#ddf247;transform-origin:0 50%;transform:scaleX(var(--sube));transition:transform .9s cubic-bezier(.3,.7,.3,1)}
+#portal p{margin:0;top:calc(58*var(--h));color:#fff;font:600 calc(6.6*var(--h))/1.1 'Barlow Condensed',sans-serif;opacity:0}#portal.pronta p{opacity:1;animation:late 1.5s ease-in-out infinite alternate}#portal.pronta i{opacity:0}#portal.fallo p{opacity:1;max-width:calc(78*var(--h));font-size:calc(5.4*var(--h));animation:none}#portal.fallo i{display:none}#portal.sale{pointer-events:none}#portal.sale p,#portal.sale i{opacity:0;transition:none}
+@keyframes late{from{opacity:1}to{opacity:.42}}
+@media (prefers-reduced-motion:reduce){#afiche *,#portal *,#portal.pronta p{animation:none!important;transition:none!important}}
+</style>
 </head>
-<body><canvas id="lienzo"></canvas><div id="ui"></div><script type="module" src="/src/main.ts"></script></body>
+<body class="casa cargando"><canvas id="lienzo"></canvas>
+<div id="afiche" aria-hidden="true">
+<svg viewBox="-230 0 230 100"><path d="M-96 0h34L-196 100h-52zM-40 0H-8L-128 100h-34z" fill="#1c7a52" opacity=".16"/><path d="M-230 66L-64 0h12L-230 82z" fill="#1c7a52" opacity=".1"/></svg>
+<div class="sol"><img src="/src/ui/afiche/pelota.webp" alt=""></div>
+<svg viewBox="-230 0 230 100"><path d="M-230 128L24 60v60h-254z" fill="#0a4a33"/><path d="M-176 128L24 69v60h-200z" fill="#0f2b5c"/><path d="M-176 128L24 69v12l-164 47z" fill="#143a75" opacity=".55"/><path d="M-230 128.6L24 60.6" stroke="#eef3e6" stroke-width="1.5"/><path d="M-176 128.6L24 69.6M-122 97l60 34" stroke="#eef3e6" stroke-width="1.7"/></svg>
+<div class="sombra"></div><div class="salto"><img src="/src/ui/afiche/jugador.webp" alt=""></div>
+</div>
+<div id="ui"></div>
+<div id="portal" role="button" tabindex="0" aria-label="Entrar al juego" onclick="this.dataset.ya=1"><h1><img src="/src/ui/logo/setpoint.webp" alt="SetPoint" width="1200" height="248"></h1><i></i><p role="status"></p></div>
+<script>addEventListener('error',function(e){var p=document.getElementById('portal');if(p&&e.target.tagName==='SCRIPT'){p.className='fallo';p.querySelector('p').textContent='No se pudo cargar el juego. Revisa tu conexión y toca para reintentar.';p.onclick=function(){location.reload()}}},true)</script>
+<script type="module" src="/src/main.ts"></script></body>
 </html>
