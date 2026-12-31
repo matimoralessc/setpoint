@@ -1,5 +1,7 @@
 {
+ "retrato": 24,
  "bigote": 0.1,
  "perilla": 0.1,
  "cejaColor": "",
- "ojos": "", "corte": "corto" }
+ "ojos": "#7a5a22",
+ "corte": "corto" }
