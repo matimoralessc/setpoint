@@ -29,6 +29,7 @@ export function mundo(e: Temporada, dato: Record<string, string> = {}): Mundo {
 export const vivas = (c: Carta, m: Mundo): Salida[] => c.salidas.filter((s) => !s.si || s.si(m));
 const sirve = (c: Carta, m: Mundo) => { try { return (!c.si || c.si(m)) && vivas(c, m).length > 1; } catch { return false; } };
 const fresca = (v: Vida, c: Carta) => v.vistas[c.id] === undefined || (!c.una && v.va - v.vistas[c.id] >= (c.cada ?? 52));
+const NO_ESPERAN = CARTAS_SUELTAS.filter((c) => c.noEspera);
 /** Que tan seguido habla la gente en cada momento, si no hay nada pendiente. Todos miran el mismo reloj: hace cuanto que no te habla nadie. Si hay algo grave (peso 9 o mas) sale eso y al tiro; con una lesion hablan mas. */
 const HABLA: Record<Momento, number> = { semana: 0, llegada: 0.3, antes: 0.25, despues: 0.3, pretemporada: 1 };
 function abrir(v: Vida, c: Carta, dato?: Record<string, string>) { v.carta = { id: c.id, ...(dato ? { dato } : {}) }; v.vistas[c.id] = v.va; v.ultimaCarta = v.va; v.cuantas++; v.ultimoQuien = c.de; if (c.id.startsWith('inicio-') && !c.citada) v.marcas.inicio = v.va; return c; }
@@ -40,7 +41,7 @@ export function sacar(e: Temporada, momento: Momento): boolean {
   const v = e.c?.vida; if (!v) return false; if (v.carta) { if (POR_ID.has(v.carta.id)) return true; v.carta = undefined; }
   const libre = momento === 'semana' || momento === 'pretemporada'; if (libre) { if (v.turno === v.va) return false; v.turno = v.va; }
   for (const x of v.citas.filter((q) => q.semana <= v.va && POR_ID.get(q.carta)?.cuando === momento).sort((p, q) => p.semana - q.semana)) { const c = POR_ID.get(x.carta)!; if (!sirve(c, mundo(e, x.dato))) continue; v.citas = v.citas.filter((q) => q !== x); abrir(v, c, x.dato); return true; }
-  if (v.cuantas > 0 && !libre) return false; const m = mundo(e), l = CARTAS_SUELTAS.filter((c) => c.cuando === momento && !c.citada && fresca(v, c) && sirve(c, m)); if (!l.length) return false;
+  const pide = (v.cuantas > 0 && !libre ? NO_ESPERAN : CARTAS_SUELTAS).filter((c) => c.cuando === momento && !c.citada && fresca(v, c)); if (!pide.length) return false; const m = mundo(e), l = pide.filter((c) => sirve(c, m)); if (!l.length) return false;
   const calla = v.va - v.ultimaCarta, urge = Math.max(...l.map((c) => c.peso ?? 1)), grave = l.filter((c) => (c.peso ?? 1) >= 9);
   const p = momento === 'pretemporada' || v.ultimaCarta < 0 || grave.length ? 1 : momento === 'semana' ? (m.lesion ? (calla > 1 ? 1 : 0.5) : calla > 3 ? 0.6 : calla > 2 ? 0.3 : calla > 1 ? 0.1 : HABLA.semana) : Math.min(1, HABLA[momento] * Math.max(1, urge / 2.5)) * (calla > 1 ? 0.5 : 0.1); if (azarVida(v) > p) return false;
   const c = sortear(v, grave.length ? grave : l, (x) => (x.peso ?? 1) * (x.de === v.ultimoQuien ? 0.35 : 1) * (v.vistas[x.id] === undefined ? 1 : 0.5)); if (!c) return false; abrir(v, c); return true;

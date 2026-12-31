@@ -56,6 +56,8 @@ export interface Carta {
   una?: true; cada?: number;
   /** No sale por azar: solo cuando otra carta la cita con vuelve. */
   citada?: true;
+  /** Pasa una sola vez en la vida: sale aunque esta semana ya te haya hablado alguien. */
+  noEspera?: true;
   salidas: Salida[];
 }
 

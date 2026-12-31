@@ -141,7 +141,7 @@ export const RIVAL: Carta[] = [
   },
   // Antes de jugar contra el
   {
-    id: 'rv-antes-saludo', de: 'rival', cuando: 'antes', peso: 5, cada: 26, si: (m) => toca(m) && m.hizo('rv-roce') && m.contra!.falta > 0,
+    id: 'rv-antes-saludo', de: 'rival', cuando: 'antes', peso: 8, cada: 26, si: (m) => toca(m) && m.hizo('rv-roce') && m.contra!.falta > 0,
     texto: duelo(
       (m) => `Otra vez tú y yo.${juntos(m) ? ` Vamos ${van(m)}.` : ''} Te aviso al tiro: ${m.hizo('rv-gane') ? 'hoy cambié el plan' : 'lo de la última vez me gustó, así que voy con lo mismo'}.`,
       (m) => `Nos toca de nuevo${juntos(m) ? ` y vamos ${van(m)}` : ''}. ${m.hizo('rv-gane') ? 'Traigo un plan nuevo, escrito a mano' : 'Traigo el mismo plan de la otra vez, que me funcionó'}. ¿Y tú?`,
@@ -153,7 +153,7 @@ export const RIVAL: Carta[] = [
     ],
   },
   {
-    id: 'rv-antes-foco', de: 'entrenador', cuando: 'antes', peso: 5, cada: 26, si: (m) => toca(m) && m.hizo('rv-roce') && m.contraRival[1] > 0,
+    id: 'rv-antes-foco', de: 'entrenador', cuando: 'antes', peso: 8, cada: 26, si: (m) => toca(m) && m.hizo('rv-roce') && m.contraRival[1] > 0,
     texto: duelo(
       (m) => `Contra ${m.rival} siempre juegas con el marcador en la cabeza: ${van(m)}. Hoy elige una sola cosa en que pensar. Una.`,
       (m) => `Con ${m.rival} al frente juegas tres partidos a la vez: el anterior, el de hoy y el próximo. Piensa en una sola cosa. ¿En cuál?`,
@@ -165,7 +165,7 @@ export const RIVAL: Carta[] = [
     ],
   },
   {
-    id: 'rv-antes-gente', de: 'hinchas', firma: 'La galería', cuando: 'antes', peso: 5, cada: 40, si: (m) => toca(m) && m.hizo('rv-roce') && juntos(m) > 1,
+    id: 'rv-antes-gente', de: 'hinchas', firma: 'La galería', cuando: 'antes', peso: 8, cada: 40, si: (m) => toca(m) && m.hizo('rv-roce') && juntos(m) > 1,
     texto: duelo(
       (m) => `Hicimos un lienzo para hoy: "${m.apellido} contra ${m.rival}, capítulo ${juntos(m) + 1}". ¿Lo colgamos detrás de tu banca?`,
       (m) => `Pintamos un marcador gigante del duelo: ${van(m)}. Quedó un poco chueco, pero se lee desde el estacionamiento. ¿Lo colgamos detrás de tu banca?`,

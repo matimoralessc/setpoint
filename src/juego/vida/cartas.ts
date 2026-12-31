@@ -98,7 +98,7 @@ const PARTIDA: Carta[] = [
 
 /** Gente, plata y casa cuando recien se parte. */
 const ABAJO: Carta[] = [
-  { id: 'panaderia', de: 'agente', cuando: 'semana', una: true, si: (m) => ya(m) && m.puesto > 250 && m.mejor > 200 && !m.contratos.length,
+  { id: 'panaderia', de: 'agente', cuando: 'semana', una: true, peso: 6, si: (m) => ya(m) && m.puesto > 250 && m.mejor > 200 && !m.contratos.length,
     texto: 'La panadería de tu barrio quiere su nombre en tu manga. Pagan poco, pero cada lunes mandan una bolsa de pan a tu casa. No te rías, es tu primera marca.',
     salidas: [
       { t: 'Acepto: manga y pan', da: { plata: 0.8, conf: { casa: 6 }, vuelve: { carta: 'panaderia2', entre: [14, 26] } }, dice: 'El dueño lloró un poco. Tu mamá también, pero por el pan.' },
@@ -110,7 +110,7 @@ const ABAJO: Carta[] = [
       { t: 'Que entren los celulares', da: { plata: 2.5, conf: { casa: -10, hinchas: -4, agente: 8 } }, dice: 'Firmado. El lunes no llegó pan a tu casa. Tu mamá no ha dicho nada, y eso es peor.' },
       { t: 'La manga es de la panadería', da: { conf: { hinchas: 10, casa: 8 } }, dice: 'El panadero puso tu foto al lado de la caja, arriba de los berlines. Vende más que antes.' },
     ] },
-  { id: 'recorte', de: 'casa', firma: 'Tu papá', cuando: 'semana', una: true, peso: 3, si: (m) => ya(m) && m.puesto > 150 && !!m.ultimo?.gane && m.ultimo.hace <= 3,
+  { id: 'recorte', de: 'casa', firma: 'Tu papá', cuando: 'semana', una: true, peso: 9, si: (m) => ya(m) && m.puesto > 150 && !!m.ultimo?.gane && m.ultimo.hace <= 3,
     texto: (m) => `¡Saliste en el diario! Pusieron "${mal(m.apellido)}", pero eres tú, se nota en la foto. Compré doce ejemplares. ¿Lo enmarco así o llamo para que lo corrijan?`,
     salidas: [
       { t: 'Enmárcalo así, está perfecto', da: { conf: { casa: 10 }, animo: 4 }, dice: 'Quedó arriba de la tele, al lado de tu diploma de natación.' },
@@ -153,7 +153,7 @@ const ABAJO: Carta[] = [
       { t: 'Revancha, y subo a todo', da: { animo: 11, energia: -5 }, dice: 'Ganaron 6-4. Don Ramón se tiró al suelo a celebrar y hubo que ayudarlo a pararse.' },
       { t: 'Le regalo una raqueta', da: (m) => ({ plata: -vale(m, 0.3, 220), conf: { hinchas: 8 } }), dice: 'La usó con otro compañero. Perdieron, y mandó a decir que fue culpa tuya.' },
     ] },
-  { id: 'primer-cheque', de: 'casa', firma: 'Tu mamá', cuando: 'semana', una: true, peso: 5, si: (m) => ya(m) && m.edad <= 24 && m.mejor > 500 && m.ganados > 0 && m.ganados < 9 && !!m.ultimo && m.ultimo.hace <= 4,
+  { id: 'primer-cheque', de: 'casa', firma: 'Tu mamá', cuando: 'semana', una: true, peso: 9, si: (m) => ya(m) && m.edad <= 24 && m.mejor > 500 && m.ganados > 0 && m.ganados < 9 && !!m.ultimo && m.ultimo.hace <= 4,
     texto: '¡Tu primera plata ganada en una cancha! Tu papá le sacó foto al depósito y la mandó al grupo de la familia. ¿Qué hacemos con ella?',
     salidas: [
       { t: 'Almuerzo para todos, invito yo', da: (m) => ({ plata: -vale(m, 0.7, 450), conf: { casa: 12 }, animo: 5 }), dice: 'Fueron catorce. Tu tío brindó por ti y después pidió otro postre.' },
@@ -303,7 +303,7 @@ const CASA: Carta[] = [
       { t: 'Arréglenlo, yo pago', da: (m) => ({ plata: -vale(m, 2, 12000), conf: { casa: 15 } }), dice: 'Quedó impecable. Tu mamá guardó el balde, por cariño.' },
       { t: 'Lo pago cuando suba más', da: (m) => ({ conf: { casa: 4 }, promete: { id: 'techo', a: 'casa', texto: `Pagar el techo de la casa al llegar a los ${escalon(m.puesto)}`, reto: { tipo: 'puesto', n: escalon(m.puesto) }, semanas: 36, bien: { plata: -vale(escalon(m.puesto), 1.5, 12000), conf: { casa: 15 }, animo: 12 }, mal: { conf: { casa: -8 } }, diceBien: 'Llegaste, y hay techo nuevo. La primera noche de lluvia te mandaron un audio del puro silencio.', diceMal: 'Tu papá parchó el techo con una lona de cancha. Así aguanta otro invierno, más o menos.' } }), dice: (m) => `Se lo conté. Escribió en el balde: "Los ${escalon(m.puesto)} primeros".` },
     ] },
-  { id: 'voz-apagada', de: 'casa', firma: 'Tu mamá', cuando: 'semana', peso: 5, cada: 40, si: (m) => ya(m) && m.animo < 48,
+  { id: 'voz-apagada', de: 'casa', firma: 'Tu mamá', cuando: 'semana', peso: 9, cada: 40, si: (m) => ya(m) && m.animo < 48,
     texto: gira('Te escucho la voz apagada hace días. No tienes que explicarme nada. ¿Vienes un rato a la casa, o voy yo para allá?', 'Anoche soñé contigo y estabas callado. No tienes que contarme nada. Pero veámonos, ¿ya? ¿Vienes tú, o voy yo para allá?', 'Tu papá dice que te deje tranquilo. Yo digo que te llame. Ganamos las dos: yo y yo. ¿Vienes un rato, o voy?'),
     salidas: [
       { t: 'Voy yo para allá', da: (m) => (m.lesion ? { animo: 9, energia: 4 } : { casa: true, animo: 12, energia: 6 }), dice: gira('Dormiste diez horas. Nadie te preguntó por el tenis hasta el postre.' , 'Había sopa, sábanas limpias y nadie con apuro. Al tercer día te escucharon silbar.', 'Dijiste que andabas más o menos y nadie se asustó. Comiste dos platos y dormiste siesta con la tele prendida.')},
@@ -350,7 +350,7 @@ const CUERPO: Carta[] = [
       { t: 'La paso en mi cama', da: { casa: true, energia: 12 }, dice: gira('Dormiste, comiste y volviste a dormir. A eso, los que saben le dicen planificar.' , 'Dormiste once horas seguidas. El poste te manda saludos y dice que te ve mejor.', 'Cerraste las cortinas el lunes y las abriste el jueves. Afuera seguía todo igual.')},
       { t: 'Suavecito, pero sigo', da: { xp: 5, estado: ['maldormido', 2] }, dice: gira('Bien. Te dejé la toalla cerca.' , 'Media hora de toque y a la ducha. Al poste, esta vez, le pasaste por el lado.', 'Entrenaste sentado la mitad del tiempo. La silla terminó más cansada que tú.')},
     ] },
-  { id: 'escalera', de: 'entrenador', cuando: 'semana', cada: 52, si: (m) => sano(m) && !m.equipo.kine && m.energia < 72 && m.torneosAno > 2 && !!m.ultimo && m.ultimo.hace < 4,
+  { id: 'escalera', de: 'entrenador', cuando: 'semana', cada: 52, peso: 5, si: (m) => sano(m) && !m.equipo.kine && m.energia < 72 && m.torneosAno > 2 && !!m.ultimo && m.ultimo.hace < 4,
     texto: gira('Te vi bajar la escalera de lado. Así bajan los que tienen la rodilla mala y no quieren contar. ¿Paramos una semana, o la vendamos?', 'Esa rodilla hace un ruido cuando trotas, como de puerta de clóset. ¿Paramos una semana, o la vendamos y hacemos como que no la oímos?', 'Te demoraste diez segundos en elegir con qué pie bajar de la vereda. Esa rodilla está pidiendo algo. ¿Paramos una semana, o la vendamos?'),
     salidas: [
       { t: 'Paremos una semana', da: { casa: true, energia: 9, conf: { entrenador: 5 } }, dice: gira('Tres días después bajaste la escalera corriendo. Te retaron igual.' , 'El clóset quedó en silencio. Entrenaste sentado, tirando pelotas a un tarro. Embocaste cuatro.', 'Una semana de hielo y películas. La rodilla no dio las gracias, pero se le nota.')},
@@ -858,13 +858,13 @@ const CONFIANZA: Carta[] = [
       { t: 'Practiquemos el secreto', da: { xp: 9, energia: -9 }, dice: 'El secreto era respirar antes de pegar. Lo demás eran recetas de cocina.' },
       { t: 'Guárdalo para un día grande', da: { estado: ['confianza', 4] }, dice: 'Cerró el cuaderno. Con saber que existe ya te cambió la cara.' },
     ] },
-  { id: 'otra-cosa', de: 'entrenador', cuando: 'semana', peso: 4, cada: 60, si: (m) => sano(m) && m.conf('entrenador') <= 38,
+  { id: 'otra-cosa', de: 'entrenador', cuando: 'semana', peso: 9, cada: 90, si: (m) => sano(m) && m.conf('entrenador') <= 38,
     texto: 'Yo digo una cosa, tú anotas otra y en la cancha sale una tercera. Así no le servimos a nadie. ¿Probamos una semana a mi manera?',
     salidas: [
       { t: 'Una semana a tu manera', da: { conf: { entrenador: 15 }, animo: -5 }, dice: 'Fue ordenada, fome y en silencio. El viernes te dijo "bien". Nunca te lo había dicho.' },
       { t: 'Mejor cada uno en lo suyo', da: { estado: ['mente', 4], conf: { entrenador: -5 } }, dice: 'Dejó los conos puestos y se fue por un café. Los conos no opinan.' },
     ] },
-  { id: 'se-te-olvido', de: 'casa', firma: 'Tu mamá', cuando: 'semana', peso: 4, cada: 40, si: (m) => ya(m) && m.conf('casa') <= 57,
+  { id: 'se-te-olvido', de: 'casa', firma: 'Tu mamá', cuando: 'semana', peso: 9, cada: 40, si: (m) => ya(m) && m.conf('casa') <= 57,
     texto: gira('Hola, soy tu mamá. Te lo digo por si se te había olvidado la voz.', 'Puse tu foto en la mesa, para acordarme de con quién comía. Tu papá le sirvió sopa. ¿Cómo has estado?'),
     salidas: [
       { t: 'Perdón. Voy este domingo', da: { conf: { casa: 14 }, energia: -6 }, dice: gira('No te retó. Te sirvió dos platos, que viene a ser lo mismo.' , 'Te abrió la puerta y preguntó quién eras. Se rió, pero un poquito después.')},
@@ -882,7 +882,7 @@ const CONFIANZA: Carta[] = [
       { t: 'Voy yo, con las pelotas', da: { conf: { casa: 9, hinchas: 5 }, energia: -6 }, dice: 'Firmaste cincuenta. Una se fue al techo del almacén y ahí se queda, dijeron, de recuerdo.' },
       { t: 'Se la devuelvo con aumento', da: { plata: -1.7, conf: { casa: 15 } }, dice: 'Pusieron un foco nuevo en la esquina. Todos le dicen "el foco del tenista".' },
     ] },
-  { id: 'en-zapatillas', de: 'agente', cuando: 'semana', peso: 3, una: true, si: (m) => ya(m) && m.puesto <= 700 && m.conf('agente') <= 34,
+  { id: 'en-zapatillas', de: 'agente', cuando: 'semana', peso: 9, una: true, si: (m) => ya(m) && m.puesto <= 700 && m.conf('agente') <= 34,
     texto: 'Te consigo reuniones y llegas en zapatillas, tarde y con hambre. Yo digo que eres auténtico, pero ya nadie me cree. ¿Me ayudas a ayudarte?',
     salidas: [
       { t: 'Voy a las próximas tres', da: { conf: { agente: 14 }, energia: -6, fama: 0.03 }, dice: 'Fuiste peinado y a la hora. En la tercera te pidieron el carnet para creerte.' },
@@ -894,7 +894,7 @@ const CONFIANZA: Carta[] = [
       { t: 'Que paguen, y con tomate', da: { plata: 1.7, conf: { agente: 6 } }, dice: 'Es el más pedido. Tu mamá dice que el suyo queda mejor, y tiene razón.' },
       { t: 'Los mil, para los clubes chicos', da: { conf: { hinchas: 14 } }, dice: 'Ese sábado nadie entrenó en ninguna parte. Fue un gran sábado.' },
     ] },
-  { id: 'clausula', de: 'agente', cuando: 'semana', peso: 2.5, cada: 70, si: (m) => ya(m) && m.contratos.length > 0 && m.conf('agente') >= 58,
+  { id: 'clausula', de: 'agente', cuando: 'semana', peso: 9, cada: 100, si: (m) => ya(m) && m.contratos.length > 0 && m.conf('agente') >= 58,
     texto: gira('Peleé tu contrato hasta las tres de la mañana y gané. Puedo sacarte plata ahora, o una cláusula que paga más si sigues subiendo.', 'Me tomé seis cafés con el gerente y aflojó. Hay un bono al contado, o una cláusula: un porcentaje de todo lo que vendas de aquí en adelante.'),
     salidas: [
       { t: 'La plata ahora', da: { plata: 2 }, dice: gira('Depositado. El gerente todavía anda buscando su lapicera.' , 'Transferido. El gerente pidió el café número siete, para la pena.')},
@@ -906,7 +906,7 @@ const CONFIANZA: Carta[] = [
       { t: 'Los espero en la puerta', da: { animo: 9, energia: -4 }, dice: 'Bajaron cantando. El último en bajar fue el chofer, y era el que mejor cantaba.' },
       { t: 'Guarden la voz', da: { estado: ['confianza', 2] }, dice: 'Viajaron seiscientos kilómetros en silencio. El primer grito se escuchó en otro club.' },
     ] },
-  { id: 'encuesta', de: 'agente', cuando: 'semana', peso: 2, cada: 80, si: (m) => ya(m) && m.puesto <= 400 && m.conf('hinchas') <= 52,
+  { id: 'encuesta', de: 'agente', cuando: 'semana', peso: 9, cada: 120, si: (m) => ya(m) && m.puesto <= 400 && m.conf('hinchas') <= 45,
     texto: 'Una radio preguntó qué siente la gente por ti. Ganó "respeto", segundo salió "¿quién?" y tercero "me cae bien su hermana". Se puede mejorar.',
     salidas: [
       { t: 'Abro un entrenamiento a todos', da: { conf: { hinchas: 15 }, xp: -2 }, dice: 'Llegaron ciento veinte. Tu hermana firmó más autógrafos que tú.' },
@@ -981,7 +981,7 @@ const ARRIBA: Carta[] = [
       { t: 'Que lleve mi nombre', da: { conf: { hinchas: 10, casa: -4 }, fama: 0.05 }, dice: 'Quedó lindo. Don Lalo lo limpia todas las mañanas, con el mismo paño.' },
       { t: 'Pónganle "Don Lalo"', da: (m) => ({ conf: m.equipo.entrenador ? { casa: 12 } : { entrenador: 12, casa: 4 }, animo: 8 }), dice: 'Se escondió a llorar detrás de la máquina lanzapelotas. Se escuchó igual.' },
     ] },
-  { id: 'ultimo-dia', de: 'entrenador', cuando: 'semana', cada: 70, si: (m) => sano(m) && m.puesto <= 4,
+  { id: 'ultimo-dia', de: 'entrenador', cuando: 'semana', cada: 70, peso: 5, si: (m) => sano(m) && m.puesto <= 4,
     texto: gira((m) => `${m.puesto === 1 ? 'Eres el 1' : `Estás ${m.puesto}`} del mundo. Desde ahora todos juegan contra ti como si fuera el último día de clases. ¿Qué hacemos con eso?`, (m) => `${m.puesto === 1 ? 'Eres el 1' : `Estás ${m.puesto}`} del mundo. Ayer dos rivales te pidieron una foto antes de jugar contigo. ¿Lo gozamos un rato, o cerramos la puerta y trabajamos?`),
     salidas: [
       { t: 'Disfrutarlo, que no es eterno', da: { animo: 12 }, dice: gira('Eso es lo más difícil de entrenar, y te salió solo.' , 'Esa semana te reíste en todos los entrenamientos. Contra eso no hay jugada.')},
@@ -1356,7 +1356,7 @@ const PAUSA: Carta[] = [
       { t: 'Armémoslo juntos', da: { conf: { casa: 11 }, animo: 6 }, dice: 'Nueve tardes. Faltaba una pieza y apareció pegada en la suela de tu papá.' },
       { t: 'Mejor miro partidos viejos', da: { xp: 6, conf: { casa: -4 } }, dice: 'Viste cuarenta horas de tenis antiguo. El borde lo armé yo sola, que es lo difícil.' },
     ] },
-  { id: 'silla', de: 'entrenador', cuando: 'semana', una: true, peso: 5, si: (m) => ya(m) && /tobillo|rodilla|pie/i.test(m.lesion ?? ''),
+  { id: 'silla', de: 'entrenador', cuando: 'semana', una: true, peso: 9, si: (m) => ya(m) && /tobillo|rodilla|pie/i.test(m.lesion ?? ''),
     texto: 'Sentado también se entrena: tú en una silla, al lado de la red, y yo tirándote pelotas. Va a mirar todo el club. Alguno se va a reír.',
     salidas: [
       { t: 'Trae la silla', da: { estado: ['volea', 5], animo: -4 }, dice: 'Al tercer día ya nadie se reía. Al cuarto había fila para usar la silla.' },
@@ -1377,7 +1377,7 @@ const PAUSA: Carta[] = [
       { t: 'Una semana, y seguimos', da: { casa: true, energia: 13 }, dice: gira('Tu cuerpo llegó tres días después, bronceado. Ya podemos seguir.' , 'Los sacaron uno por uno. Eran ciento seis papelitos y un chicle.')},
       { t: 'Sigo, que estoy volando', da: { estado: ['confianza', 5], energia: -8 }, dice: gira('Volemos, entonces. Pero yo llevo el paracaídas.' , 'Fuiste dejando papelitos por todo el aeropuerto. Una niña los iba juntando.')},
     ] },
-  { id: 'florero', de: 'casa', firma: 'Tu mamá', cuando: 'semana', una: true, peso: 5, si: (m) => ya(m) && !!m.ultimo?.gane && m.ultimo.falta === 0 && m.ultimo.hace <= 3 && chico(m.ultimo),
+  { id: 'florero', de: 'casa', firma: 'Tu mamá', cuando: 'semana', una: true, peso: 9, si: (m) => ya(m) && !!m.ultimo?.gane && m.ultimo.falta === 0 && m.ultimo.hace <= 3 && chico(m.ultimo),
     texto: (m) => `Llegó la copa ${del(m.ultimo?.torneo ?? 'el torneo')}. Es linda, pero parece florero, así que le puse claveles. ¿La dejo acá o la lleva tu papá al club?`,
     salidas: [
       { t: 'En el living, con claveles', da: { conf: { casa: 11 }, animo: 3 }, dice: 'Le puso una vela a cada lado. Parece que esperara visitas.' },
@@ -1454,7 +1454,7 @@ const LLEGADA: Carta[] = [
       { t: 'Aquí se está tranquilo', da: { estado: ['fresco', 2], conf: { amigo: -4 } }, dice: gira('Nadie habló en dos horas. Alguien masticó un cubito de piña y todos lo miraron.', 'Almorzaste con mantel y sin ruido. El señor de la silla te deseó suerte en tres idiomas.') },
       { t: 'Me voy con los demás', da: { conf: { amigo: 8 }, animo: 7, energia: -4 }, dice: gira('Contaron tres veces el del tenista y la gallina. A la tercera te reíste en serio.', 'Hiciste la fila con bandeja. Uno te guardó el puesto y otro te robó el flan.') },
     ] },
-  { id: 'jetlag', de: 'entrenador', cuando: 'llegada', cada: 80, peso: 1.8, si: (m) => !!m.juegas && m.sinJugar > 0 && distancia(zonaDe(m.pais), zonaDe(m.juegas.pais)) === 2,
+  { id: 'jetlag', de: 'entrenador', cuando: 'llegada', cada: 80, peso: 4, si: (m) => !!m.juegas && m.sinJugar > 0 && distancia(zonaDe(m.pais), zonaDe(m.juegas.pais)) === 2,
     texto: 'Para tu cuerpo son las cuatro de la mañana. Para el resto es mediodía y hay sol. ¿Siesta cortita, o aguantamos despiertos hasta la noche?',
     salidas: [
       { t: 'Una siesta cortita', da: { estado: ['fresco', 2] }, dice: 'Media hora justa. Despertaste sin saber cómo te llamas, pero fresco.', azar: { p: 0.33, avisa: '1 de cada 3: despiertas a las tres de la mañana', da: { estado: ['maldormido', 2] }, dice: 'La cortita duró siete horas. A las tres de la mañana ya te sabías el techo de memoria.' } },
@@ -1527,7 +1527,7 @@ const LLEGADA: Carta[] = [
       { t: 'Al frente, y camino', da: (m) => ({ plata: -vale(m, 0.8, 2500), estado: ['fresco', 2] }), dice: 'Tres minutos de la cama a la cancha. Los caminaste lento, para que valieran la pena.' },
       { t: 'El lejano, con huevos', da: (m) => ({ plata: vale(m, 0.3, 900), energia: -5 }), dice: 'Te hiciste amigo de los tres choferes de la micro. Uno ya te guarda asiento.' },
     ] },
-  { id: 'zapatillas', de: 'entrenador', cuando: 'llegada', cada: 110, si: (m) => !!m.juegas && m.juegas.sup !== 'dura' && m.puesto > 150 && m.sinJugar > 0,
+  { id: 'zapatillas', de: 'entrenador', cuando: 'llegada', cada: 110, peso: 4, si: (m) => !!m.juegas && m.juegas.sup !== 'dura' && m.puesto > 150 && m.sinJugar > 0,
     texto: (m) => `Trajiste zapatillas de cemento y esto es ${aqui(m).sup}. Vas a patinar como vaca en hielo. Venden las buenas a la vuelta, o aprendemos a deslizarnos.`,
     salidas: [
       { t: 'Compro las buenas', da: (m) => ({ plata: -vale(m, 0.4, 500), estado: ['piernas', 4] }), dice: 'Nuevas, blancas y durísimas. A la hora ya eran de otro color.' },
@@ -1545,7 +1545,7 @@ const LLEGADA: Carta[] = [
       { t: 'Arriba, con las sandías', da: { animo: 8, energia: -5, conf: { amigo: 4 } }, dice: 'Llegaron con olor a verano y una sandía de regalo. Se la comió el club entero, de pie.' },
       { t: 'Taxi, que mañana se juega', da: (m) => ({ plata: -vale(m, 0.6, 70), estado: ['fresco', 1] }), dice: 'El taxista les contó su vida entera. Cobró por kilómetro, no por capítulo.' },
     ] },
-  { id: 'credencial', de: 'casa', firma: 'Tu papá', cuando: 'llegada', una: true, peso: 2.5, si: (m) => m.juegas?.cat === 'slam' && m.edad <= 27 && m.mejor > 25,
+  { id: 'credencial', de: 'casa', firma: 'Tu papá', cuando: 'llegada', una: true, peso: 9, si: (m) => m.juegas?.cat === 'slam' && m.edad <= 23 && m.mejor > 25,
     texto: '¿Es verdad que a los jugadores les dan una credencial con foto? Mándame una foto de la foto. No es para presumir. Es para mostrarla en la pega, no más.',
     salidas: [
       { t: 'Te la regalo cuando vuelva', da: (m) => ({ conf: { casa: 10 }, vuelve: { carta: 'credencial2', entre: [4, 9], dato: { torneo: del(aqui(m).nombre) } } }), dice: 'Preguntó si venía con el cordón. Quedó tranquilo cuando supo que sí.' },
@@ -1557,7 +1557,7 @@ const LLEGADA: Carta[] = [
       { t: 'Nada. Que la use siempre', da: { conf: { casa: 9 }, animo: 4 }, dice: 'Ayer la llevó al dentista. Jura que lo trataron distinto.' },
       { t: 'La próxima lo llevo conmigo', da: (m) => ({ plata: -vale(m, 1, 3500), conf: { casa: 15 } }), dice: 'Ya tiene dos. Las alterna según la ocasión.' },
     ] },
-  { id: 'terno', de: 'organizador', cuando: 'llegada', cada: 45, peso: 2.5, si: (m) => m.juegas?.cat === 'finales',
+  { id: 'terno', de: 'organizador', cuando: 'llegada', cada: 150, peso: 9, si: (m) => m.juegas?.cat === 'finales',
     texto: 'Foto oficial de los ocho: terno, zapatos lustrados y cara de estar tranquilo. El auto pasa a las siete. ¿Cómo llegas?',
     salidas: [
       { t: 'De terno, impecable', da: { fama: 0.05, energia: -4, conf: { agente: 5 } }, dice: 'Saliste mirando a otra cámara, igual que los otros siete. Quedó elegante de todas formas.' },
@@ -1662,7 +1662,7 @@ const ANTES: Carta[] = [
       { t: 'Mirar las cuerdas y contar', da: { estado: ['saque', 3], vuelve: { carta: 'mismo-gesto', entre: [6, 16], dato: { gesto: 'miras las cuerdas y cuentas hasta cuatro' } } }, dice: 'Cuentas hasta cuatro. Una vez llegaste a siete, y el juez tosió.' },
       { t: 'Nada. Saco y listo', da: { animo: 6 }, dice: 'También es un gesto. El más corto del circuito.' },
     ] },
-  { id: 'primera-vez', de: 'entrenador', cuando: 'antes', una: true, peso: 5, si: (m) => m.juegas?.cat === 'slam' && m.hace('hito-grande') < 1,
+  { id: 'primera-vez', de: 'entrenador', cuando: 'antes', una: true, noEspera: true, peso: 20, si: (m) => m.juegas?.cat === 'slam' && !m.hizo('hito-grande'),
     texto: 'Una sola vez en la vida se entra por primera vez a un lugar así. ¿Pasas rápido, para no pensar, o te paras un minuto a mirarlo todo?',
     salidas: [
       { t: 'Un minuto, y lo miro todo', da: { animo: 12, estado: ['presion', 1] }, dice: 'Contaste las filas hasta la treinta. Después te temblaron las manos, como corresponde.' },
@@ -1709,7 +1709,7 @@ const DESPUES: Carta[] = [
       { t: 'Sí, mamá. Cuéntame de allá', da: { animo: 9, energia: -3 }, dice: gira('Te contó del vecino, del perro y de una tía operada. Cortaste con hambre y con otra cara.' , 'Te contó de la lluvia, de la tía y de una gotera con nombre. Terminaste riéndote con el tenedor en el aire.', 'Le leíste la carta entera del restorán. Eligió ella, desde la casa, y te contó toda la semana.')},
       { t: 'Hoy no quiero hablar, mamá', da: { estado: ['mente', 2], conf: { casa: -4 } }, dice: gira('Cortó despacito. A los diez minutos llegó comida a tu pieza, con tu nombre.' , 'Dijo "ya, mi amor" y no preguntó más. Esa noche te hizo la cama, aunque no ibas a llegar.', 'Cortó. Al minuto te mandó la dirección de un lugar que tiene sopa.')},
     ] },
-  { id: 'peluqueria', de: 'entrenador', firma: 'Don Lalo', cuando: 'despues', cada: 110, peso: 4, si: (m) => !m.equipo.entrenador && !!m.ultimo?.gane && m.ultimo.sorpresa > 0.15,
+  { id: 'peluqueria', de: 'entrenador', firma: 'Don Lalo', cuando: 'despues', cada: 110, peso: 6, si: (m) => !m.equipo.entrenador && !!m.ultimo?.gane && m.ultimo.sorpresa > 0.15,
     texto: (m) => `Vi el último juego en ${chico(m.ultimo) ? 'el teléfono de mi peluquero' : 'la tele de la peluquería'}. Me corté el pelo dos veces para que no me echaran. ¡Qué manera de gritar!`,
     salidas: [
       { t: '¿Y qué me viste de malo?', da: (m) => ({ estado: [GOLPE(m.flojo), 3] }), dice: 'Dos cosas, y las anotó en el diario de ayer. El diario se fue con el pelo, pero se acordaba.' },
@@ -1733,7 +1733,7 @@ const DESPUES: Carta[] = [
       { t: 'Ya, ríete', da: { animo: 9, conf: { casa: 3 } }, dice: gira('Se rieron diez minutos. En el once te dijo algo bonito, y no lo piensa repetir.' , 'Se rieron hasta que dolió. Te hizo prometer que el primo no juega nunca más.')},
       { t: 'Todavía no, porfa', da: { estado: ['mente', 2], conf: { casa: -3 } }, dice: gira('Pidió perdón y te mandó una foto de una sopa. Con ella, eso es un abrazo.' , 'Cambió de tema en medio segundo. Te habló de un gato que aprendió a abrir puertas.')},
     ] },
-  { id: 'linea', de: 'casa', firma: 'Tu papá', cuando: 'despues', cada: 54, peso: 6, si: (m) => !!m.ultimo?.gane && m.ultimo.falta === 0,
+  { id: 'linea', de: 'casa', firma: 'Tu papá', cuando: 'despues', cada: 54, peso: 9, si: (m) => !!m.ultimo?.gane && m.ultimo.falta === 0,
     texto: gira('¡Campeón! Tu mamá corre en círculos por el patio y yo no encuentro las llaves para salir a la calle. ¿Qué hacemos, hijo?', '¡Campeón! El vecino prendió una sirena de bomberos. No es bombero, la tiene y punto. La cuadra entera pregunta por ti. ¿Qué les digo?'),
     salidas: [
       { t: 'Espérenme, que viajo hoy', da: { conf: { casa: 13 }, energia: -6 }, dice: gira('Llegaste de madrugada. Las llaves estaban en el refrigerador, arriba de la torta.' , 'Llegaste cuando aclaraba y la sirena sonó de nuevo. Nadie durmió y nadie reclamó.')},
@@ -1920,13 +1920,13 @@ const LARGAS: Carta[] = [
       { t: 'Voy, con risa incluida', da: { plata: 2.2, energia: -6, conf: { entrenador: -5 } }, dice: gira('Ganaste uno y perdiste el otro con un señor de 61 que no falló ninguna.', 'Jugaste dos partidos y bailaste uno. El de la banda te pidió la muñequera.') },
       { t: 'Todavía no soy leyenda', da: { estado: ['confianza', 4], conf: { agente: -4 } }, dice: gira('Cortaste y pediste cancha. Esa semana le pegaste como si te debieran algo.', 'Les dije que llamaran en diez años. Preguntaron si podía ser en cinco.') },
     ] },
-  { id: 'record-viejo', de: 'organizador', cuando: 'llegada', una: true, peso: 2.5, si: (m) => ['doscientos', 'challenger', 'futuro'].includes(m.juegas?.cat ?? '') && m.edad >= 37,
+  { id: 'record-viejo', de: 'organizador', cuando: 'llegada', una: true, peso: 5, si: (m) => ['doscientos', 'challenger', 'futuro'].includes(m.juegas?.cat ?? '') && m.edad >= 37,
     texto: 'Revisé los archivos: si ganas un partido aquí, nadie lo habrá hecho con más años que tú en este torneo. El cartel ya está pintado. ¿Lo cuelgo?',
     salidas: [
       { t: 'Cuélgalo hoy', da: { conf: { hinchas: 10 }, estado: ['presion', 1] }, dice: 'Está en la entrada, al lado de los helados. La gente pregunta a qué hora juegas.' },
       { t: 'Cuando gane, y chiquito', da: { estado: ['confianza', 1], conf: { hinchas: -3 } }, dice: 'Quedó detrás del mesón. Cada vez que pasas, te muestran una esquina.' },
     ] },
-  { id: 'munequera', de: 'hinchas', firma: 'Una pasapelotas', cuando: 'llegada', una: true, peso: 2.5, si: (m) => !!m.juegas && m.edad >= 37,
+  { id: 'munequera', de: 'hinchas', firma: 'Una pasapelotas', cuando: 'llegada', una: true, peso: 5, si: (m) => !!m.juegas && m.edad >= 37,
     texto: 'Mi papá fue pasapelotas en un partido suyo. Hoy me toca a mí. Dice que usted le regaló una muñequera y que todavía no la lava.',
     salidas: [
       { t: 'Toma una, y esta se lava', da: { conf: { hinchas: 9 }, animo: 5 }, dice: 'Se la puso al tiro. Le sirve de pulsera, de codera y casi de cinturón.' },
