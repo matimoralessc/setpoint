@@ -28,7 +28,7 @@
 #telon{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2rem;background:radial-gradient(90% 120% at 50% 40%,#0d5338,#063021 70%);box-shadow:-.9rem 0 0 var(--p),.9rem 0 0 var(--p);color:#fff;visibility:hidden;pointer-events:none!important}#telon.on{visibility:visible;will-change:transform}#telon img{width:40rem;height:auto}#telon strong{font-size:3.4rem;line-height:1;font-weight:700}#telon strong:empty{display:none}#telon .bola{position:absolute;left:calc(100% - 4*var(--vh));bottom:calc(-5*var(--vh));width:calc(46*var(--vh));height:auto}
 #velo{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:3rem;background:#063021;font-size:2.4rem;font-weight:600;text-align:center;color:#fff;opacity:0;pointer-events:none!important}#velo.on,#velo:not(:empty){opacity:1}
 #gira{position:absolute;inset:0;z-index:10;display:none;flex-direction:column;align-items:center;justify-content:center;gap:1.6rem;padding:3rem;background:#063021;font-size:2.6rem;font-weight:600;text-align:center;color:#fff}#gira i{width:7.2rem;height:7.2rem;color:var(--p)}
-@media (orientation:portrait) and (max-width:600px){#gira{display:flex}}
+@media (orientation:portrait) and (max-width:600px),(orientation:portrait) and (pointer:coarse){#gira{display:flex}}
 @container (max-width:46rem){.gordo{padding-right:.8rem;gap:.8rem}.gordo i{display:none}.gordo span{flex:1 0 auto;max-width:72%}.gordo img{flex:0 1 auto;min-width:0;height:min(100% + 3.4*var(--vh),40cqw)}.gordo strong{font-size:3.6rem}.gordo .extenso{font-size:3.2rem}.links{gap:.5rem}.links .pl{padding:0 1rem 0 .8rem;gap:.4rem;font-size:1.6rem}}
 
 /* La pregunta por los avisos, solo en la app. */
