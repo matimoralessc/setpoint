@@ -27,7 +27,7 @@ export const fisicoDe = (a: Aspecto) => { const n = `jugador${a.cara?.retrato ??
 export function nucaDe(n: number) {
   const id = `jugador${n}`, f = M?.j[id]?.n; if (!f) return; const c = M!.tir['n' + id][1] / (6 * f), q = tira('n' + id, c), p = new Float32Array(q.length); for (let i = 0; i < f; i++) for (let e = 0; e < 3; e++) for (let j = 0; j < c; j++) p[(i * c + j) * 3 + e] = q[(i * 3 + e) * c + j] / 1e4;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), en = (i: number, j: number, v: THREE.Vector3) => v.fromArray(p, (i * c + ((j + c) % c)) * 3), nor = new Float32Array(f * c * 3);
-  for (let i = 0; i < f; i++) for (let j = 0; j < c; j++) { en(i, j + 1, a).sub(en(i, j - 1, b)); const d = en(Math.max(0, i - 1), j, b).clone().sub(en(Math.min(f - 1, i + 1), j, b)); d.cross(a).normalize().toArray(nor, (i * c + j) * 3); }
+  for (let i = 0; i < f; i++) for (let j = 0; j < c; j++) { en(i, j + 1, a).sub(en(i, j - 1, b)); const d = en(Math.max(1, i - 1), j, b).clone().sub(en(Math.min(f - 1, Math.max(2, i + 1)), j, b)); d.cross(a).normalize().toArray(nor, (i * c + j) * 3); }
   let zc = 0; for (let j = 0; j < c; j++) zc += p[(c + j) * 3 + 2] / c; const A = Array.from({ length: c }, (_, j) => [Math.atan2(p[(c + j) * 3], p[(c + j) * 3 + 2] - zc), j]).sort((q, r) => q[0] - r[0]), PI2 = Math.PI * 2;
   const tela = (j: number) => p[((f - 3) * c + j) * 3 + 1];
   /** Punto (y normal) del anillo donde termina el cuello de la cabeza, en la direccion de x, z. Devuelve la altura del cuello de la polera ahi. */
