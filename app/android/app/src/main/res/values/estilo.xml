@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="fondo">#063021</color>
+  <style name="Juego" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/fondo</item>
+    <item name="android:forceDarkAllowed">false</item>
+    <item name="android:windowLayoutInDisplayCutoutMode">always</item>
+    <item name="android:windowSplashScreenBackground" tools:targetApi="31" xmlns:tools="http://schemas.android.com/tools">@color/fondo</item>
+  </style>
+</resources>

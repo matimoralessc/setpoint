@@ -1,3 +1,5 @@
+import { SERVIDOR } from '../nativo';
+
 export type Problema = 'noexiste' | 'llena' | 'lleno' | 'mal' | 'sinred';
 const PING = 1000, REINTENTA = 1200;
 
@@ -58,7 +60,7 @@ export class Sala {
   private ping() { this.enviar({ k: 'p', a: performance.now() / 1000 }); }
   private medir() { for (let i = 0; i < 6; i++) setTimeout(() => { if (!i) this.reloj.olvidar(); this.ping(); }, 250 + i * 90); }
   private abrir() {
-    const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sala?c=${this.c}&yo=${this.yo}`));
+    const ws = (this.ws = new WebSocket(`${SERVIDOR.replace(/^http/, 'ws')}/sala?c=${this.c}&yo=${this.yo}`));
     ws.onmessage = (e) => { if (this.ws === ws && !this.fin) this.llega(String(e.data)); };
     ws.onclose = () => {
       if (this.ws !== ws || this.fin) return; const antes = this.junto; this.junto = false; this.directo.cerrar(); if (antes) this.alSolo();
