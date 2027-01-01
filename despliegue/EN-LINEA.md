@@ -10,7 +10,7 @@ Dos personas pueden jugar un partido desde su casa, con la app de Android, la de
 
 1. **Acepta el pull request** del modo en línea. Ya incluye los anteriores (11, 12, 13 y 14), así que basta con ese.
 
-2. **Cambia el código de la función en Railway.** Abre el servicio de SetPoint, reemplaza todo su código por el de [`funcion.ts`](funcion.ts) y publícalo. No toques las variables (`CLAVE_SUBIR`, `CLAVE_JUEGO`, `CARPETA`, `ABIERTO`) ni el volumen. Sin este paso el servidor rechaza a las apps.
+2. **Cambia el código de la función en Railway.** Abre el servicio de SetPoint, reemplaza todo su código por el de [`funcion.ts`](funcion.ts) y publícalo. No toques las variables (`CLAVE_SUBIR`, `CLAVE_JUEGO`, `CARPETA`, `ABIERTO`) ni el volumen. Sin este paso el servidor rechaza a las apps, y también la subida del paso 3: el juego pesa más que lo que aceptaba la función anterior.
 
 3. **Sube el juego nuevo** desde tu computador, con tu archivo `despliegue/claves.env` de siempre:
 
@@ -50,6 +50,7 @@ Para iPhone es igual, con `npm run app`, y después se arma en Xcode.
 
 ## Qué cambió en el servidor
 
+- Acepta subidas de hasta 96 MB. Antes eran 24, y el juego empaquetado ya pesa cerca de 32.
 - Acepta a las apps de Android y iPhone. No piden la clave del sitio, porque ya traen el juego adentro. La página la sigue pidiendo.
 - Después de 20 códigos equivocados en un minuto, hace esperar a esa conexión.
 - Quien abre una invitación en la página ya no pierde la sala al escribir la clave.

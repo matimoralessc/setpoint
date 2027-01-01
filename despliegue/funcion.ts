@@ -30,7 +30,7 @@ function lugar(c: string, yo: string): Dato | string {
   if (s.yo[1]) return "llena"; s.yo[1] = yo; return { ...d, c, lado: 1 };
 }
 Bun.serve<Dato | { error: string }>({
-  port: Number(Bun.env.PORT ?? 3000), hostname: "0.0.0.0", maxRequestBodySize: 24 * 1024 * 1024,
+  port: Number(Bun.env.PORT ?? 3000), hostname: "0.0.0.0", maxRequestBodySize: 96 * 1024 * 1024,
   async fetch(q, srv) {
     const u = new URL(q.url);
     if (u.pathname === "/salud") return new Response("ok");

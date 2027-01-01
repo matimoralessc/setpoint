@@ -2,7 +2,7 @@ import type { Superficie } from '../sim/pelota';
 import { CATEGORIA, CERCA, EXTRA, POR, SEMANAS, SLAMS, tablaDe, turnoDe, type Menor, type Torneo } from './calendario';
 import { cerrarAnoCarrera, cerrarSemana, completar, frena, irA, nivelCarrera, nuevaCarrera, ofrecer, partidoJugado, quedarse, salir, type AnoDeCarrera, type Carrera, type Hace } from './carrera';
 import { convertir } from './convertir';
-import { borrar, escribir, leer, respaldar } from './guardado';
+import { borrar, escribir, leer, respaldar, segura } from './guardado';
 import { RETIRADOS } from './inscritos';
 import { INSCRITOS, INVENTADOS, JUGADORES } from './jugadores';
 import { enSuPiso, nivelBase, nivelEn, nivelNuevo, suerteDe } from './nivel';
@@ -267,11 +267,11 @@ function abrir(k: string): Temporada | undefined {
   if (nueva && x.c) { x.c.notas = e.c.notas; x.c.xp = e.c.xp; } else if (x.c) completar(x.c, puesto(x), x.ano, x.n);
   if (!x.s && !nueva) { x.puestos = Object.fromEntries(ranking(x).map((y) => [y.id, y.puesto])); x.mejor = e.mejor === 1 ? 1 : puesto(x); if (!x.cuadro) sugerir(x); } respaldar(k, '-1'); escribir(k, x); return x;
 }
-export function cargarTorneo(): Temporada | undefined { const e = abrir(SUELTO); return e?.s && e.cuadro && conocidos(e) ? e : undefined; }
-export function cargarTemporada(carrera = false): Temporada | undefined { const e = abrir(llave(carrera)); return e && !!e.c === carrera && conocidos(e) ? e : undefined; }
+export const cargarTorneo = () => segura(SUELTO, () => { const e = abrir(SUELTO); return e?.s && e.cuadro && conocidos(e) ? e : undefined; }, comoVa, true);
+export const cargarTemporada = (carrera = false) => segura(llave(carrera), () => { const e = abrir(llave(carrera)); return e && !!e.c === carrera && conocidos(e) ? e : undefined; }, (e) => { mio(e); comoVa(e); }, true);
 export function guardarTemporada(e: Temporada) { if (!e.copa) escribir(e.s ? SUELTO : llave(!!e.c), e); }
 export function borrarTorneo() { borrar(SUELTO); }
 export function apartar(carrera: boolean) { respaldar(llave(carrera)); }
 export function comoVa(e: Temporada) {
-  const n = torneo(e).nombre.replace('Abierto de ', ''); if (miPartida(e)) return `${n}, ${corta(rondaDe(e))}`; const r = llegue(e); return r === 'Campeón' ? `Ganaste ${n}` : r === 'Final' ? 'Perdiste la final' : `Saliste en ${r.toLowerCase()}`;
+  const n = torneo(e).nombre.replace('Abierto de ', ''); if (miPartida(e)) return `${n}, ${corta(rondaDe(e))}`; if (!e.cuadro) return `ahora viene ${n}`; const r = llegue(e); return !r ? `no jugaste ${n}` : r === 'Campeón' ? `Ganaste ${n}` : r === 'Final' ? 'Perdiste la final' : `Saliste en ${r.toLowerCase()}`;
 }

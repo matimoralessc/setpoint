@@ -2,11 +2,12 @@ import type { Opciones } from '../ui/ui';
 import type { Jugada } from './partidoRed';
 import { FRASES, jugados, limpiaMarcador, limpiaQuien, nuevaId, type Medio } from './amigos';
 import { espejo } from './partidoRed';
+import { revisa } from './revisa';
 import { Sala, type Problema } from './sala';
 
 export interface Quien { id: string; ropa: string; raqueta: string; /** Cómo se llama la persona y su número, para el historial. */ n: string; p: string }
 export type Trato = Pick<Opciones, 'sup' | 'luz' | 'formato' | 'ayuda' | 'rapidez' | 'carrera' | 'ritmo'> & { saca: 0 | 1; /** El número del partido, igual en los dos teléfonos. */ id: string };
-type Mensaje = Jugada | { k: 'hola'; v: string; q: Quien; en?: Medio } | { k: 'va'; t: Trato; en?: Medio } | { k: 'di'; f: number } | { k: 'listo' | 'pausa' | 'sigue' | 'revancha' | 'adios' };
+export type Mensaje = Jugada | { k: 'hola'; v: string; q: Quien; en?: Medio } | { k: 'va'; t: Trato; en?: Medio } | { k: 'di'; f: number } | { k: 'listo' | 'pausa' | 'sigue' | 'revancha' | 'adios' };
 export interface Con {
   /** sirve: si dice que no, ya se acordó otro partido y este no hay que armarlo. */
   armar(t: Trato, el: Quien, sirve: () => boolean, en?: Medio): Promise<void>; /** El partido que tiene a medias o en la pantalla, si hay. */ medio(): Medio | undefined; dice(f: string): void; parte(): void; jugada(j: Jugada): void;
@@ -25,7 +26,7 @@ export class Encuentro {
     const s = (this.sala = new Sala(c, lugar)); s.alProblema = (p) => con.problema(p); s.alEntrar = () => { if (!this.jugando) con.codigo(s.codigo); };
     s.alJuntar = () => { if (!this.partio) { this.saluda(); return; } if (this.pausaMia) this.di({ k: 'pausa' }); con.vuelve(); this.revisa(); };
     s.alSolo = () => { this.pausaSuya = false; if (this.jugando) con.alto('corte'); else con.codigo(s.codigo); };
-    s.alMensaje = (m) => this.llega(m as Mensaje);
+    s.alMensaje = (x) => { const m = revisa(x); if (m) this.llega(m); };
   }
   get cerca() { return this.sala.lado === 0; }
   private saluda() { this.di({ k: 'hola', v: this.version, q: this.yo, en: this.con.medio() }); }

@@ -1,6 +1,6 @@
 import type { Superficie } from '../sim/pelota';
 import { casaDe, ciudadDe, COPA } from './calendario';
-import { borrar, escribir, leer } from './guardado';
+import { borrar, escribir, leer, segura } from './guardado';
 import { RETIRADOS } from './inscritos';
 import { ficha } from './jugadores';
 import { enSuPiso, nivelBase } from './nivel';
@@ -70,7 +70,7 @@ export function avanzar(c: Copa) {
 }
 export const campeon = (c: Copa) => (c.rondas.at(-1)!.length === 1 ? c.rondas.at(-1)![0].g : undefined);
 const buena = (l: Llave) => Array.isArray(l?.partidos) && l.partidos.length <= PUNTOS.length && l.partidos.every((p) => existe(p.a) && existe(p.b) && (!p.a2 || existe(p.a2)) && (!p.b2 || existe(p.b2)));
-export function cargarCopa(): Copa | undefined {
+export const cargarCopa = () => segura(CLAVE, (): Copa | undefined => {
   const c = leer(CLAVE); if ((c?.v !== 1 && c?.v !== 2) || !Array.isArray(c.rondas) || !c.rondas.length || !c.rondas.flat().every(buena) || equipo(c.pais, c.leyendas).length < 2) return undefined; return { ...c, v: 2 };
-}
+}, (c) => { const l = miLlave(c); campeon(c); return l && !l.g && !esDobles(l) && misHombres(c, l); }, true);
 export const guardarCopa = (c: Copa) => escribir(CLAVE, c), borrarCopa = () => borrar(CLAVE);

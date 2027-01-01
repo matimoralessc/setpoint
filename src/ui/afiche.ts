@@ -8,7 +8,9 @@ portal.addEventListener('click', toca); portal.addEventListener('keydown', (e) =
 
 /** Cuanto va cargado, de 0 a 1. */
 export const carga = (u: number) => raiz.style.setProperty('--sube', u.toFixed(3));
-export function falla() { portal.className = 'fallo'; dice.textContent = 'No se pudo cargar el juego. Revisa tu conexión y toca para reintentar.'; portal.onclick = () => location.reload(); }
+export function falla() { avisar('No se pudo cargar el juego. Revisa tu conexión y toca para reintentar.'); }
+/** Lo mismo que hace index.html cuando algo se cae antes de que esto exista. */
+function avisar(t: string) { if (portal.className === 'fallo') return; portal.className = 'fallo'; dice.textContent = t; portal.onclick = () => location.reload(); }
 /** Avisa que esta todo y espera el toque. Si ya tocaron, entra apenas aterriza el salto. */
 export function listo(alEntrar: () => void) {
   carga(1); cuerpo.classList.remove('cargando'); portal.classList.add('pronta'); dice.textContent = 'Toca para empezar';

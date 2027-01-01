@@ -37,6 +37,6 @@ body:not(.casa) #afiche{opacity:0;visibility:hidden;transition:opacity .16s,visi
 </div>
 <div id="ui"></div>
 <div id="portal" role="button" tabindex="0" aria-label="Entrar al juego" onclick="this.dataset.ya=1"><h1><img src="/src/ui/logo/setpoint.webp" alt="SetPoint" width="1200" height="248"></h1><i></i><p role="status"></p></div>
-<script>addEventListener('error',function(e){var p=document.getElementById('portal');if(p&&e.target.tagName==='SCRIPT'){p.className='fallo';p.querySelector('p').textContent='No se pudo cargar el juego. Revisa tu conexión y toca para reintentar.';p.onclick=function(){location.reload()}}},true)</script>
+<script>addEventListener('error',function(e){var p=document.getElementById('portal');if(!p||p.className==='fallo'||!document.body.classList.contains('cargando'))return;var s=e.target.tagName==='SCRIPT';if(!s&&!e.error)return;p.className='fallo';p.querySelector('p').textContent=s?'No se pudo cargar el juego. Revisa tu conexión y toca para reintentar.':/webgl/i.test(String(e.error&&e.error.message))?'Este teléfono no pudo mostrar los gráficos del juego. Cierra otras aplicaciones y toca para reintentar.':'Algo falló al abrir el juego. Tus partidas siguen guardadas. Toca para reintentar.';p.onclick=function(){location.reload()}},true)</script>
 <script type="module" src="/src/main.ts"></script></body>
 </html>
