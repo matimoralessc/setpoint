@@ -14,6 +14,8 @@ const LIMITES = [
   ['cintura demasiado girada', (A) => Math.abs(A.tronco.gira), 74, 0.05], ['cuello demasiado girado', (A) => Math.abs(A.cuello.gira), 78, 0.05], ['cuello demasiado doblado', (A) => Math.abs(A.cuello.dobla), 50, 0.05], ['hombro salido', (A) => Math.max(A.brazo.corre, A.libre.corre), 10, 0.3]];
 /** La piel: cuántas veces su largo se estira (95 % de cada zona) o se achica, y porcentaje de cuadros que se acepta fuera. Más que esto se ve como un brazo deforme. */
 const PIEL = { hombro: [0.55, 5, 1], biceps: [0.75, 1.45, 1], codo: [0.43, 2.45, 1], antebrazo: [0.82, 1.65, 1] };
+/** Recién pegada la pelota (entre 0,05 y 0,1 segundos) el brazo sigue estirado: codo mínimo en la mitad de los golpes. */
+const SALE = { saque: 140, smash: 140, drive: 118, reves2: 112, cortado: 125 };
 const aca = import.meta.filename;
 
 if (isMainThread) {
@@ -28,6 +30,7 @@ if (isMainThread) {
     if (L.length >= 10 && q(c, 0.05).codo < casi) fallas.push(`${g}: pega con el codo doblado (${Math.round(q(c, 0.05).codo)}°, mínimo ${casi}°)`); if (x.codo < peor) fallas.push(`${g}: un golpe con el codo en ${Math.round(x.codo)}°, mínimo ${peor}° → ${x.en}`);
     if (q(m, 0.5) > CARA) fallas.push(`${g}: la cara no mira la pelota (${Math.round(q(m, 0.5))}°, máximo ${CARA}°)`); const lejos = L.filter((e) => e.raq > RAQUETA).length; if (lejos > Math.max(1, 0.02 * L.length)) fallas.push(`${g}: la raqueta no toca la pelota en ${lejos} de ${L.length} golpes (${y.raq.toFixed(1)} cm) → ${y.en}`); }
   console.table(T); const U = {}; LIMITES.forEach(([n, , lim, pasa], i) => { const pc = (100 * F[i].n) / cuadros; U[n] = { limite: Math.abs(lim), peor: Math.round(Math.abs(F[i].peor)), 'fuera %': +pc.toFixed(3), 'se acepta %': pasa }; if (pc > pasa) fallas.push(`${n}: ${pc.toFixed(2)} % de los cuadros fuera del límite, se acepta ${pasa} % → ${F[i].en}`); }); console.table(U);
+  for (const [g, min] of Object.entries(SALE)) { const L = (E['sale ' + g] ?? []).sort((a, b) => a - b), x = q(L, 0.5); if (L.length > 9 && x < min) fallas.push(`${g}: el brazo se encoge apenas pega (${Math.round(x)}°, mínimo ${min}°)`); }
   const V = {}; for (const [z, [corto, largo, pasa]] of Object.entries(PIEL)) { const L = E[z], mal = L.filter((e) => e[0] < corto || e[1] > largo), pc = (100 * mal.length) / L.length, lo = L.map((e) => e[0]).sort((a, b) => a - b), hi = L.map((e) => e[1]).sort((a, b) => a - b), x = mal.sort((a, b) => b[1] - a[1])[0]; V[z] = { 'más corta': +q(lo, 0.02).toFixed(2), mínimo: corto, 'más larga': +q(hi, 0.98).toFixed(2), máximo: largo, 'fuera %': +pc.toFixed(2), 'se acepta %': pasa }; if (pc > pasa) fallas.push(`la piel se deforma en ${z}: ${pc.toFixed(1)} % de los cuadros, se acepta ${pasa} % → ${x[2]}`); }
   console.table(V); if (!process.argv[3] && !alDia(src)) fallas.push('brazoDobla cambió en fisico.ts: copia el cambio en posar() de pruebas/piel.mjs y actualiza HUELLA');
   console.log(`${G.length} golpes, ${cuadros} cuadros, ${((Date.now() - t0) / 1000).toFixed(0)} s`); if (fallas.length) { console.error(`\nFALLA: ${fallas.length}\n- ${fallas.join('\n- ')}`); process.exit(1); } console.log('\nBien: ningún golpe se sale de lo que puede hacer una persona.');
@@ -40,6 +43,7 @@ if (isMainThread) {
         if (e) { e.raq = Math.min(e.raq, seg.set(r0, r1).closestPointToPoint(pt.copy(e.pt), true, v).distanceTo(pt) * 100); delete e.pt; G.push(e); }
         if (!O.golpe || !CODO[O.golpe] || O.t < -0.9 || O.t > 0.6) continue; const A = angulos(f, M.THREE), en = `${O.golpe} de ${[o.a, o.b][j]} en ${o.n} ${o.a} ${o.b} ${o.sup} ${o.semilla}, segundo ${p.t.toFixed(2)}`; n++;
         LIMITES.forEach(([, mide, lim], i) => { const x = mide(A); if (x > lim) F[i].n++; if (x > F[i].peor) { F[i].peor = x; F[i].en = en; } });
+        if (SALE[O.golpe] && O.t >= 0.05 && O.t <= 0.1) (E['sale ' + O.golpe] ??= []).push(A.brazo.codo);
         if (O.t > -0.6 && O.t < 0.4 && c++ % 9 === 0) { const e = estiron(ms[j], posar(M, f, ms[j], gs[j], cuerda)); for (const k in e) (E[k.slice(1)] ??= []).push([e[k][0], e[k][1], en]); }
         if (!S.some((s) => s.tipo === 'golpe' && s.quien === j)) continue; const q = O.punto ?? O.mira, d = { g: O.golpe, codo: A.brazo.codo, mira: mirada(f, M.THREE, q).ang, raq: 999, en }; if (!O.punto) { d.raq = 0; G.push(d); continue; } d.pt = new M.THREE.Vector3(q.x, q.y, q.z); d.raq = seg.set(r0, r1).closestPointToPoint(d.pt, true, v).distanceTo(d.pt) * 100; ant[j].e = d; } });
     parentPort.postMessage({ G, F, n, E });

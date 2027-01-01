@@ -2,7 +2,7 @@
 import crypto from 'node:crypto'; import fs from 'node:fs'; import path from 'node:path';
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Huella de brazoDobla: si cambia en fisico.ts, hay que copiar el cambio en posar() y poner aquí la huella nueva. */
-const HUELLA = '807aace6';
+const HUELLA = '5f464549';
 export function huella(src) { const t = fs.readFileSync(path.join(src, 'figura/fisico.ts'), 'utf8'), i = t.indexOf('void brazoDobla('), c = t.slice(i, t.indexOf('void piernaDobla(', i)).replace(/\/\/.*$/gm, '').replace(/\s+/g, ''); return crypto.createHash('md5').update(c).digest('hex').slice(0, 8); }
 export const alDia = (src) => huella(src) === HUELLA;
 /** Carga los cuerpos. Devuelve si la versión dobla el hombro a medio camino entre el arco y la cuerda (las de antes, solo por el arco). */
@@ -19,7 +19,7 @@ const dobla = (q, w, c, p) => { const s = Math.hypot(q.x, q.y, q.z); if (w < 0.0
 export function posar(M, f, m, G, nueva) { M.FI.articular(f.c.h, G); const g = G.uG.value, co = G.uCo.value, R = M.HU.REPOSO, ce = new M.THREE.Quaternion().setFromUnitVectors(new M.THREE.Vector3(0, -1, 0), new M.THREE.Vector3(0.6, 0, 0.8)), ap = f.c.aprieta;
   return m.L.map((v) => { const la = v.x < 0 ? -1 : 1, k = la > 0 ? 0 : 6, l = la > 0 ? 'I' : 'D', c3 = (n) => { const [, x, y, z] = R[n + l]; return [x, y, z]; }, h = c3('hom'), c = c3('cod'), mm = c3('man'), u = ss(0.3, 1, v.w), ka = ss(1.2, 0.955, v.y) * u, cu = la > 0 ? ap.x : ap.y, su = v.piel ? 1 : 0.4 + 0.45 * ss(1.41, 1.31, v.y), q0 = { x: ce.x, y: ce.y * la, z: ce.z * la, w: ce.w };
     let p = [v.x + v.ab[0] * cu, v.y, v.z + v.ab[1] * cu]; p = dobla(g[k + 5], ka, mm, p); p = dobla(g[k + 4], ss(0.997, 0.917, v.y) * u, mm, p); p = dobla(g[k + 3], ka, c, p); p = dobla(g[k + 2], ss(1.2436, 1.1506, v.y) * u, c, p); p = dobla(g[k + 1], ss(1.47, 1.24, v.y) * su * u, h, p);
-    const pa = p; p = dobla(g[k], v.w, h, dobla(q0, v.w, h, p)); if (nueva && v.w > 0.002 && v.w < 0.998) { const ax = 0.5 * ss(h[1] + 0.03, h[1] - 0.04, v.y) * ss(Math.abs(h[0]) + 0.015, Math.abs(h[0]) - 0.05, Math.abs(v.x)), pf = dobla(g[k], 1, h, dobla(q0, 1, h, pa)); p = p.map((x, i) => x + (pa[i] + (pf[i] - pa[i]) * v.w - x) * ax); }
+    const pa = p; p = dobla(g[k], v.w, h, dobla(q0, v.w, h, p)); if (nueva && v.w > 0.002 && v.w < 0.998) { const alza = dobla(g[k], 1, [0, 0, 0], dobla(q0, 1, [0, 0, 0], [0, -1, 0]))[1] * 0.5 + 0.5, ax = (0.6 - 0.4 * ss(0.6, 0.9, alza)) * ss(h[1] + 0.03, h[1] - 0.04, v.y) * ss(Math.abs(h[0]) + 0.015, Math.abs(h[0]) - 0.05, Math.abs(v.x)), pf = dobla(g[k], 1, h, dobla(q0, 1, h, pa)); p = p.map((x, i) => x + (pa[i] + (pf[i] - pa[i]) * v.w - x) * ax); }
     const o = co[la > 0 ? 0 : 1]; return [p[0] + o.x * v.w, p[1] + o.y * v.w, p[2] + o.z * v.w]; }); }
 const ZONAS = { hombro: (v) => v.w < 0.98 || v.y > 1.4, biceps: (v) => v.y > 1.262, codo: (v) => v.y > 1.14, antebrazo: () => true };
 export const zonaDe = (v) => Object.keys(ZONAS).find((k) => ZONAS[k](v));

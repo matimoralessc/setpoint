@@ -343,6 +343,8 @@ export class Figura {
     if (pega > 0) mano.addScaledVector(eje0.sub(eje), DULCE * pega);
     { const d = tmpK.copy(mano).sub(pos[`hom${R}`]), n = d.length(), t = this.jala; d.multiplyScalar(Math.max(0, 1 - CORRE.brazo / n) * pega).clampLength(0, 0.3); d.y = Math.max(d.y * Math.min(1, 0.4 + 8 * this.hunde), Math.min(0.4 * d.y, 0.52 - cadP.y)); if (pega > 0 && o.golpe && ALCANCE[o.golpe]) this.alejar(d, tmpI.copy(mano).sub(pos[`hom${R}`]), ALCANCE[o.golpe]!.largo - 0.015, suave(-0.11, -0.03, tt) * suave(0.15, 0.03, tt), cadP.y); t.lerp(d, 1 - Math.exp(-CORRE.jala * dt));
       if (t.lengthSq() > 1e-8) { cadP.add(t); for (const x of TRONCO) pos[x].add(t); h.cadera.position.copy(cadP); } }
+    { const g = o.golpe ? SALE[o.golpe] : undefined; if (g && o.t > 0) { // recién pegada la pelota el brazo sigue estirado y se va soltando de a poco
+      const [c0, c1, t0, t1] = g, cod = (c0 + (c1 - c0) * suave(t0, t1, o.t)) * RAD, a = LARGO.brazo, b = LARGO.antebrazo, min = Math.sqrt(a * a + b * b - 2 * a * b * Math.cos(cod)) + LARGO.puno * 0.8, d = tmpK.copy(mano).sub(pos[`hom${R}`]), n = d.length(), x = (min - n) * suave(0, 0.05, o.t); if (x > 0 && n > 0.05) mano.addScaledVector(d, x / n); } }
     const fuera = o.golpe ? suave(0.02, 0.09, Math.abs(o.t)) : 1; this.libreImp = fuera;
     for (let v = 0; v < 5 && fuera > 0; v++) {
       if (hundido(this, mano, 0.075, tmpK)) mano.addScaledVector(tmpK, fuera);
@@ -695,6 +697,8 @@ function faltara(o: Orden, X: number, Z: number, T: number) {
 const PLEGADO = 0.19, ATRAS_MAX = 0.78, AFLOJA = 34, ATRAS = 2.1, MUNECA = 0.72, DIAG = 0.38, PALMA = 0.0306, vG = new V3();
 const balanceo = (t: number) => 0.04 * (1 - suave(-1.7, -1.25, t)) - 0.06 * suave(-1.7, -1.25, t) * (1 - suave(-1.15, -0.45, t)) + 0.09 * suave(-1.15, -0.4, t) * (1 - suave(-0.4, -0.08, t)) + 0.17 * suave(0.0, 0.26, t) * (1 - suave(0.45, 0.95, t));
 function girarManos(p: Float64Array, g: number, v: number) { const c = Math.cos(g * RAD), n = Math.sin(g * RAD) * v; for (const i of [5, 8, 11, 14]) { const x = p[i], z = p[i + 2]; p[i] = x * c + z * n; p[i + 2] = z * c - x * n; } }
+/** Salida del golpe: [codo mínimo al pegar, codo mínimo al final, desde y hasta qué segundo se suelta]. */
+const SALE: Partial<Record<NombreGolpe, [number, number, number, number]>> = { saque: [160, 95, 0.04, 0.4], drive: [158, 70, 0.03, 0.27], reves2: [152, 65, 0.03, 0.27], voleaD: [150, 85, 0.05, 0.35], voleaR: [150, 85, 0.1, 0.45], cortadoDrive: [148, 120, 0.1, 0.5] };
 const AGARRE: Record<NombreGolpe, number> = { drive: -1.05, reves2: 0.8, reves1: 0.26, cortado: 1, cortadoDrive: -1.1, voleaD: -0.5, voleaR: 0.9, smash: 1.1, saque: -1.4, dejadaR: 1, dejadaD: -1.1, globoR: 1, globoD: -1.2, willy: -0.85 }, AGARRE_DOS = -1.05, CEDE = 0.85;
 const tramo = (a: Hueso, b: Hueso) => bT.set((REPOSO[b][1]) - (REPOSO[a][1]), REPOSO[b][2] - REPOSO[a][2], REPOSO[b][3] - REPOSO[a][3]);
 const PISA_G = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), PISA_M = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 u; void main(){ u = uv-.5; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: 'varying vec2 u; void main(){ float d = max(0., 1.-length(u)*2.); gl_FragColor = vec4(0., 0., 0., .5*d*d*(3.-2.*d)); }' });
