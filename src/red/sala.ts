@@ -53,8 +53,9 @@ export class Sala {
   private orden = new Orden(); private directo = new Directo((m) => this.enviar(m), () => this.medir(), (t) => this.reparte(t));
   get cerca() { return this.directo.abierto; }
   private ws?: WebSocket; private fin = false; private tic = 0; private intentos = 0;
-  private yo = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('');
-  constructor(private c: string) { this.abrir(); this.tic = window.setInterval(() => this.ping(), PING); }
+  readonly yo: string; private static nuevo = (): string => crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('');
+  /** yo: el lugar que ya tenía en la sala, para volver a él después de cerrar el juego. */
+  constructor(private c: string, yo = Sala.nuevo()) { this.yo = yo; this.abrir(); this.tic = window.setInterval(() => this.ping(), PING); }
   ahora = () => performance.now() / 1000 + (this.lado ? this.reloj.diferencia : 0);
   enviar(m: object) { if (!this.junto) return; const t = this.orden.sale(m); if (this.ws?.readyState === 1) this.ws.send(t); this.directo.enviar(t); }
   cerrar() { this.fin = true; this.junto = false; clearInterval(this.tic); this.directo.cerrar(); this.ws?.close(); }

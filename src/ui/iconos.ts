@@ -21,6 +21,7 @@ export const ICONO = {
   sonido: linea('<path d="M4 9.6v4.8h3.6L12.4 18.4V5.6L7.6 9.6zM15.8 9.2a4 4 0 0 1 0 5.6M18.4 6.8a7.4 7.4 0 0 1 0 10.4"/>'),
   repetir: linea('<path d="M5.2 9.2A7.6 7.6 0 1 1 4.4 13M5 4.4v5h5"/>'),
   cara: linea('<circle cx="12" cy="8.4" r="4.2"/><path d="M4.6 20c.4-4.2 3.2-6.4 7.4-6.4s7 2.2 7.4 6.4"/>'),
+  decir: linea('<path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6.6L7.4 20.4v-3.9H5.5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/><path d="M8.3 10.5v.1M12 10.5v.1M15.7 10.5v.1"/>'),
   enviar: linea('<path d="M12 14.6V3.8M8 7.4l4-3.9 4 3.9M6.2 11H5v9h14v-9h-1.2"/>'),
   telefono: linea('<rect x="2.6" y="9.4" width="18.8" height="10.2" rx="2.2"/><path d="M6 14.5v.1M8.2 5.6c2.4-1.5 5.4-1.5 7.8 0M16.3 2.9l-.1 2.9-2.9.1"/>'),
   globo: golpe('<path d="M4 17C7-1 20-1 24 13"/><circle cx="24.4" cy="15.6" r="2.4" fill="currentColor" stroke="none"/>'),

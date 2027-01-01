@@ -48,6 +48,7 @@ import { alVolver, despierto, enApp, vibrar } from './nativo';
 import * as cartel from './ui/cartel';
 import { TAPA } from './hud/cortina';
 import { Encuentro, type Quien, type Trato } from './red/encuentro';
+import { anotar as anotarDuelo, contra, dejarPendiente, comoVa as vaDuelo, pendiente, sinPendiente, yo as persona, jugados, limpiaNombre, type Medio } from './red/amigos';
 import { PartidoRed } from './red/partidoRed';
 import { limpia } from './ui/linea';
 import { anotar, guardarTemporada, miPartida, ranking, rondaDe, torneo, VIENTO } from './juego/tour';
@@ -114,10 +115,19 @@ function lleno() {
   estadio.publico.llenar(gente); estadio.publico.callar(); son.sede(practica || reto ? 'patio' : salaDe(t && { techo: !!aqui?.techo, cabe: t.cabe }, grande), gente);
 }
 let enc: Encuentro | undefined, duelo: { t: Trato; el: Quien } | undefined;
+/** En línea cada uno aparece con su nombre, y si no lo puso, con el de su jugador. El espacio no corta: el marcador se queda con la última palabra. */
+const letrero = (n: string, id: string) => n.replace(/ /g, '\u00a0') || ficha(id).nombre;
+const cuentas = () => { const r = duelo && contra(duelo.el.p); return r && duelo ? `${letrero(persona().n, ui.o.yo)} ${r.g}, ${nombreDe()} ${r.p}` : ''; };
+/** Después de cada punto queda guardado, por si se cierra el juego. Al terminar pasa al historial. */
+function guardaDuelo() {
+  if (!duelo || !(p instanceof PartidoRed)) return; if (p.marcador.ganador !== undefined) { anotarDuelo(duelo.el, duelo.t.id, p.marcador); sinPendiente(); return; }
+  if (enc) dejarPendiente({ t: duelo.t, ...p.medio, el: duelo.el, c: enc.sala.codigo, yo: enc.sala.yo });
+}
+const medio = (): Medio | undefined => { if (duelo && p instanceof PartidoRed) return { t: duelo.t, ...p.medio }; const x = pendiente(); return x && { t: x.t, m: x.m, seg: x.seg, s: x.s }; };
 const ritmo = () => duelo?.t.ritmo ?? ui.o.ritmo;
 function nuevo(esDemo: boolean) {
   practica = undefined; limpiarCancha(); cancha = undefined; if (esDemo) duelo = reto = undefined; ui.hace = reto && { t: reto.nombre, dice: reto.regla }; ui.red = !!duelo;
-  if (esDemo || duelo) enGira = false; const o = duelo ? { ...ui.o, ...duelo.t, rival: duelo.el.id } : elegido(); demo = esDemo; ponerNotas(enGira ? ui.gira?.c : undefined); const a = mia(o.yo), b = duelo ? equipar(ficha(o.rival), duelo.el.ropa, duelo.el.raqueta) : enGira && !reto && ui.gira?.c ? enfrente(ui.gira) : ficha(o.rival);
+  if (esDemo || duelo) enGira = false; const o = duelo ? { ...ui.o, ...duelo.t, rival: duelo.el.id } : elegido(); demo = esDemo; ponerNotas(enGira ? ui.gira?.c : undefined); const a = duelo ? { ...mia(o.yo), nombre: letrero(persona().n, o.yo) } : mia(o.yo), b = duelo ? { ...equipar(ficha(o.rival), duelo.el.ropa, duelo.el.raqueta), nombre: letrero(duelo.el.n, duelo.el.id) } : enGira && !reto && ui.gira?.c ? enfrente(ui.gira) : ficha(o.rival);
   ponerCancha(o); ponerFiguras(a, b);
   hud.vestir(a.raqueta, o.sup); hud.callar(); enVitrina(esDemo); const e = enc; p = duelo && e ? new PartidoRed(a, b, o.sup, formato(o), ajustes(), duelo.t.saca, e.cerca, duelo.t.ritmo, (m) => e.di(m), e.sala.ahora) : enGira && reto ? armarReto(ui.gira!, reto, a, ajustes()) : enGira && ui.gira?.c && jugada()?.modo === 'momentos' ? new Momentos(a, b, o.sup, formato(o), ajustes(), [false, true], jugada()!.chance, undefined, undefined, largoMomentos(ui.gira)) : new Partido(a, b, o.sup, formato(o), ajustes(), [esDemo, false].map((x, i) => (i ? true : x)) as [boolean, boolean]);
   if (enGira && !reto && ui.gira?.c && jugada()) cancha = new EnCancha(ui.gira, p, jugada()!, { cara });  p.jueces = !esDemo && !duelo && !reto; p.sede = lugar(); p.revisa = ui.o.revision === 'pedir'; pidio = undefined; fiesta = [undefined, undefined]; figs.forEach((f) => f.raqueta.romper(false));
@@ -175,7 +185,7 @@ ui.alEntrenar = (id, otra) => {
 };
 const dondeCae = new THREE.Vector3();
 ui.alSeguir = () => { if (duelo) { void pantalla(); enc?.pausa(false); return; } ui.mostrar(practica ? 'practica' : 'juego'); corriendo = true; mandos.soltar(); pantalla(); };
-ui.alSalir = () => { if (enc) { enc.salir(); enc = undefined; } const g = enGira; corriendo = true; nuevo(true); if (g && ui.gira?.s) ui.torneo(); else if (g) ui.temporada(!!ui.gira?.c); else ui.menu(); };
+ui.alSalir = () => { if (enc) { if (duelo && enc.sala.junto) sinPendiente(); enc.salir(); enc = undefined; } const g = enGira; corriendo = true; nuevo(true); if (g && ui.gira?.s) ui.torneo(); else if (g) ui.temporada(!!ui.gira?.c); else ui.menu(); };
 const pausar = () => { if (demo) return; if (duelo) { if (p.fase === 'fin' || !corriendo) return; ui.pausa('Pausa'); corriendo = false; son.callar(); enc?.pausa(true); return; } if (presenta) { finPresenta(true); return; } if (cierre) { finCierre(true); return; } if (repe.activa) { terminarRepe(); return; } if (corriendo) { corriendo = false; son.callar(); ui.pausa(practica ? 'Práctica en pausa' : 'Pausa', false, !!practica, enGira); } else if (p.fase !== 'fin') ui.alSeguir(); };
 ui.alPausar = mandos.alPausar = pausar;
 alVolver(() => {
@@ -185,25 +195,27 @@ alVolver(() => {
 ui.paso.suena = (q) => { if (q === 'pasa') son.tocar('golpe-cortado', 0.1, 0, 1.5, 0.12); else if (q === 'pelota') son.tocar('golpe-fuerte', 0.34); else son.tocar(['bote-dura', 'bote-arcilla'], 0.34); if (q !== 'pasa') vibrar(12); };
 
 const PROBLEMA = { noexiste: 'Esa sala ya no existe. Pide un código nuevo.', llena: 'Esa sala ya tiene dos jugadores.', lleno: 'Hay demasiadas salas abiertas. Prueba en un rato.', mal: enApp ? 'No se pudo entrar. Cierra la app y ábrela de nuevo.' : 'No se pudo entrar. Recarga la página.', sinred: 'No hay conexión. Revisa tu internet y prueba de nuevo.', version: enApp ? 'Uno de los dos tiene una versión vieja. Instalen la última.' : 'Uno de los dos tiene una versión vieja. Recarguen la página.' };
-const nombreDe = () => (duelo ? ficha(duelo.el.id).nombre : 'La otra persona');
+const nombreDe = () => (duelo ? letrero(duelo.el.n, duelo.el.id) : 'La otra persona');
 ui.alDejarSala = () => { enc?.salir(); enc = undefined; };
 ui.alRevancha = () => { ui.espera2('Revancha', `Esperando a ${nombreDe()}.`); enc?.quiereRevancha(); void pantalla(); };
-ui.alSala = (c) => {
-  enc?.salir(); const o = ui.o, creo = c === 'nueva'; ui.linea({ entrando: true }); void pantalla();
-  const e: Encuentro = (enc = new Encuentro(c, __RED__, { id: o.yo, ropa: o.ropa, raqueta: o.raqueta }, () => ({ sup: o.sup, luz: o.luz, formato: o.formato, ayuda: o.ayuda, rapidez: o.rapidez, carrera: o.carrera, ritmo: o.ritmo }), {
-    codigo: (k) => { if (enc === e && creo) ui.linea({ codigo: k }); },
-    armar: (t, el, sirve) => new Promise((ok) => { const f = () => { if (enc === e && sirve()) { duelo = { t, el }; nuevo(false); corriendo = false; ui.espera2(p.j[1].f.nombre, 'Preparando la cancha.'); } ok(); }; if (!ui.aCancha(f)) f(); }),
-    parte: () => { if (enc !== e) return; ui.mostrar('juego'); corriendo = true; mandos.soltar(); acum = 0; son.despertar(); void pantalla(); ui.aviso(`${p.sacador ? p.j[1].f.nombre : 'Tú'} ${p.sacador ? 'saca' : 'sacas'}`, p.sacador ? 'Tú recibes' : `Recibe ${p.j[1].f.nombre}`, 2.4); if (ui.o.juez) son.decir({ partes: ['time'], texto: 'Time' }, 1500); if (document.hidden) pausar(); },
+ui.alDecir = (i) => { const f = enc?.dice(i); if (f) ui.dicho('Tú', f); };
+ui.alSala = (c, v) => {
+  enc?.salir(); const o = ui.o, creo = c === 'nueva', yo = persona(), antes = v ?? pendiente(), lugar = antes?.c === c ? antes.yo : undefined; ui.linea({ entrando: true }); void pantalla();
+  const e: Encuentro = (enc = new Encuentro(c, __RED__, { id: o.yo, ropa: o.ropa, raqueta: o.raqueta, n: yo.n, p: yo.id }, () => ({ sup: o.sup, luz: o.luz, formato: o.formato, ayuda: o.ayuda, rapidez: o.rapidez, carrera: o.carrera, ritmo: o.ritmo }), {
+    codigo: (k) => { if (enc !== e) return; if (creo) ui.linea({ codigo: k }); else if (v) ui.linea({ vuelve: limpiaNombre(v.el.n) || ficha(v.el.id).nombre }); },
+    medio, dice: (f) => { if (enc !== e || !duelo) return; ui.dicho(nombreDe(), f); son.tocar('bote-dura', 0.3); vibrar(12); },
+    armar: (t, el, sirve, en) => new Promise((ok) => { const f = () => { if (enc === e && sirve()) { duelo = { t, el }; nuevo(false); corriendo = false; if (en && p instanceof PartidoRed) { p.retomar(en); ui.marcador(p.marcador, [p.j[0].f.nombre, p.j[1].f.nombre], [p.j[0].f.id, p.j[1].f.id]); } ui.espera2(nombreDe(), ['Preparando la cancha.', cuentas()].filter(Boolean).join('<br>')); } ok(); }; if (!ui.aCancha(f)) f(); }),
+    parte: () => { if (enc !== e) return; ui.mostrar('juego'); corriendo = true; mandos.soltar(); acum = 0; son.despertar(); void pantalla(); guardaDuelo(); if (p.marcador.ganador !== undefined) return; if (jugados({ s: p.stats })) ui.aviso('Siguen donde quedaron', vaDuelo(p.marcador), 2.4); else ui.aviso(`${p.sacador ? p.j[1].f.nombre : 'Tú'} ${p.sacador ? 'saca' : 'sacas'}`, p.sacador ? 'Tú recibes' : `Recibe ${p.j[1].f.nombre}`, 2.4); if (ui.o.juez) son.decir({ partes: ['time'], texto: 'Time' }, 1500); if (document.hidden) pausar(); },
     jugada: (j) => { if (enc === e && p instanceof PartidoRed) p.recibir(j); },
     alto: (por) => {
-      if (enc !== e || !duelo || p.fase === 'fin') return; if (por) { corriendo = false; son.callar(); ui.espera2(por === 'pausa' ? 'En pausa' : 'Se cortó la conexión', por === 'pausa' ? `${nombreDe()} puso pausa.` : `Esperando que vuelva ${nombreDe()}. El punto se jugará de nuevo.`); return; }
+      if (enc !== e || !duelo || p.fase === 'fin') return; if (por) { corriendo = false; son.callar(); ui.espera2(por === 'pausa' ? 'En pausa' : 'Se cortó la conexión', por === 'pausa' ? `${nombreDe()} puso pausa.` : `Esperando que vuelva ${nombreDe()}. Si sales, pueden seguirlo después.`); return; }
       if (!corriendo) { ui.mostrar('juego'); corriendo = true; mandos.soltar(); acum = 0; }
     },
     vuelve: () => { if (enc === e && e.cerca && p instanceof PartidoRed) p.reanudar(); },
-    revancha: () => { if (enc === e && p.fase === 'fin') { const h = document.querySelector('#pausa.final>p:not(.det)'); if (h) h.textContent = `${nombreDe()} quiere la revancha`; } },
-    adios: () => { if (enc !== e) return; enc = undefined; if (duelo && p.fase === 'fin' && !document.querySelector('#pausa .det')) { const h = document.querySelector('#pausa.final>p'); if (h) h.textContent = `${nombreDe()} se fue`; document.getElementById('bseg')?.remove(); } else if (duelo) { corriendo = false; son.callar(); ui.espera2('Terminó el partido', `${nombreDe()} se fue.`); } else ui.linea({ problema: 'La otra persona se fue.' }); },
-    problema: (q) => { if (enc !== e) return; enc = undefined; if (duelo) { corriendo = false; ui.espera2('Se cortó la conexión', PROBLEMA[q]); } else ui.linea({ problema: PROBLEMA[q] }); },
-  }));
+    revancha: () => { if (enc === e && p.fase === 'fin') { const h = document.querySelector('#pausa.final>p:not(.det)>span'); if (h) h.textContent = `${nombreDe()} quiere la revancha`; } },
+    adios: () => { if (enc !== e) return; enc = undefined; if (duelo) sinPendiente(); if (duelo && p.fase === 'fin' && !document.querySelector('#pausa .det')) { const h = document.querySelector('#pausa.final>p>span'); if (h) h.textContent = `${nombreDe()} se fue`; document.getElementById('bseg')?.remove(); document.getElementById('bfra')?.remove(); } else if (duelo) { corriendo = false; son.callar(); ui.espera2('Terminó el partido', `${nombreDe()} se fue.`); } else ui.linea({ problema: 'La otra persona se fue.' }); },
+    problema: (q) => { if (enc !== e) return; enc = undefined; if (duelo) { corriendo = false; ui.espera2('Se cortó la conexión', PROBLEMA[q]); } else ui.linea({ problema: v && q === 'noexiste' ? `La sala se cerró. Crea otra con ${limpiaNombre(v.el.n) || 'la misma persona'} y siguen donde quedaron.` : PROBLEMA[q] }); },
+  }, lugar));
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden && corriendo) { if (repe.activa) terminarRepe(); pausar(); } if (document.hidden) ui.anotado(); });
 let despierta: WakeLockSentinel | undefined;
@@ -254,7 +266,7 @@ function reaccion(motivo: Motivo, para: Lado, fin: boolean, clave: boolean) {
 }
 const seEquivoca = (m: number) => Math.random() < 0.5 * Math.exp(-Math.abs(m) / 0.018);
 function cobrar(s: Extract<(typeof p.sucesos)[number], { tipo: 'fallo' }>) {
-  const f = s.fallo, m = p.marcador, dice = LLAMADA[s.texto], ojo = pend?.tipo === 'ojo' ? pend : undefined, nombres = [p.j[0].f.nombre, p.j[1].f.nombre] as [string, string], ids = [p.j[0].f.id, p.j[1].f.id] as [string, string];
+  const f = s.fallo, m = p.marcador, dice = LLAMADA[s.texto], ojo = pend?.tipo === 'ojo' ? pend : undefined, nombres = [p.j[0].f.nombre, p.j[1].f.nombre] as [string, string], ids = [p.j[0].f.id, p.j[1].f.id] as [string, string]; guardaDuelo();
   const cierre = (demora: number) => {
     ui.marcador(m, nombres, ids); if (demo) return; ui.aviso(s.texto, s.detalle);
     if (s.texto === 'Let') { linea('net'); son.decir({ partes: [p.segundo ? 'let-second-service' : 'let-first-service'], texto: `Let, ${p.segundo ? 'second' : 'first'} service` }, 750); } else if (s.voz && ui.o.juez && !practica) son.decir(s.voz, demora);
@@ -302,7 +314,7 @@ function sucesos() {
     else if (s.tipo === 'fin') {
       corriendo = false; const e = enGira ? ui.gira : undefined, m = p.marcador, gane = m.ganador === 0, sets = m.cerrados.map((c) => (gane ? c.games : [...c.games].reverse()).join('-')).join(', '), final = !!e && e.cuadro!.at(-1)!.length === 1;
       const tarjeta = cancha ? () => ui.pausa('', true, false, true) : () => ui.pausa(`${gane ? 'Ganaste' : 'Ganó ' + p.j[1].f.nombre}: ${m.cerrados.map((c) => c.games.join('-')).join(', ')}`, true, false, !!e);
-      celebrar(tarjeta); if (final && ui.o.presenta) void son.presentar([['your-champion', `jugador-${p.j[gane ? 0 : 1].f.id}`]], () => {}, () => !corriendo, true);
+      guardaDuelo(); ui.cuentas = cuentas(); celebrar(tarjeta); if (final && ui.o.presenta) void son.presentar([['your-champion', `jugador-${p.j[gane ? 0 : 1].f.id}`]], () => {}, () => !corriendo, true);
       if (e && cancha) { const j = { ...cancha.juego(), nivel: ui.o.nivel }; anotar(e, gane, sets, false, j.stats[0]); despues(e, cancha.a, j); cancha = undefined; } else if (e) { anotar(e, gane, sets); guardarTemporada(e); }
     }
   }
@@ -469,7 +481,7 @@ function pistas() {
   const n = p.marcador.games[0] + p.marcador.games[1] + p.marcador.cerrados.length;
   ui.ayuda(p.fase === 'previo' && s ? (p.segundo ? '' : n < 2 && !enGira ? 'Mantén y suelta en verde' : '') : practica instanceof Entreno ? practica.ayuda : practica ? (practica.cuenta.tiros < 2 && practica.conMaquina ? COMO[practica.ejercicio] : '') : n < 1 && !enGira && p.fase === 'juego' && p.golpes < 3 ? 'Suelta en verde. Desliza para cambiar el golpe' : '');
   const pide = conJueces() && pidio === undefined && !p.j[0].auto && p.puedePedir(0); ui.challenge(pide ? p.quedan[0] : undefined, p.sup === 'arcilla');
-  ui.rabia(!p.j[0].auto && pidio === undefined && p.puedeRomper(0) && p.jueces); const vi = p.viento; ui.condicion(p.reloj, vi && { v: Math.round(Math.hypot(vi.x, vi.z) * 3.6), giro: Math.atan2(vi.x * p.campo(0), -vi.z * p.campo(0)) });
+  ui.charla(!!duelo && !!enc?.sala.junto && corriendo && (p.fase === 'pausa' || p.fase === 'previo')); ui.rabia(!p.j[0].auto && pidio === undefined && p.puedeRomper(0) && p.jueces); const vi = p.viento; ui.condicion(p.reloj, vi && { v: Math.round(Math.hypot(vi.x, vi.z) * 3.6), giro: Math.atan2(vi.x * p.campo(0), -vi.z * p.campo(0)) });
   bola.guiar(ui.o.ayuda !== 'baja' && p.fase === 'juego' && !j.auto ? p.botePara(0) : undefined);
 }
 let tSede = 0, vista = '', deQuien: typeof ui.gira;

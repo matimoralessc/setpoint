@@ -39,8 +39,8 @@ Para iPhone es igual, con `npm run app`, y después se arma en Xcode.
 ## Revisar que funcione
 
 1. `https://TU-DIRECCION/salud` responde `ok`.
-2. En un teléfono: **En línea**, **Crear sala**. Aparecen 4 letras.
-3. En el otro: **En línea**, escribir las letras, **Entrar**. El partido parte solo.
+2. En un teléfono: **En línea**, escribir el nombre, **Crear sala**. Aparecen 4 letras.
+3. En el otro: **En línea**, escribir el nombre y las letras, **Entrar**. El partido parte solo.
 
 | Qué dice | Qué pasa |
 |---|---|
@@ -54,9 +54,15 @@ Para iPhone es igual, con `npm run app`, y después se arma en Xcode.
 - Después de 20 códigos equivocados en un minuto, hace esperar a esa conexión.
 - Quien abre una invitación en la página ya no pierde la sala al escribir la clave.
 
+## Qué queda en cada teléfono
+
+El nombre, el historial y el partido a medias se guardan en el teléfono de cada uno, no en el servidor. Si alguien borra la app, pierde su historial.
+
+Un partido a medias se puede seguir durante 3 días. Pasados 3 minutos sin nadie, la sala se cierra, pero sirve crear otra: si los dos tienen el mismo partido pendiente, sigue donde quedó.
+
 ## Qué se probó y qué no
 
-- Probado: partidos entre la app de Android simulada y un navegador, con retraso; salir de la app y volver; y 20 cortes de conexión justo al entrar.
+- Probado: partidos entre la app de Android simulada y un navegador, con retraso; salir de la app y volver; cerrarla a la mitad del partido y seguirlo; un final con revancha; y cortes de conexión justo al entrar.
 - `funcion.ts` se probó imitando Bun en Node. Falta probarla en Railway.
 - Falta jugar un partido completo entre dos teléfonos reales.
 

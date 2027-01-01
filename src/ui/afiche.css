@@ -33,6 +33,7 @@
 
 /* La pregunta por los avisos, solo en la app. */
 .pide{position:absolute;right:var(--de);bottom:var(--ab);display:flex;align-items:center;gap:.6rem;padding:.7rem .7rem .7rem 1.6rem;border-radius:1.5rem;background:#fff;color:var(--t,#12291f);box-shadow:0 1rem 3rem #02120c80;animation:brota .5s var(--sale) 1s backwards}.pide p{margin:0;font-size:1.75rem;line-height:1.05;font-weight:600;max-width:14.6rem}.pide .pl{min-height:4rem;padding:0 1.5rem;font-size:1.8rem;box-shadow:none}.pide .pl+.pl{background:#edf3ee}
+.medias{display:grid;grid-template-columns:1fr 1fr;padding:1.2rem;width:24rem}.medias p{grid-column:1/-1;max-width:none;padding:0 .4rem .5rem}.medias .pl{justify-content:center;padding:0 .6rem}
 
 /* Los carteles sobre la cancha. */
 #cartel,#franja{position:absolute;inset:0;overflow:hidden;pointer-events:none!important}#cartel{z-index:4;color:#fff}#cartel:empty{display:none}#cartel em{font-style:normal}
