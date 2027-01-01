@@ -2,7 +2,7 @@ export const TAPA = 0.38; const QUIETA = 0.42, SALE = 0.42;
 const quieto = matchMedia('(prefers-reduced-motion: reduce)'), entra = (u: number) => 1 - (1 - u) ** 3, sale = (u: number) => u * u * u;
 
 export class Cortina {
-  private caja = document.getElementById('telon')!; private bola = this.caja.querySelector('svg')!; private t = 9; private q = QUIETA;
+  private caja = document.getElementById('telon')!; private bola = this.caja.querySelector<HTMLElement>('.bola')!; private t = 9; private q = QUIETA;
   /** quieta: segundos que se queda tapando, para alcanzar a leer. */
   pasar(detalle: string, quieta = 0) { this.q = Math.max(QUIETA, quieta); this.caja.querySelector('strong')!.textContent = detalle; this.t = 0; this.caja.classList.add('on'); }
   tic(dt: number, W: number, H: number) {
