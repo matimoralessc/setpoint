@@ -649,7 +649,7 @@ export class Figura {
   }
 }
 export const EMPUJE: Partial<Record<NombreGolpe, { atras: number; carga: number; sube: number; salto: number; parte: number; peso: number; pasa: number }>> = {
-  drive: { atras: 1, carga: 0.035, sube: 0.1, salto: 0.06, parte: 0.04, peso: 0.7, pasa: 0.2 }, reves2: { atras: -1, carga: 0.03, sube: 0.1, salto: 0.05, parte: 0.03, peso: 0.75, pasa: 0.16 }, reves1: { atras: -1, carga: 0.03, sube: 0.07, salto: 0, parte: 0, peso: 0.8, pasa: 0 },
+  drive: { atras: 1, carga: 0.035, sube: 0.1, salto: 0.06, parte: 0.04, peso: 0.7, pasa: 0.2 }, reves2: { atras: -1, carga: 0.03, sube: 0.1, salto: 0.05, parte: 0.03, peso: 0.75, pasa: 0.16 }, reves1: { atras: -1, carga: 0.035, sube: 0.1, salto: 0.07, parte: 0.03, peso: 0.8, pasa: 0 },
   cortado: { atras: -1, carga: 0, sube: 0.02, salto: 0, parte: 0, peso: 0.7, pasa: 0 }, cortadoDrive: { atras: 1, carga: 0, sube: 0.02, salto: 0, parte: 0, peso: 0.7, pasa: 0 }, voleaD: { atras: 1, carga: 0, sube: 0, salto: 0, parte: 0, peso: 0.5, pasa: 0 }, voleaR: { atras: -1, carga: 0, sube: 0, salto: 0, parte: 0, peso: 0.5, pasa: 0 },
   smash: { atras: 1, carga: 0.08, sube: 0, salto: 0.13, parte: 0.15, peso: 0.4, pasa: 0 },
 }, TIJERA = { atras: [-0.18, 0.36, 0.52, 0.42], guia: [-0.12, 0.25, -0.32, 0.22] }, EMPUJA = { frente: 0.68, mano: 0.6, abre: 0.6, cede: 15 };
