@@ -43,7 +43,7 @@ function medir(id) {
     m['escalón del cuello'] = pct(pasos, 0.95); }
   // lo que va pegado al pelo: distancia entre su arranque y el pelo
   const fuera = (px, py, pz) => { const X = px - O[0], Y = py - O[1], Z = pz - O[2], r = radio(Math.round((Math.atan2(X, Z) / RAD + 180) / (360 / na)), Math.asin(Y / Math.hypot(X, Y, Z)) / RAD); return Number.isFinite(r) ? Math.hypot(X, Y, Z) * 1e3 * ke - r : 0; }; let suelto = 0;
-  if (f.mo) suelto = Math.max(suelto, fuera(f.mo.c[0], f.mo.c[1], f.mo.c[2] + f.mo.r[2])); if (f.co) { const c = f.co, y = c.y[0]; if (c.v) c.v[0].forEach((r, i) => { const a = ((i / (c.v[0].length - 1)) * 2 - 1) * c.a[0] * RAD; suelto = Math.max(suelto, fuera(Math.sin(a) * r / 1e4, y, O[2] - Math.cos(a) * r / 1e4)); }); else suelto = Math.max(suelto, Math.min(...c.r.slice(0, c.r.length >> 1).map((r, i) => fuera(r[0], y + ((c.y[1] - y) * i) / (c.r.length - 1), r[2] + r[3])))); } m['melena o tomate suelto'] = suelto;
+  if (f.mo) suelto = Math.max(suelto, fuera(f.mo.c[0], f.mo.c[1], f.mo.c[2] + f.mo.r[2])); if (f.co) { const c = f.co, y = c.y[0]; if (c.v) c.v[0].forEach((r, i) => { const a = ((i / (c.v[0].length - 1)) * 2 - 1) * c.a[0] * RAD; suelto = Math.max(suelto, fuera(Math.sin(a) * r / 1e4, y, O[2] - Math.cos(a) * r / 1e4)); }); else if (c.p) suelto = Math.max(suelto, fuera(...c.p[0])); else suelto = Math.max(suelto, Math.min(...c.r.slice(0, c.r.length >> 1).map((r, i) => fuera(r[0], y + ((c.y[1] - y) * i) / (c.r.length - 1), r[2] + r[3])))); } m['melena o tomate suelto'] = suelto;
   return m; }
 
 const ids = Object.keys(R.M.j), T = ids.map((id) => [id, medir(id)]), malos = [], tabla = {};
