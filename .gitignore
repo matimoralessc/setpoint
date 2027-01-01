@@ -6,3 +6,9 @@ app/ios/juego
 app/ios/build
 *.local.xcconfig
 xcuserdata
+app/android/app/src/main/assets
+app/android/.gradle
+app/android/build
+app/android/.idea
+app/android/local.properties
+*.apk

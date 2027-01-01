@@ -2,7 +2,14 @@
 export interface Aviso { en: number; titulo: string; texto: string }
 type Mensaje = { q: 'vibra'; v: number[] } | { q: 'despierta'; si: boolean } | { q: 'guarda'; todo: Record<string, string> } | { q: 'avisos'; lista: Aviso[] } | { q: 'permiso' } | { q: 'comparte'; texto?: string; url?: string; foto?: string; nombre?: string };
 interface Puente { postMessage(m: Mensaje): Promise<unknown> }
-const puente = (window as unknown as { webkit?: { messageHandlers?: { setpoint?: Puente } } }).webkit?.messageHandlers?.setpoint;
+interface Ventana { webkit?: { messageHandlers?: { setpoint?: Puente } }; SetPointApp?: { envia(numero: number, mensaje: string): void }; setpointContesta?: (numero: number, valor: unknown) => void; setpointAtras?: () => boolean }
+const ventana = window as unknown as Ventana;
+/** En Android el puente solo lleva texto y no espera: cada mensaje va con un numero y la app contesta a ese numero. */
+function deAndroid(): Puente | undefined {
+  const app = ventana.SetPointApp; if (!app) return undefined; const espera = new Map<number, (x: unknown) => void>(); let n = 0;
+  ventana.setpointContesta = (i, x) => { espera.get(i)?.(x); espera.delete(i); }; return { postMessage: (m) => new Promise((si) => { espera.set(++n, si); app.envia(n, JSON.stringify(m)); }) };
+}
+const puente = ventana.webkit?.messageHandlers?.setpoint ?? deAndroid();
 export const enApp = !!puente;
 const pide = async (m: Mensaje) => { try { return await puente?.postMessage(m); } catch { return undefined; } };
 
@@ -12,6 +19,8 @@ export const vibrar = (v: number | number[]) => { if (enApp) void pide({ q: 'vib
 let prendida = false;
 /** Que la pantalla no se apague mientras se juega. */
 export const despierto = (si: boolean) => { if (si !== prendida) { prendida = si; void pide({ q: 'despierta', si }); } };
+/** Que hace el boton o el gesto de volver de Android. Devuelve false cuando ya no queda a donde volver, y ahi la app se guarda. */
+export const alVolver = (f: () => boolean) => { ventana.setpointAtras = f; };
 /** Pide permiso para mandar avisos. Si ya lo contestaron, responde lo mismo sin preguntar. */
 export const permiso = async () => (await pide({ q: 'permiso' })) === true;
 export const avisar = (lista: Aviso[]) => pide({ q: 'avisos', lista });

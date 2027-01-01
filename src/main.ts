@@ -44,7 +44,7 @@ import { Blancos } from './escena/blancos';
 import { Hud } from './hud/hud';
 import { Cine } from './escena/cine';
 import { carga, falla, listo } from './ui/afiche';
-import { despierto, enApp, vibrar } from './nativo';
+import { alVolver, despierto, enApp, vibrar } from './nativo';
 import * as cartel from './ui/cartel';
 import { TAPA } from './hud/cortina';
 import { Encuentro, type Quien, type Trato } from './red/encuentro';
@@ -178,6 +178,10 @@ ui.alSeguir = () => { if (duelo) { void pantalla(); enc?.pausa(false); return; }
 ui.alSalir = () => { if (enc) { enc.salir(); enc = undefined; } const g = enGira; corriendo = true; nuevo(true); if (g && ui.gira?.s) ui.torneo(); else if (g) ui.temporada(!!ui.gira?.c); else ui.menu(); };
 const pausar = () => { if (demo) return; if (duelo) { if (p.fase === 'fin' || !corriendo) return; ui.pausa('Pausa'); corriendo = false; son.callar(); enc?.pausa(true); return; } if (presenta) { finPresenta(true); return; } if (cierre) { finCierre(true); return; } if (repe.activa) { terminarRepe(); return; } if (corriendo) { corriendo = false; son.callar(); ui.pausa(practica ? 'Práctica en pausa' : 'Pausa', false, !!practica, enGira); } else if (p.fase !== 'fin') ui.alSeguir(); };
 ui.alPausar = mandos.alPausar = pausar;
+alVolver(() => {
+  const b = ['.sobre', '.h-foto button', '.vol', '#pausa.final #bsal', '#pausa.final #bseg'].flatMap((q) => [...document.querySelectorAll<HTMLElement>(q)].filter((x) => x.checkVisibility({ visibilityProperty: true })).slice(-1))[0];
+  if (b) b.click(); else if (demo) return false; else pausar(); return true;
+});
 ui.paso.suena = (q) => { if (q === 'pasa') son.tocar('golpe-cortado', 0.1, 0, 1.5, 0.12); else if (q === 'pelota') son.tocar('golpe-fuerte', 0.34); else son.tocar(['bote-dura', 'bote-arcilla'], 0.34); if (q !== 'pasa') vibrar(12); };
 
 const PROBLEMA = { noexiste: 'Esa sala ya no existe. Pide un código nuevo.', llena: 'Esa sala ya tiene dos jugadores.', lleno: 'Hay demasiadas salas abiertas. Prueba en un rato.', mal: 'No se pudo entrar. Recarga la página.', sinred: 'No hay conexión. Revisa tu internet y prueba de nuevo.', version: 'Uno de los dos tiene una versión vieja. Recarguen la página.' };
