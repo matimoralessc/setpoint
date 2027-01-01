@@ -7,6 +7,7 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "start": "node servidor.mjs",
+    "anatomia": "node --no-warnings pruebas/anatomia.mjs",
     "celular": "npm run build && node servidor.mjs",
     "app": "tsc --noEmit && vite build --outDir app/ios/juego --emptyOutDir",
     "android": "tsc --noEmit && vite build --outDir app/android/app/src/main/assets/juego --emptyOutDir && cd app/android && ./gradlew assembleRelease && cp ~/.setpoint/android/outputs/apk/release/app-release.apk SetPoint.apk"
