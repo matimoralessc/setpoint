@@ -191,6 +191,10 @@ const ROPA: Record<string, Partial<Aspecto>> = {
   jugador123: { pelo: '#6b5138', camiseta: B, diseno: 17, short: B, disenoShort: 1, zapatilla: '#4350b0', zapatilla2: '#e6e4ec', calceta2: B, munequera: '', munequera2: B, gorro: B, peinado: 'corto', vincha: undefined },
   jugador124: { pelo: '#2a201c', camiseta: B, cuello: '#3f5fc4', diseno: 17, short: '#24386c', disenoShort: 1, zapatilla2: '#dcdcda', calceta2: B, munequera: '', munequera2: '', vincha: '#d8e868', nudo: true, peinado: 'corto', gorro: undefined },
   jugador126: { pelo: '#1b1a1c', camiseta: B, diseno: 17, short: '#72bdd6', disenoShort: 1, zapatilla2: '#dcdcda', calceta2: B, munequera: B, munequera2: B, gorro: B, peinado: 'corto', vincha: undefined },
+  jugador115: { pelo: '#8f6a40', camiseta: '#2b2f55', polo: true, cuello: '#2b2f55', diseno: 17, short: '#262b52', disenoShort: 1, zapatilla2: '#6fabdf', calceta2: B, munequera: B, munequera2: B, peinado: 'medio', gorro: undefined, vincha: undefined },
+  jugador125: { pelo: '#211c1b', camiseta: '#8c2240', diseno: 17, short: '#8c2440', disenoShort: 1, zapatilla2: '#e2dedf', calceta2: B, munequera: '', munequera2: '', peinado: 'rizado', gorro: undefined, vincha: undefined },
+  jugador127: { pelo: '#2c2422', camiseta: B, diseno: 17, short: B, disenoShort: 1, zapatilla: '#34353a', zapatilla2: '#e6e6ea', calceta2: B, munequera: '#2b2b2d', munequera2: '', gorro: B, peinado: 'corto', vincha: undefined },
+  jugador128: { pelo: '#1f1a1b', camiseta: '#2c3152', polo: true, cuello: '#2c3152', diseno: 17, short: '#ece7d8', disenoShort: 1, zapatilla2: '#dcdcda', calceta2: B, munequera: B, munequera2: '', gorro: '#c6e6e0', peinado: 'corto', vincha: undefined },
 };
 export const INSCRITOS: Ficha[] = FILAS.map((f, i) => {
   const [id, nombre, pais, zurdo, reves, cm, , ace, df, p1, g1, g2, , arcilla, , , ar] = f, r = rasgos(id, cara(id))!, n = notas(f), u = (x: number, a: number, k: number) => Math.min(1, Math.max(0.15, a + (x - 60) * k)), tela = TELAS[(i * 5) % 8], osc = i % 3 ? '#1b2233' : B;
