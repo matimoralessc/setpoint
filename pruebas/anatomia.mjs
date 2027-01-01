@@ -19,7 +19,7 @@ const SALE = { saque: 140, smash: 140, drive: 118, reves2: 112, cortado: 125 };
 /** Revés a dos manos, desde 0,12 segundos antes de pegar hasta 0,05 después: cuántos centímetros se puede separar la otra mano del mango, y porcentaje de cuadros que se acepta fuera. */
 const MANGO = [1.5, 5];
 /** Revés a una mano, entre 0,12 y 0,5 segundos después de pegar: a cuántos metros por segundo (mitad de los cuadros y 10 % más lento) se sigue moviendo la punta de la raqueta respecto del cuerpo, y cuántos grados abre el pecho. Menos que esto se ve tieso, como estatua. */
-const SUELTO = { punta: 3.5, lenta: 1, abre: 20 };
+const SUELTO = { punta: 3.2, lenta: 1, abre: 12 };
 const aca = import.meta.filename;
 
 if (isMainThread) {
