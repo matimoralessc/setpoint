@@ -3,19 +3,21 @@
 import path from 'node:path'; import fs from 'node:fs'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { armar, cargar } from './juego.mjs'; import { casos, correr, orden } from './jugar.mjs'; import { angulos, mirada, reposo } from './articula.mjs'; import { prepara, malla, posar, estiron, alDia } from './piel.mjs';
 
-/** Al pegar: codo mínimo (180 = recto, 165 = lo más estirado que llega la figura) en casi todos los golpes (95 %) y en el peor. */
-const CODO = { saque: [155, 150], smash: [155, 148], reves1: [130, 105], cortado: [130, 105], dejadaR: [125, 105], globoR: [120, 100], drive: [125, 105], cortadoDrive: [115, 95], dejadaD: [115, 95], globoD: [115, 95], reves2: [118, 95], voleaD: [102, 88], voleaR: [102, 88] };
+/** Al pegar: codo mínimo (180 = recto, 173 = lo más estirado que llega la figura) en casi todos los golpes (95 %) y en el peor. */
+const CODO = { saque: [167, 160], smash: [162, 155], reves1: [130, 105], cortado: [130, 105], dejadaR: [125, 105], globoR: [120, 100], drive: [125, 105], cortadoDrive: [115, 95], dejadaD: [115, 95], globoD: [115, 95], reves2: [118, 95], voleaD: [102, 88], voleaR: [102, 88] };
 /** De cada golpe se perdona uno (o el 2 %) lejos de la raqueta: son pelotas a las que el jugador no alcanza a llegar. Al pegar, cuánto se puede desviar la cara de la pelota (el resto lo hacen los ojos), y cuánto puede quedar la raqueta de la pelota en centímetros. */
 const CARA = 40, RAQUETA = 4;
 /** Durante todo el golpe: [qué es, medida, límite en grados o centímetros, porcentaje de cuadros que se acepta fuera]. */
 const LIMITES = [
-  ['codo demasiado doblado', (A) => -Math.min(A.brazo.codo, A.libre.codo), -36, 0.05], ['brazo de la raqueta detrás de la espalda', (A) => A.brazo.atras, 62, 0.05], ['brazo libre detrás de la espalda', (A) => A.libre.atras, 62, 0.1],
+  ['codo demasiado doblado', (A) => -Math.min(A.brazo.codo, A.libre.codo), -36, 0.05], ['brazo de la raqueta detrás de la espalda', (A) => A.brazo.atras, 48, 0.05], ['brazo libre detrás de la espalda', (A) => A.libre.atras, 48, 0.1],
   ['muñeca quebrada', (A) => A.brazo.muneca, 55, 1], ['antebrazo retorcido', (A) => Math.abs(A.brazo.tuerce), 130, 3], ['antebrazo libre retorcido', (A) => Math.abs(A.libre.tuerce), 130, 0.2],
   ['cintura demasiado girada', (A) => Math.abs(A.tronco.gira), 74, 0.05], ['cuello demasiado girado', (A) => Math.abs(A.cuello.gira), 78, 0.05], ['cuello demasiado doblado', (A) => Math.abs(A.cuello.dobla), 50, 0.05], ['hombro salido', (A) => Math.max(A.brazo.corre, A.libre.corre), 10, 0.3]];
 /** La piel: cuántas veces su largo se estira (95 % de cada zona) o se achica, y porcentaje de cuadros que se acepta fuera. Más que esto se ve como un brazo deforme. */
 const PIEL = { hombro: [0.55, 5, 1], biceps: [0.75, 1.45, 1], codo: [0.43, 2.45, 1], antebrazo: [0.82, 1.65, 1] };
 /** Recién pegada la pelota (entre 0,05 y 0,1 segundos) el brazo sigue estirado: codo mínimo en la mitad de los golpes. */
 const SALE = { saque: 140, smash: 140, drive: 118, reves2: 112, cortado: 125 };
+/** Revés a dos manos, desde 0,12 segundos antes de pegar hasta 0,05 después: cuántos centímetros se puede separar la otra mano del mango, y porcentaje de cuadros que se acepta fuera. */
+const MANGO = [1.5, 5];
 const aca = import.meta.filename;
 
 if (isMainThread) {
@@ -31,6 +33,7 @@ if (isMainThread) {
     if (q(m, 0.5) > CARA) fallas.push(`${g}: la cara no mira la pelota (${Math.round(q(m, 0.5))}°, máximo ${CARA}°)`); const lejos = L.filter((e) => e.raq > RAQUETA).length; if (lejos > Math.max(1, 0.02 * L.length)) fallas.push(`${g}: la raqueta no toca la pelota en ${lejos} de ${L.length} golpes (${y.raq.toFixed(1)} cm) → ${y.en}`); }
   console.table(T); const U = {}; LIMITES.forEach(([n, , lim, pasa], i) => { const pc = (100 * F[i].n) / cuadros; U[n] = { limite: Math.abs(lim), peor: Math.round(Math.abs(F[i].peor)), 'fuera %': +pc.toFixed(3), 'se acepta %': pasa }; if (pc > pasa) fallas.push(`${n}: ${pc.toFixed(2)} % de los cuadros fuera del límite, se acepta ${pasa} % → ${F[i].en}`); }); console.table(U);
   for (const [g, min] of Object.entries(SALE)) { const L = (E['sale ' + g] ?? []).sort((a, b) => a - b), x = q(L, 0.5); if (L.length > 9 && x < min) fallas.push(`${g}: el brazo se encoge apenas pega (${Math.round(x)}°, mínimo ${min}°)`); }
+  { const L = E.mango ?? [], mal = L.filter((e) => e[0] > MANGO[0]), pc = (100 * mal.length) / (L.length || 1); console.log(`mano fuera del mango en el revés a dos manos: ${pc.toFixed(1)} % de los cuadros, se acepta ${MANGO[1]} %`); if (pc > MANGO[1]) fallas.push(`revés a dos manos: la otra mano suelta el mango en ${pc.toFixed(1)} % de los cuadros, se acepta ${MANGO[1]} % → ${mal.sort((a, b) => b[0] - a[0])[0][1]}`); }
   const V = {}; for (const [z, [corto, largo, pasa]] of Object.entries(PIEL)) { const L = E[z], mal = L.filter((e) => e[0] < corto || e[1] > largo), pc = (100 * mal.length) / L.length, lo = L.map((e) => e[0]).sort((a, b) => a - b), hi = L.map((e) => e[1]).sort((a, b) => a - b), x = mal.sort((a, b) => b[1] - a[1])[0]; V[z] = { 'más corta': +q(lo, 0.02).toFixed(2), mínimo: corto, 'más larga': +q(hi, 0.98).toFixed(2), máximo: largo, 'fuera %': +pc.toFixed(2), 'se acepta %': pasa }; if (pc > pasa) fallas.push(`la piel se deforma en ${z}: ${pc.toFixed(1)} % de los cuadros, se acepta ${pasa} % → ${x[2]}`); }
   console.table(V); if (!process.argv[3] && !alDia(src)) fallas.push('brazoDobla cambió en fisico.ts: copia el cambio en posar() de pruebas/piel.mjs y actualiza HUELLA');
   console.log(`${G.length} golpes, ${cuadros} cuadros, ${((Date.now() - t0) / 1000).toFixed(0)} s`); if (fallas.length) { console.error(`\nFALLA: ${fallas.length}\n- ${fallas.join('\n- ')}`); process.exit(1); } console.log('\nBien: ningún golpe se sale de lo que puede hacer una persona.');
@@ -44,6 +47,7 @@ if (isMainThread) {
         if (!O.golpe || !CODO[O.golpe] || O.t < -0.9 || O.t > 0.6) continue; const A = angulos(f, M.THREE), en = `${O.golpe} de ${[o.a, o.b][j]} en ${o.n} ${o.a} ${o.b} ${o.sup} ${o.semilla}, segundo ${p.t.toFixed(2)}`; n++;
         LIMITES.forEach(([, mide, lim], i) => { const x = mide(A); if (x > lim) F[i].n++; if (x > F[i].peor) { F[i].peor = x; F[i].en = en; } });
         if (SALE[O.golpe] && O.t >= 0.05 && O.t <= 0.1) (E['sale ' + O.golpe] ??= []).push(A.brazo.codo);
+        if (O.golpe === 'reves2' && O.t > -0.12 && O.t < 0.05) { const g = f.raqueta.grupo, e = new M.THREE.Vector3(0, 1, 0).applyQuaternion(g.quaternion), w = f.fin[f.a.zurdo ? 1 : 0].clone().sub(g.position); (E.mango ??= []).push([w.addScaledVector(e, -w.dot(e)).length() * 100, en]); }
         if (O.t > -0.6 && O.t < 0.4 && c++ % 9 === 0) { const e = estiron(ms[j], posar(M, f, ms[j], gs[j], cuerda)); for (const k in e) (E[k.slice(1)] ??= []).push([e[k][0], e[k][1], en]); }
         if (!S.some((s) => s.tipo === 'golpe' && s.quien === j)) continue; const q = O.punto ?? O.mira, d = { g: O.golpe, codo: A.brazo.codo, mira: mirada(f, M.THREE, q).ang, raq: 999, en }; if (!O.punto) { d.raq = 0; G.push(d); continue; } d.pt = new M.THREE.Vector3(q.x, q.y, q.z); d.raq = seg.set(r0, r1).closestPointToPoint(d.pt, true, v).distanceTo(d.pt) * 100; ant[j].e = d; } });
     parentPort.postMessage({ G, F, n, E });
