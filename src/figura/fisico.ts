@@ -84,13 +84,16 @@ const ARTICULA = `
 #ifdef COMUN
 varying vec3 vR; varying float vCa;
 #endif
-attribute vec2 zona, giro; attribute vec3 abre, abren; uniform vec2 uAbre, uAprieta, uSuelta; uniform vec4 uMueve, uG[20]; uniform vec3 uCo[4]; varying float vZo;
+attribute vec2 zona, giro; attribute vec3 abre, abren; uniform vec2 uAbre, uAprieta, uSuelta, uAlza; varying float vAx; uniform vec4 uMueve, uG[20]; uniform vec3 uCo[4]; varying float vZo;
 vec3 gira(vec4 q, vec3 v){ return v+2.*cross(q.xyz, cross(q.xyz, v)+q.w*v); }
 void dobla(vec4 q, float w, vec3 c, inout vec3 p, inout vec3 n){ float s = length(q.xyz); if (w < .002 || s < 1e-4) return; float a = atan(s, q.w)*w; q = vec4(q.xyz/s*sin(a), cos(a)); p = c+gira(q, p-c); n = gira(q, n); }
 void brazoDobla(inout vec3 p, inout vec3 n, float y, float lado, float w, float suelta){
   int k = lado > 0. ? 0 : 6; vec3 h = ${eje('homI')}, c = ${eje('codI')}, m = ${eje('manI')}; float u = smoothstep(.3, 1., w), ka = smoothstep(1.2, .955, y)*u;
   dobla(uG[k+5], ka, m, p, n); dobla(uG[k+4], smoothstep(.997, .917, y)*u, m, p, n); dobla(uG[k+3], ka, c, p, n); dobla(uG[k+2], smoothstep(1.2436, 1.1506, y)*u, c, p, n);
-  dobla(uG[k+1], smoothstep(1.47, 1.24, y)*suelta*u, h, p, n); dobla(vec4(uQ0.x, lado*uQ0.y, lado*uQ0.z, uQ0.w), w, h, p, n); dobla(uG[k], w, h, p, n); p += uCo[lado > 0. ? 0 : 1]*w; }
+  dobla(uG[k+1], smoothstep(1.47, 1.24, y)*suelta*u, h, p, n); vec4 q0 = vec4(uQ0.x, lado*uQ0.y, lado*uQ0.z, uQ0.w); vec3 pa = p, pf = p, nf = n; dobla(q0, w, h, p, n); dobla(uG[k], w, h, p, n);
+  float ax = smoothstep(h.y+.03, h.y-.04, y); vAx = ax*smoothstep(.2, .5, lado > 0. ? uAlza.x : uAlza.y);
+  if (w > .002 && w < .998) { dobla(q0, 1., h, pf, nf); dobla(uG[k], 1., h, pf, nf); p = mix(p, mix(pa, pf, w), .8*ax); } // axila: por la cuerda y no por el arco, que la infla
+  p += uCo[lado > 0. ? 0 : 1]*w; }
 void piernaDobla(inout vec3 p, inout vec3 n, float y, float lado, float w){
   int k = lado > 0. ? 12 : 15; bool zapato = zona.x > 3.5 && zona.x < 4.5; if (zapato) dobla(uG[lado > 0. ? 18 : 19], smoothstep(.074, .11, position.z), vec3(0., .018, .092), p, n); dobla(uG[k+2], zapato ? smoothstep(.2, .105, y) : smoothstep(.18, .09, y), ${eje('pieI')}, p, n); dobla(uG[k+1], smoothstep(.62, .44, y), ${eje('rodI')}, p, n); dobla(uG[k], w, ${eje('musI')}, p, n); p += uCo[lado > 0. ? 2 : 3]*w; }
 `;
@@ -98,7 +101,7 @@ const NORMAL_V = `
 #ifdef COMUN
 vR = position; vCa = zona.y;
 #endif
-vZo = zona.x; float zo = zona.x, lado = position.x < 0. ? -1. : 1., yb = position.y; bool enPierna = zo > 1.5 && zo < 4.5 || zo > 6.5; vec3 pB = position, nB = objectNormal;
+vZo = zona.x; vAx = 0.; float zo = zona.x, lado = position.x < 0. ? -1. : 1., yb = position.y; bool enPierna = zo > 1.5 && zo < 4.5 || zo > 6.5; vec3 pB = position, nB = objectNormal;
 { vec2 qa = zo > 5.5 || zo > .5 && zo < 1.5 ? uAprieta : uAbre; float cu = lado > 0. ? qa.x : qa.y; pB += abre*cu; nB += abren*cu;
   float su = zo > .5 && zo < 1.5 ? mix(smoothstep(1.36, .98, yb), uSuelta.x*smoothstep(1.42, 1.27, yb), giro.x) : zo > 1.5 && zo < 2.5 ? uSuelta.y*smoothstep(.88, .62, yb) : 0.;
   if (su > 0.) { vec3 mv = uMueve.xyz+uMueve.w*(1.-giro.x)*vec3(position.z+.01, 0., -position.x), nm = normal*giro.y; mv -= min(dot(mv, nm), 0.)*nm; pB += mv*su; } }
@@ -148,18 +151,21 @@ else cB *= uTono;
 #else
 else if (zo > 5) tela = tx.a < .75;
 #endif
+if (zo == 1 && vAx > .01 && uHay > .5) { // la sombra de la axila viene pintada en la foto: con el brazo arriba no va
+  const vec3 L3 = vec3(.3, .59, .11); vec3 cm = textureLod(map, vMapUv, 5.).rgb, r0 = uB0[0]/max(dot(uB0[0], L3), .02), r1 = uB1[0]/max(dot(uB1[0], L3), .02), rm = cm/max(dot(cm, L3), .02); float cual = step(distance(rm, r1), distance(rm, r0)*.8), lr = dot(mix(uB0[0], uB1[0], cual), L3), q = dot(tx.rgb, L3)/max(lr, .01);
+  float sa = vAx*smoothstep(1., .84, q)*smoothstep(.1, .25, q); float lc = dot(cB, L3); cB = mix(cB, mix(cB/max(lc, .01), (uOtro[0] > .5 ? cB/max(lc, .01) : mix(r0, r1, cual)), .7)*lc*(.86/max(q, .1)), sa); }
 if (tela) cB = calma(cB);
 diffuseColor.rgb = cB*(gl_FrontFacing ? 1. : zo == 4 ? .7 : .4);
 `;
 /** Giros de cada articulacion, separados en vaiven y torsion, para repartirlos sin que la malla se aplaste. */
-export type Giros = { uG: { value: THREE.Vector4[] }; uCo: { value: THREE.Vector3[] } };
+export type Giros = { uG: { value: THREE.Vector4[] }; uAlza: { value: THREE.Vector2 }; uCo: { value: THREE.Vector3[] } };
 const CENTRO = new THREE.Vector3(0.6, 0, 0.8), ABAJO = new THREE.Vector3(0, -1, 0), Q0 = new THREE.Quaternion().setFromUnitVectors(ABAJO, CENTRO), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion(), va = new THREE.Vector3(), vb = new THREE.Vector3();
 const corto = (q: THREE.Quaternion, o: THREE.Vector4) => { const s = q.w < 0 ? -1 : 1; o.set(q.x * s, q.y * s, q.z * s, q.w * s); };
 const torcer = (q: THREE.Quaternion, sw: THREE.Vector4, tw: THREE.Vector4) => { const l = Math.hypot(q.y, q.w); if (l > 1e-5) qa.set(0, q.y / l, 0, q.w / l); else qa.identity(); corto(qa, tw); corto(qb.copy(q).multiply(qa.invert()), sw); };
-export const nuevosGiros = (): Giros => ({ uG: { value: Array.from({ length: 20 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uCo: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) } });
-export function articular(h: Record<Hueso, THREE.Bone>, { uG: { value: g }, uCo: { value: o } }: Giros) {
+export const nuevosGiros = (): Giros => ({ uG: { value: Array.from({ length: 20 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uAlza: { value: new THREE.Vector2() }, uCo: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) } });
+export function articular(h: Record<Hueso, THREE.Bone>, { uG: { value: g }, uCo: { value: o }, uAlza: { value: al } }: Giros) {
   LADOS.forEach((l, e) => {
-    const k = e * 6, s = e ? -1 : 1, q = h[`hom${l}`].quaternion; va.set(CENTRO.x * s, CENTRO.y, CENTRO.z); vb.copy(ABAJO).applyQuaternion(q); qa.setFromUnitVectors(va, vb); corto(qa, g[k]); qb.set(Q0.x, Q0.y * s, Q0.z * s, Q0.w); qc.copy(qa).multiply(qb).invert().multiply(q); { const n = Math.hypot(qc.y, qc.w) || 1; qc.set(0, qc.y / n, 0, qc.w / n); } corto(qc, g[k + 1]);
+    const k = e * 6, s = e ? -1 : 1, q = h[`hom${l}`].quaternion; va.set(CENTRO.x * s, CENTRO.y, CENTRO.z); vb.copy(ABAJO).applyQuaternion(q); qa.setFromUnitVectors(va, vb); corto(qa, g[k]); al.setComponent(e, vb.y * 0.5 + 0.5); qb.set(Q0.x, Q0.y * s, Q0.z * s, Q0.w); qc.copy(qa).multiply(qb).invert().multiply(q); { const n = Math.hypot(qc.y, qc.w) || 1; qc.set(0, qc.y / n, 0, qc.w / n); } corto(qc, g[k + 1]);
     torcer(h[`cod${l}`].quaternion, g[k + 2], g[k + 3]); torcer(h[`man${l}`].quaternion, g[k + 4], g[k + 5]); (['mus', 'rod', 'pie'] as const).forEach((n, j) => corto(h[`${n}${l}`].quaternion, g[12 + e * 3 + j])); const punta = h[`pie${l}`].children.find((x) => (x as THREE.Bone).isBone); if (punta) corto(punta.quaternion, g[18 + e]);
     const [, hx, hy, hz] = REPOSO[`hom${l}`], [, px, py, pz] = REPOSO.pecho, [, mx, my, mz] = REPOSO[`mus${l}`], [, cx, cy, cz] = REPOSO.cadera; o[e].copy(h[`hom${l}`].position); o[e].x -= hx - px; o[e].y -= hy - py; o[e].z -= hz - pz; o[2 + e].copy(h[`mus${l}`].position); o[2 + e].x -= mx - cx; o[2 + e].y -= my - cy; o[2 + e].z -= mz - cz;
   });
@@ -170,7 +176,7 @@ export function materialFisico(id: string, a: Aspecto, abre: THREE.Vector2, muev
   const u = { uHay: hay, uAbre: { value: abre }, uMueve: { value: mueve }, uAprieta: { value: aprieta }, uSuelta: { value: new THREE.Vector2(a.sinMangas ? 0 : 0.5, a.pirata ? 0.21 : 0.6) }, uQ0: { value: new THREE.Vector4(Q0.x, Q0.y, Q0.z, Q0.w) }, ...giros, uPiel: { value: comun ? natural(a.piel) : col(a.piel) }, uMun: { value: LADOS.map((_, i) => col(toallas[i])) }, uOtro: { value: otro }, uB0: { value: B.map((b) => col(b[0])) }, uB1: { value: B.map((b) => col(b[1] ?? b[0])) }, uN0: { value: N.map((b) => col(b[0])) }, uN1: { value: N.map((b) => col(b[1] ?? b[0])) } }; if (comun) { const p = col(s.p); m.defines!.COMUN = ''; Object.assign(u, { uDis: { value: a.diseno ?? 0 }, uTono: { value: natural(a.piel).multiply(p.setRGB(1 / p.r, 1 / p.g, 1 / p.b)) } }); } m.userData.falta = () => !hay.value;
   m.onBeforeCompile = (x) => { Object.assign(x.uniforms, u); ponerCapsulas(x, cap);
     x.vertexShader = x.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uQ0;').replace('void main() {', ARTICULA + 'void main() {').replace('#include <skinnormal_vertex>', NORMAL_V).replace('#include <skinning_vertex>', '#ifdef USE_SKINNING\n  transformed = (matB*vec4(pB, 1.)).xyz;\n#endif');
-    x.fragmentShader = x.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vZo; uniform float uHay, uOtro[5]; uniform vec3 uPiel, uMun[2], uB0[5], uB1[5], uN0[5], uN1[5]; float hT(vec2 p){ p = fract(p*.3183099+.1)*17.; return fract(p.x*p.y*(p.x+p.y)); }' + CALMA).replace('#include <uv_pars_fragment>', '#include <uv_pars_fragment>' + DIBUJO).replace('#include <map_fragment>', '').replace('#include <color_fragment>', COLOR).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = !tela ? .62 : zo == 4 ? .55 : zo == 3 || zo == 5 ? .95 : .9;')
+    x.fragmentShader = x.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vZo, vAx; uniform float uHay, uOtro[5]; uniform vec3 uPiel, uMun[2], uB0[5], uB1[5], uN0[5], uN1[5]; float hT(vec2 p){ p = fract(p*.3183099+.1)*17.; return fract(p.x*p.y*(p.x+p.y)); }' + CALMA).replace('#include <uv_pars_fragment>', '#include <uv_pars_fragment>' + DIBUJO).replace('#include <map_fragment>', '').replace('#include <color_fragment>', COLOR).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = !tela ? .62 : zo == 4 ? .55 : zo == 3 || zo == 5 ? .95 : .9;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nif (!tela) { material.specularColorBlended *= .6; material.specularF90 = .35; } else if (zo != 4) { material.specularColorBlended *= .5; material.specularF90 = .3; }').replace('#include <aomap_fragment>', '#include <aomap_fragment>\nif (!tela) {\n' + TIBIO + '}\n').replace('#include <opaque_fragment>', BORDE.replace('FUERZA', '(tela ? .3 : .08)') + '#include <opaque_fragment>'); };
   m.customProgramCacheKey = () => 'fisico'; return m;
 }
