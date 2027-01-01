@@ -194,7 +194,7 @@ vec2 tapado(vec3 p, vec3 n, vec3 l){ float sol = 1., cie = 1.;
     float h = clamp(dot(w, ab)/L2, 0., 1.); vec3 d = ab*h-w; float q = max(length(d), 1e-3);
     cie *= 1.-.62*max(0., dot(n, d/q))*clamp(r*r*2.1/(q*q), 0., 1.);
     float b = dot(ab, l), den = max(L2-b*b, 1e-5), s = clamp((dot(w, ab)-dot(w, l)*b)/den, 0., 1.), t = dot(ab*s-w, l), o = length(ab*s-w-l*t);
-    sol *= 1.-smoothstep(r*1.12+t*.035, r*.72-t*.02, o)*smoothstep(r*.75+.01, r*1.1+.05, t); }
+    sol *= 1.-.85*smoothstep(r*1.15+t*.16, r*.6-t*.12, o)*smoothstep(r*.75+.01, r*1.1+.05, t); }
   return vec2(sol, cie); }
 `;
 export const SOMBRA_F = `
