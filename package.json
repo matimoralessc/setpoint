@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "start": "node servidor.mjs",
     "anatomia": "node --no-warnings pruebas/anatomia.mjs",
+    "salas": "node --experimental-websocket --no-warnings pruebas/salas.mjs",
     "craneo": "node --no-warnings pruebas/craneo.mjs",
     "celular": "npm run build && node servidor.mjs",
     "app": "tsc --noEmit && vite build --outDir app/ios/juego --emptyOutDir",

@@ -13,11 +13,12 @@ export class Reloj {
 }
 
 export class Orden {
-  private tanda = ''; private n = 0; private sigue = 0; private de = ''; private espera = new Map<number, object>();
+  private tanda = ''; private n = 0; private sigue = 0; private de = ''; private espera = new Map<number, object>(); private usadas = new Set<string>();
   empezar(tanda: string) { this.tanda = tanda; this.n = 0; }
   sale(m: object) { return JSON.stringify({ e: this.tanda, i: this.n++, m }); }
   entra(x: { e: string; i: number; m: object }): object[] {
-    if (x.i === 0 && x.e !== this.de) { this.de = x.e; this.sigue = 0; this.espera.clear(); }
+    // Cada conexión numera de nuevo sus mensajes. Pueden llegar desordenados o atrasados: los de una tanda vieja no sirven, y los de una nueva esperan al primero.
+    if (x.e !== this.de && !this.usadas.has(x.e)) { this.usadas.add(x.e); this.de = x.e; this.sigue = 0; this.espera.clear(); }
     if (x.e !== this.de || x.i < this.sigue) return []; this.espera.set(x.i, x.m);
     const r: object[] = []; for (let m; (m = this.espera.get(this.sigue)); this.sigue++) { this.espera.delete(this.sigue); r.push(m); } return r;
   }
