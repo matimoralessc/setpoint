@@ -1,8 +1,9 @@
+import { comparte, SERVIDOR } from '../nativo';
 import { ICONO, type Icono } from './iconos';
 
 export interface EstadoLinea { codigo?: string; invita?: string; entrando?: boolean; problema?: string }
 interface Con { volver(): void; crear(): void; entrar(c: string): void; quien(): void }
-const direccion = (c: string) => `${location.origin}/?sala=${c}`;
+const direccion = (c: string) => `${SERVIDOR}/?sala=${c}`;
 export const limpia = (c: string) => c.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 
 export function pintarLinea(m: HTMLElement, e: EstadoLinea, nombre: string, fichas: string, con: Con) {
@@ -15,7 +16,7 @@ export function pintarLinea(m: HTMLElement, e: EstadoLinea, nombre: string, fich
   q('#dvol')!.onclick = con.volver; if (q('#lqui')) q('#lqui')!.onclick = con.quien; if (q('#lcre')) q('#lcre')!.onclick = con.crear; if (q('#lent')) q('#lent')!.onclick = () => con.entrar(e.invita!);
   const f = q<HTMLFormElement>('form'), i = q<HTMLInputElement>('#lcod'); if (f && i) { i.oninput = () => { i.value = limpia(i.value); }; f.onsubmit = (x) => { x.preventDefault(); if (i.value.length === 4) { i.blur(); con.entrar(i.value); } else i.focus(); }; }
   const b = q('#lenv'); if (b) b.onclick = async () => {
-    const url = direccion(e.codigo!), t = b.querySelector('strong')!; if (navigator.share) { try { await navigator.share({ title: 'SetPoint', text: 'Juega un partido de tenis conmigo.', url }); return; } catch (x) { if ((x as Error).name === 'AbortError') return; } }
+    const url = direccion(e.codigo!), t = b.querySelector('strong')!; if (await comparte({ texto: 'Juega un partido de tenis conmigo.', url })) return;
     try { await navigator.clipboard.writeText(url); t.textContent = 'Link copiado'; } catch { t.textContent = `Código ${e.codigo}`; }
   };
 }
