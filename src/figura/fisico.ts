@@ -36,9 +36,23 @@ export function nucaDe(n: number) {
 }
 
 const HX = REPOSO.homI[1], HZ = REPOSO.homI[3], ih = (h: Hueso) => HUESOS.indexOf(h), LADOS = ['I', 'D'] as const, TOALLA = [[-1, 0], [-0.92, 0.8], [-0.5, 1], [0.5, 1], [0.92, 0.8], [1, 0]], VUELTA = 28;
+/** Cuanto sigue al brazo cada punto del hombro: se reparte de a poco por la piel, para que al subir el brazo no salgan puntas ni se corten los musculos. */
+const REPARTE = 16;
+function repartir(w: Float32Array, zo: Int32Array, idx: number[], de: number[], n: number, q: ArrayLike<number>) {
+  let manga = 0; for (let i = 0; i < n; i++) if ((zo[i] & 15) === 1 && w[i] > 200) manga++;
+  if (manga > 20) return; // con manga el hombro va tapado y la tela ya sigue al brazo; repartir la separa de la piel en el borde
+  const va = (i: number) => i < n && ((zo[i] & 15) === 1 || (zo[i] & 15) === 6), ar: number[] = [], s = new Float32Array(n), k = new Float32Array(n);
+  for (let t = 0; t < idx.length; t += 3) { const q = [de[idx[t]], de[idx[t + 1]], de[idx[t + 2]]]; for (let e = 0; e < 3; e++) if (va(q[e]) && va(q[(e + 1) % 3])) ar.push(q[e], q[(e + 1) % 3]); }
+  const borde = new Map<number, number>(), une: number[] = []; for (let e = 0; e < ar.length; e += 2) { const c = Math.min(ar[e], ar[e + 1]) * n + Math.max(ar[e], ar[e + 1]); borde.set(c, (borde.get(c) ?? 0) + 1); }
+  const orilla = new Set<number>(); for (const [c, k] of borde) if (k === 1) for (const i of [Math.floor(c / n), c % n]) if ((zo[i] & 15) === 6 && q[n + i] > 12400) orilla.add(i); // donde la piel se mete en la polera: sigue a la tela mas cercana
+  for (const i of orilla) { let m = 9e9, j = -1; for (let t = 0; t < n; t++) if ((zo[t] & 15) === 1 && q[t] * q[i] > 0) { const d = (q[t] - q[i]) ** 2 + (q[n + t] - q[n + i]) ** 2 + (q[2 * n + t] - q[2 * n + i]) ** 2; if (d < m) { m = d; j = t; } } if (m < 400 ** 2) { une.push(i, j); ar.push(i, j); } }
+  for (let v = 0; v < REPARTE; v++) { s.fill(0); k.fill(0); for (let e = 0; e < ar.length; e += 2) { const a = ar[e], b = ar[e + 1]; s[a] += w[b]; s[b] += w[a]; k[a]++; k[b]++; } for (let i = 0; i < n; i++) if (k[i]) w[i] += (s[i] / k[i] - w[i]) * 0.5; for (let e = 0; e < une.length; e += 2) w[une[e]] = w[une[e + 1]]; }
+  for (let i = 0; i < n; i++) if (k[i]) w[i] = w[i] < 3 ? 0 : w[i] > 252 ? 255 : w[i];
+}
 /** Malla del cuerpo en reposo: puntos propios de cada jugador, manos del modelo y pesos por formula. */
 export function armarFisico(id: string, d: Manos, flexion: (a: number, y: number, f: number) => number, toallas: number[] = [], gordo = 0) {
-  const f = M!.j[id].f, { n, m, v: v0 } = M!.f[f], N0 = n + m, nt = TOALLA.length * VUELTA, N = N0 + nt * toallas.length, v = v0 + nt * toallas.length, q = puntos(id), zo = tira(f + 'z'), wi = tira(f + 'w'), ma = tira(f + 'm'), de = Array.from(tira(f + 'v')), uv = tira(f + 'u', v0), ca = tira(f + 'c'), idx = Array.from(tira(f + 'i'));
+  const f = M!.j[id].f, { n, m, v: v0 } = M!.f[f], N0 = n + m, nt = TOALLA.length * VUELTA, N = N0 + nt * toallas.length, v = v0 + nt * toallas.length, q = puntos(id), zo = tira(f + 'z'), wi = Float32Array.from(tira(f + 'w')), ma = tira(f + 'm'), de = Array.from(tira(f + 'v')), uv = tira(f + 'u', v0), ca = tira(f + 'c'), idx = Array.from(tira(f + 'i'));
+  repartir(wi, zo, idx, de, n, q);
   const P = new Float32Array(N * 3), Nn = new Float32Array(N * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   if (gordo) for (let i = 0; i < n; i++) { // mas o menos cuerpo: el tronco y las piernas crecen desde el eje, cada brazo desde el suyo
     const x = q[i], y = q[n + i] / 1e4, z = q[2 * n + i], w = wi[i] / 255, s = Math.sign(x), g = gordo * S(1.53, 1.47, y) * (0.3 + 0.7 * S(0.4, 0.8, y)) * S(0.1, 0.16, y), h = gordo * 0.5 * S(0.98, 1.12, y), m = (a: number, b: number) => Math.round(a + (b - a) * w); q[i] = m(x * (1 + g / 0.15), x + (x - s * HX * 1e4) * (h / 0.045) + s * h * 1e4); q[2 * n + i] = m(z + z * (g / 0.12), z + (z - HZ * 1e4) * (h / 0.05)); }
@@ -92,7 +106,7 @@ void brazoDobla(inout vec3 p, inout vec3 n, float y, float lado, float w, float 
   dobla(uG[k+5], ka, m, p, n); dobla(uG[k+4], smoothstep(.997, .917, y)*u, m, p, n); dobla(uG[k+3], ka, c, p, n); dobla(uG[k+2], smoothstep(1.2436, 1.1506, y)*u, c, p, n);
   dobla(uG[k+1], smoothstep(1.47, 1.24, y)*suelta*u, h, p, n); vec4 q0 = vec4(uQ0.x, lado*uQ0.y, lado*uQ0.z, uQ0.w); vec3 pa = p, pf = p, nf = n; dobla(q0, w, h, p, n); dobla(uG[k], w, h, p, n);
   float ax = smoothstep(h.y+.03, h.y-.04, y); vAx = ax*smoothstep(.2, .5, lado > 0. ? uAlza.x : uAlza.y);
-  if (w > .002 && w < .998) { dobla(q0, 1., h, pf, nf); dobla(uG[k], 1., h, pf, nf); p = mix(p, mix(pa, pf, w), .8*ax); } // axila: por la cuerda y no por el arco, que la infla
+  if (w > .002 && w < .998) { dobla(q0, 1., h, pf, nf); dobla(uG[k], 1., h, pf, nf); p = mix(p, mix(pa, pf, w), .5*ax*smoothstep(h.x*lado+.015, h.x*lado-.05, abs(position.x))); } // axila: a medio camino entre el arco, que la infla, y la cuerda, que la adelgaza; por fuera manda el arco, para que el hombro siga redondo
   p += uCo[lado > 0. ? 0 : 1]*w; }
 void piernaDobla(inout vec3 p, inout vec3 n, float y, float lado, float w){
   int k = lado > 0. ? 12 : 15; bool zapato = zona.x > 3.5 && zona.x < 4.5; if (zapato) dobla(uG[lado > 0. ? 18 : 19], smoothstep(.074, .11, position.z), vec3(0., .018, .092), p, n); dobla(uG[k+2], zapato ? smoothstep(.2, .105, y) : smoothstep(.18, .09, y), ${eje('pieI')}, p, n); dobla(uG[k+1], smoothstep(.62, .44, y), ${eje('rodI')}, p, n); dobla(uG[k], w, ${eje('musI')}, p, n); p += uCo[lado > 0. ? 2 : 3]*w; }
@@ -152,8 +166,9 @@ else cB *= uTono;
 else if (zo > 5) tela = tx.a < .75;
 #endif
 if (zo == 1 && vAx > .01 && uHay > .5) { // la sombra de la axila viene pintada en la foto: con el brazo arriba no va
-  const vec3 L3 = vec3(.3, .59, .11); vec3 cm = textureLod(map, vMapUv, 5.).rgb, r0 = uB0[0]/max(dot(uB0[0], L3), .02), r1 = uB1[0]/max(dot(uB1[0], L3), .02), rm = cm/max(dot(cm, L3), .02); float cual = step(distance(rm, r1), distance(rm, r0)*.8), lr = dot(mix(uB0[0], uB1[0], cual), L3), q = dot(tx.rgb, L3)/max(lr, .01);
-  float sa = vAx*smoothstep(1., .84, q)*smoothstep(.1, .25, q); float lc = dot(cB, L3); cB = mix(cB, mix(cB/max(lc, .01), (uOtro[0] > .5 ? cB/max(lc, .01) : mix(r0, r1, cual)), .7)*lc*(.86/max(q, .1)), sa); }
+  const vec3 L3 = vec3(.3, .59, .11); float l0 = max(dot(uB0[0], L3), .02), qm = dot(textureLod(map, vMapUv, 5.).rgb, L3)/l0, q = dot(tx.rgb, L3)/l0, lc = dot(cB, L3), liso = smoothstep(.3, .12, distance(uB0[0], uB1[0])/max(length(uB0[0]), .1));
+  vec3 uno = mix(cB/max(lc, .01), uOtro[0] > .5 ? cB/max(lc, .01) : uB0[0]/l0, .7)*lc*(.86/max(q, .004)), dos = cB*clamp(.62/max(qm, .01), 1., 1.9); // de un color: se borra; de dos: solo se aclara parejo, para no correr el dibujo
+  cB = mix(cB, mix(dos, mix(cB, uno, smoothstep(1., .84, q)*smoothstep(.06, .2, max(q, qm))), liso), vAx); }
 if (tela) cB = calma(cB);
 diffuseColor.rgb = cB*(gl_FrontFacing ? 1. : zo == 4 ? .7 : .4);
 `;

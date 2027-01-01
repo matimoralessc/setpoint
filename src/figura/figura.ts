@@ -468,7 +468,6 @@ export class Figura {
     (this.dirM[l] ??= new V3()).copy(hd); if (toma > 0) this.palma[l] = giroM; else delete this.palma[l];
     const fin = bD.addScaledVector(hd, LARGO.puno).add(bP);
     const plano = bG.copy(f).addScaledVector(u, -f.dot(u)); if (plano.lengthSq() < 1e-4) plano.copy(polo).negate();
-    { const g = this.torsion[l]; if (toma > 0 && g !== undefined) plano.applyAxisAngle(rA.copy(u).negate(), g * 0.5 * toma * suave(0.9, 0.98, n / max)); } // con el brazo estirado, parte del giro sale del hombro
     this.rodar(`hom${l}`, u, plano);
     const plano2 = bG.copy(u).addScaledVector(f, -u.dot(f)).negate(); if (plano2.lengthSq() < 1e-4) plano2.copy(polo).negate();
     const e = rA.copy(f).negate(); plano2.addScaledVector(e, -plano2.dot(e)).normalize();
@@ -693,10 +692,10 @@ function faltara(o: Orden, X: number, Z: number, T: number) {
   return restoF.set(x, z);
 }
 /** Codo plegado al máximo (unos 40 grados) y cuánto puede irse el brazo para atrás del pecho (seno del ángulo). */
-const PLEGADO = 0.19, ATRAS_MAX = 0.78, AFLOJA = 34, ATRAS = 2.1, MUNECA = 1.0, DIAG = 0.38, PALMA = 0.0306, vG = new V3();
+const PLEGADO = 0.19, ATRAS_MAX = 0.78, AFLOJA = 34, ATRAS = 2.1, MUNECA = 0.72, DIAG = 0.38, PALMA = 0.0306, vG = new V3();
 const balanceo = (t: number) => 0.04 * (1 - suave(-1.7, -1.25, t)) - 0.06 * suave(-1.7, -1.25, t) * (1 - suave(-1.15, -0.45, t)) + 0.09 * suave(-1.15, -0.4, t) * (1 - suave(-0.4, -0.08, t)) + 0.17 * suave(0.0, 0.26, t) * (1 - suave(0.45, 0.95, t));
 function girarManos(p: Float64Array, g: number, v: number) { const c = Math.cos(g * RAD), n = Math.sin(g * RAD) * v; for (const i of [5, 8, 11, 14]) { const x = p[i], z = p[i + 2]; p[i] = x * c + z * n; p[i + 2] = z * c - x * n; } }
-const AGARRE: Record<NombreGolpe, number> = { drive: -1.05, reves2: 0.8, reves1: 0.26, cortado: 1, cortadoDrive: -1.1, voleaD: -0.5, voleaR: 0.9, smash: 1.1, saque: -1.6, dejadaR: 1, dejadaD: -1.1, globoR: 1, globoD: -1.2, willy: -0.85 }, AGARRE_DOS = -1.05, CEDE = 0.85;
+const AGARRE: Record<NombreGolpe, number> = { drive: -1.05, reves2: 0.8, reves1: 0.26, cortado: 1, cortadoDrive: -1.1, voleaD: -0.5, voleaR: 0.9, smash: 1.1, saque: -1.4, dejadaR: 1, dejadaD: -1.1, globoR: 1, globoD: -1.2, willy: -0.85 }, AGARRE_DOS = -1.05, CEDE = 0.85;
 const tramo = (a: Hueso, b: Hueso) => bT.set((REPOSO[b][1]) - (REPOSO[a][1]), REPOSO[b][2] - REPOSO[a][2], REPOSO[b][3] - REPOSO[a][3]);
 const PISA_G = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), PISA_M = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 u; void main(){ u = uv-.5; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: 'varying vec2 u; void main(){ float d = max(0., 1.-length(u)*2.); gl_FragColor = vec4(0., 0., 0., .5*d*d*(3.-2.*d)); }' });
 const EJE_Y = new V3(0, 1, 0), qP = new Q4();
