@@ -398,7 +398,7 @@ export class Figura {
     const topeP = o.golpe === 'saque' || o.golpe === 'smash' || o.golpe === 'willy' || o.animo || o.gesto || ge ? 9 : 0.1 + 0.5 * suave(1.3, 3.6, rap);
     this.topePie = topeP > 1 ? 9 : this.topePie > 1 ? 0.6 : this.topePie + (topeP - this.topePie) * (1 - Math.exp(-16 * dt));
     for (let i = 0; i < 2; i++) { const atras = (cad > 0) === (i === ladoR); this.pivote[i] += (cadG * (atras ? 0.8 : 0.55) - this.pivote[i]) * (1 - Math.exp(-20 * dt)); }
-    const suelta = o.golpe === 'drive' || o.golpe === 'reves2' ? suave(-0.12, 0.12, o.t) * (1 - suave(0.3, 0.55, o.t)) : 0;
+    const suelta = o.golpe === 'drive' || o.golpe === 'reves2' ? suave(-0.12, 0.12, o.t) * (1 - suave(0.3, 0.55, o.t)) : o.golpe === 'reves1' ? 1.35 * suave(-0.06, 0.16, o.t) * (1 - suave(0.46, 0.68, o.t)) : 0;
     if (o.golpe && suelta > 0) this.talonPie = (o.golpe === 'drive') === (ladoR === 1) ? 1 : 0;
     this.talon += (suelta * 0.6 - this.talon) * (1 - Math.exp(-16 * dt)); this.cadG = Math.atan2(vz.set(0, 0, 1).applyQuaternion(W.cadera).x, vz.z);
     { const t = o.golpe === 'saque' ? o.t : 9; this.empuja = 0.62 * suave(-0.17, -0.09, t) * suave(0.2, 0.08, t); this.sube[1 - ladoR] = 0.135 * suave(-0.1, 0.0, t) * suave(0.21, 0.07, t); this.sube[ladoR] = (0.16 * suave(-0.11, 0.0, t) + 0.24 * suave(0.03, 0.24, t)) * suave(0.62, 0.3, t);
@@ -407,7 +407,7 @@ export class Figura {
     this.velW.set(o.vx, o.vz);
     raiz.updateMatrixWorld(true); this.plantar(rap, de, vuelo, dt); this.doblar('I', 0); this.doblar('D', 1);
 
-    const fija = o.golpe && o.punto ? (tt < 0 ? suave(-0.17, -0.05, tt) : suave(0.1, 0.03, tt)) : 0, M0 = o.mira, P0 = o.punto ?? M0;
+    const fija = o.golpe && o.punto ? (tt < 0 ? suave(-0.17, -0.05, tt) : o.golpe === 'reves1' ? suave(0.36, 0.14, tt) : suave(0.1, 0.03, tt)) : 0, M0 = o.mira, P0 = o.punto ?? M0;
     const ojo = aLocal(M0.x + (P0.x - M0.x) * fija, M0.z + (P0.z - M0.z) * fija, tmpA, M0.y + (P0.y - M0.y) * fija).sub(baja('cabeza', 'cuello').setY(cadMeta + 0.76)), lh = Math.hypot(ojo.x, ojo.z);
     const lejosY = giroCorto(Math.atan2(ojo.x, ojo.z + (o.golpe ? 0 : Math.max(0, 0.9 - lh))) - homG), atras = o.golpe ? 1 : 1 - suave(2.1, 2.9, Math.abs(lejosY)), gira = clamp(lejosY, -1.25, 1.25) * atras;
     this.acompana += ((o.golpe ? 0 : clamp(gira - Math.sign(gira) * Math.min(0.55, Math.abs(gira)), -0.4, 0.4)) - this.acompana) * (1 - Math.exp(-(o.golpe ? 9 : 4) * dt));
@@ -699,7 +699,7 @@ const PLEGADO = 0.19, ATRAS_MAX = 0.78, ATRAS_ALTO = 0.4, AFLOJA = 34, ATRAS = 2
 const balanceo = (t: number) => 0.04 * (1 - suave(-1.7, -1.25, t)) - 0.06 * suave(-1.7, -1.25, t) * (1 - suave(-1.15, -0.45, t)) + 0.09 * suave(-1.15, -0.4, t) * (1 - suave(-0.4, -0.08, t)) + 0.17 * suave(0.0, 0.26, t) * (1 - suave(0.45, 0.95, t));
 function girarManos(p: Float64Array, g: number, v: number) { const c = Math.cos(g * RAD), n = Math.sin(g * RAD) * v; for (const i of [5, 8, 11, 14]) { const x = p[i], z = p[i + 2]; p[i] = x * c + z * n; p[i + 2] = z * c - x * n; } }
 /** Salida del golpe: [codo mínimo al pegar, codo mínimo al final, desde y hasta qué segundo se suelta]. */
-const SALE: Partial<Record<NombreGolpe, [number, number, number, number]>> = { saque: [160, 95, 0.04, 0.4], drive: [158, 70, 0.03, 0.27], reves2: [152, 65, 0.03, 0.27], reves1: [165, 92, 0.26, 0.72], voleaD: [150, 85, 0.05, 0.35], voleaR: [150, 85, 0.1, 0.45], cortadoDrive: [148, 120, 0.1, 0.5] };
+const SALE: Partial<Record<NombreGolpe, [number, number, number, number]>> = { saque: [160, 95, 0.04, 0.4], drive: [158, 70, 0.03, 0.27], reves2: [152, 65, 0.03, 0.27], reves1: [168, 92, 0.34, 0.76], voleaD: [150, 85, 0.05, 0.35], voleaR: [150, 85, 0.1, 0.45], cortadoDrive: [148, 120, 0.1, 0.5] };
 const AGARRE: Record<NombreGolpe, number> = { drive: -1.05, reves2: 0.8, reves1: 0.26, cortado: 1, cortadoDrive: -1.1, voleaD: -0.5, voleaR: 0.9, smash: 1.1, saque: -1.4, dejadaR: 1, dejadaD: -1.1, globoR: 1, globoD: -1.2, willy: -0.85 }, AGARRE_DOS = -1.05, CEDE = 0.85;
 const tramo = (a: Hueso, b: Hueso) => bT.set((REPOSO[b][1]) - (REPOSO[a][1]), REPOSO[b][2] - REPOSO[a][2], REPOSO[b][3] - REPOSO[a][3]);
 const PISA_G = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), PISA_M = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 u; void main(){ u = uv-.5; gl_Position = projectionMatrix*modelViewMatrix*vec4(position, 1.); }', fragmentShader: 'varying vec2 u; void main(){ float d = max(0., 1.-length(u)*2.); gl_FragColor = vec4(0., 0., 0., .5*d*d*(3.-2.*d)); }' });
