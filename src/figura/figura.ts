@@ -364,6 +364,7 @@ export class Figura {
     this.techo += ((o.golpe === 'saque' || o.golpe === 'smash' || (o.lazo && o.golpe && o.t > 0) ? 9 : -0.03) - this.techo) * (1 - Math.exp(-(o.golpe === 'saque' || o.golpe === 'smash' ? 30 : 12) * dt)); if (!this.iniciada && !o.golpe) this.techo = -0.03;
     this.armaS = o.golpe === 'saque' ? 0.9 * suave(-0.95, -0.72, o.t) * suave(-0.08, -0.2, o.t) : 0;
     this.giroMax = o.golpe === 'saque' || o.golpe === 'smash' ? 40 : 16;
+    if (this.iniciada && pose[17] > 0.5) { const d = tmpK.copy(mano).addScaledVector(eje, this.altoAgarre).sub(pos[`hom${O}`]), n = d.length(), x = n - (LARGO.brazo + LARGO.antebrazo) * 0.99 - LARGO.puno * 0.86; if (x > 0) mano.addScaledVector(d, (-Math.min(x, 0.2) / n) * suave(0.5, 0.9, pose[17]) * suave(0, 0.05, Math.abs(o.golpe ? o.t : 1))); } // a dos manos la raqueta no se aleja más de lo que alcanza la otra
     this.segundo = undefined; if (this.iniciada) this.nuca.set(0, 0.13, 0.02).applyQuaternion(W.cabeza).add(this.P.cabeza); else this.nuca.set(0, 9, 0);
     const manoR = this.brazo(R, mano, -s, eje, 1, cara, this.agarre * s);
     this.raqueta.grupo.position.copy(manoR);
@@ -439,7 +440,7 @@ export class Figura {
   private brazo(l: 'I' | 'D', meta: THREE.Vector3, sx: number, eje: THREE.Vector3, toma: number, cara: THREE.Vector3, agarre: number) {
     const hom = this.P[`hom${l}`], a = LARGO.brazo, b = LARGO.antebrazo;
     const r = REPOSO[`hom${l}`], p = REPOSO.pecho; this.c.h[`hom${l}`].position.set(r[1] - p[1], r[2] - p[2], r[3] - p[3]).add(rA.copy(this.corrido[l]).applyQuaternion(qa.copy(this.W.pecho).invert()));
-    const d = bA.copy(meta).sub(hom), sube = suave(-0.1, 0.35, meta.y - hom.y), max = (a + b) * 0.992; let n = 1;
+    const d = bA.copy(meta).sub(hom), sube = suave(-0.1, 0.35, meta.y - hom.y), max = (a + b) * (l === this.segundo && toma > 0.5 ? 0.998 : toma > 0.98 ? 0.998 - 0.006 * this.libreImp : 0.992); let n = 1; // al pegar el brazo llega casi recto (173 grados)
     const polo0 = bB.set(sx * (0.45 + sube * 1.1), -1 + sube * 0.7, -0.45 + sube * 0.1).applyQuaternion(qa.copy(this.W.pecho).slerp(qb.identity(), 0.3)), polo = bJ;
     { const j = (l === 'D') === this.s > 0 ? 0 : 3, un = this.un, m = Math.hypot(un[j], un[j + 1], un[j + 2]), c = this.unW * suave(0.025, 0.09, m); if (c > 0.01) { rC.set(0, 0, 1).applyQuaternion(this.W.pecho); polo0.normalize().lerp(rA.set((-un[j] * this.s) / m, un[j + 1] / m, un[j + 2] / m).applyAxisAngle(Y, Math.atan2(rC.x, rC.z)), c); } }
     if (this.armaS > 0.01 && (l === 'D') === this.s > 0) polo0.normalize().lerp(rA.set(sx, 0.05, -0.45).normalize().applyQuaternion(this.W.pecho), this.armaS);
@@ -449,12 +450,12 @@ export class Figura {
     const u = bE, f = bF, hd = bK.copy(this.dirM[l] ?? d).normalize(), codo = bC; bP.set(0, 0, 0);
     for (let v = 0; v < 8; v++) {
       d.copy(meta).addScaledVector(hd, -LARGO.puno).sub(bP).sub(hom); n = d.length();
-      if (v === 1 && n > max) { hom.addScaledVector(d, Math.min(0.07 - 0.035 * ((l === 'D') === this.s > 0 ? this.libreImp : 1), n - max) / n); this.c.h[`hom${l}`].position.copy(rA.copy(hom).sub(this.P.pecho).applyQuaternion(qa.copy(this.W.pecho).invert())); d.copy(meta).addScaledVector(hd, -LARGO.puno).sub(bP).sub(hom); n = d.length(); }
+      if (v === 1 && n > max) { hom.addScaledVector(d, Math.min(l === this.segundo && toma > 0.5 ? 0.06 : 0.07 - 0.035 * ((l === 'D') === this.s > 0 ? this.libreImp : 1), n - max) / n); this.c.h[`hom${l}`].position.copy(rA.copy(hom).sub(this.P.pecho).applyQuaternion(qa.copy(this.W.pecho).invert())); d.copy(meta).addScaledVector(hd, -LARGO.puno).sub(bP).sub(hom); n = d.length(); }
       n = clamp(n, PLEGADO, max); d.normalize();
       polo.copy(polo0).addScaledVector(d, -polo0.dot(d)).normalize(); if (this.frentes[`polo${l}`] && v < 7) { rA.copy(this.frentes[`polo${l}`]); rA.addScaledVector(d, -rA.dot(d)); if (rA.lengthSq() > 1e-4) polo.copy(rA.normalize()); } else { const techo = (this.armaS > 0 && (l === 'D') === this.s > 0 ? Math.min(this.techo, 0.45 - 0.5 * this.armaS) : this.techo) + 0.35 * Math.max(0, meta.y - hom.y); this.bajarCodo(l, d, n, polo, techo, sx); polo.copy(this.limitar(`polo${l}`, d, polo, Math.min(48, 14 + 26 * suave(0.93, 0.99, n / max) + 40 * apuro))); this.codoLibre(l, d, n, polo, sx, techo); }
       const x = clamp((a * a - b * b + n * n) / (2 * n), -a, a), y = Math.sqrt(Math.max(0, a * a - x * x));
       codo.copy(hom).addScaledVector(d, x).addScaledVector(polo, y); bD.copy(hom).addScaledVector(d, n);
-      u.copy(codo).sub(hom).normalize(); f.copy(bD).sub(codo).normalize(); if (v === 7) break; { const w = toma > 0.98 ? this.libreImp : 1 - toma, q = v && w > 0 ? -u.dot(rC.set(0, 0, 1).applyQuaternion(this.W.pecho)) - ATRAS_MAX : 0; if (q > 0) meta.addScaledVector(rC, q * a * 1.3 * w); }
+      u.copy(codo).sub(hom).normalize(); f.copy(bD).sub(codo).normalize(); if (v === 7) break; { const w = toma > 0.98 ? this.libreImp : 1 - toma, q = v && w > 0 ? -u.dot(rC.set(0, 0, 1).applyQuaternion(this.W.pecho)) - (ATRAS_ALTO + (ATRAS_MAX - ATRAS_ALTO) * suave(-0.6, -0.95, u.dot(vG.set(0, 1, 0).applyQuaternion(this.W.pecho)))) : 0; if (q > 0) meta.addScaledVector(rC, q * a * 1.3 * w); }
       const antes = bO.copy(hd); hd.copy(f);
       if (toma > 0) {
         const p1 = f.dot(e1), p2 = f.dot(e2), sen = Math.hypot(p1, p2), ang = Math.atan2(p2, p1), g0 = this.palma[l], corto = giroCorto(ang - agarre), sigue = g0 === undefined ? corto : giroCorto(g0 - agarre) + giroCorto(ang - g0), dif = Math.abs(sigue) < Math.PI + 0.6 ? sigue : corto, meta1 = agarre + Math.sign(dif) * Math.max(0, Math.abs(dif) - CEDE);
@@ -693,8 +694,8 @@ function faltara(o: Orden, X: number, Z: number, T: number) {
   }
   return restoF.set(x, z);
 }
-/** Codo plegado al máximo (unos 40 grados) y cuánto puede irse el brazo para atrás del pecho (seno del ángulo). */
-const PLEGADO = 0.19, ATRAS_MAX = 0.78, AFLOJA = 34, ATRAS = 2.1, MUNECA = 0.72, DIAG = 0.38, PALMA = 0.0306, vG = new V3();
+/** Codo plegado al máximo (unos 40 grados) y cuánto puede irse el brazo para atrás del pecho (seno del ángulo): colgando y levantado, que es mucho menos. */
+const PLEGADO = 0.19, ATRAS_MAX = 0.78, ATRAS_ALTO = 0.4, AFLOJA = 34, ATRAS = 2.1, MUNECA = 0.72, DIAG = 0.38, PALMA = 0.0306, vG = new V3();
 const balanceo = (t: number) => 0.04 * (1 - suave(-1.7, -1.25, t)) - 0.06 * suave(-1.7, -1.25, t) * (1 - suave(-1.15, -0.45, t)) + 0.09 * suave(-1.15, -0.4, t) * (1 - suave(-0.4, -0.08, t)) + 0.17 * suave(0.0, 0.26, t) * (1 - suave(0.45, 0.95, t));
 function girarManos(p: Float64Array, g: number, v: number) { const c = Math.cos(g * RAD), n = Math.sin(g * RAD) * v; for (const i of [5, 8, 11, 14]) { const x = p[i], z = p[i + 2]; p[i] = x * c + z * n; p[i + 2] = z * c - x * n; } }
 /** Salida del golpe: [codo mínimo al pegar, codo mínimo al final, desde y hasta qué segundo se suelta]. */
