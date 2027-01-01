@@ -1,4 +1,5 @@
 import * as A from '../sim/arbitro';
+import { limpiaMarcador, type Medio } from './amigos';
 import type { Lado } from '../sim/arbitro';
 import { PASO, type Superficie, type Vec } from '../sim/pelota';
 import type { NombreGolpe } from '../figura/golpes';
@@ -60,7 +61,7 @@ export class PartidoRed extends Partido {
   }
 
   recibir(m: Jugada) {
-    if (m.k === 'r') { this.repetir(espejo(m.m), m.seg, m.n); return; }
+    if (m.k === 'r') { this.repetir(espejo(limpiaMarcador(m.m)), m.seg, m.n); return; }
     if (m.k === 's' && this.fase === 'pausa' && m.n === this.serie + 1) this.siguiente();
     if (m.n !== this.serie) return; const j = this.j[1], t = this.t;
     if (m.k === 'e') { this.estado(m); return; }
@@ -104,6 +105,9 @@ export class PartidoRed extends Partido {
   }
 
   reanudar() { this.enviar({ k: 'r', n: this.serie, m: this.marcador, seg: this.segundo }); this.repetir(this.marcador, this.segundo, this.serie); }
+  get medio(): Omit<Medio, 't'> { return { m: this.marcador, seg: this.segundo, s: this.stats }; }
+  /** Sigue un partido que había quedado a medias. Los dos lados lo llaman con lo mismo. */
+  retomar(x: Omit<Medio, 't'>) { for (const l of [0, 1] as Lado[]) for (const k of Object.keys(this.stats[l]) as (keyof (typeof this.stats)[0])[]) this.stats[l][k] = Number(x.s[l]?.[k]) || 0; this.repetir(x.m, x.seg, 1); }
   private repetir(m: A.Marcador, seg: boolean, n: number) {
     this.marcador = structuredClone(m); this.segundo = seg; if (m.ganador !== undefined) { if (this.fase !== 'fin') { this.fase = 'fin'; this.sucesos.push({ tipo: 'fin' }); } return; }
     this.cambiar = false; this.prepararPunto(true); this.serie = n + 1;
