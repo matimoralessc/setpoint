@@ -10,8 +10,9 @@ import { cargarPasos, type Pista } from './marcha';
 
 export interface Modelo { cuerpo: THREE.BufferGeometry; pelo: THREE.BufferGeometry; piel: THREE.MeshStandardMaterial; hebras: THREE.MeshStandardMaterial; base: Record<string, number[]> }
 export let modelo: Modelo | undefined;
-export async function cargarModelo() {
-  cargarTexturas(); const [g] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url), cargarCabeza(), cargarRetratos(), cargarFisicos()]), m: Record<string, THREE.SkinnedMesh> = {};
+export async function cargarModelo(va: (parte: number) => void = () => {}) {
+  let n = 0; const suma = <T>(x: Promise<T>) => x.then((y) => { va(++n / 4); return y; });
+  cargarTexturas(); const [g] = await Promise.all([suma(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)), suma(cargarCabeza()), suma(cargarRetratos()), suma(cargarFisicos())]), m: Record<string, THREE.SkinnedMesh> = {};
   g.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) m[o.name] = o as THREE.SkinnedMesh; });
   const geo = (n: string) => { const q = m[n].geometry; const z = q.attributes._zona; q.deleteAttribute('_zona'); q.setAttribute('zona', z); for (const k of ['abre', 'abren']) if (q.attributes['_' + k]) { q.setAttribute(k, q.attributes['_' + k]); q.deleteAttribute('_' + k); } return q; };
   const mp = m.cuerpo.material as THREE.MeshStandardMaterial, mh = m.pelo.material as THREE.MeshStandardMaterial;

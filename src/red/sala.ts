@@ -1,3 +1,5 @@
+import { SERVIDOR } from '../nativo';
+
 export type Problema = 'noexiste' | 'llena' | 'lleno' | 'mal' | 'sinred';
 const PING = 1000, REINTENTA = 1200;
 
@@ -11,11 +13,12 @@ export class Reloj {
 }
 
 export class Orden {
-  private tanda = ''; private n = 0; private sigue = 0; private de = ''; private espera = new Map<number, object>();
+  private tanda = ''; private n = 0; private sigue = 0; private de = ''; private espera = new Map<number, object>(); private usadas = new Set<string>();
   empezar(tanda: string) { this.tanda = tanda; this.n = 0; }
   sale(m: object) { return JSON.stringify({ e: this.tanda, i: this.n++, m }); }
   entra(x: { e: string; i: number; m: object }): object[] {
-    if (x.i === 0 && x.e !== this.de) { this.de = x.e; this.sigue = 0; this.espera.clear(); }
+    // Cada conexión numera de nuevo sus mensajes. Pueden llegar desordenados o atrasados: los de una tanda vieja no sirven, y los de una nueva esperan al primero.
+    if (x.e !== this.de && !this.usadas.has(x.e)) { this.usadas.add(x.e); this.de = x.e; this.sigue = 0; this.espera.clear(); }
     if (x.e !== this.de || x.i < this.sigue) return []; this.espera.set(x.i, x.m);
     const r: object[] = []; for (let m; (m = this.espera.get(this.sigue)); this.sigue++) { this.espera.delete(this.sigue); r.push(m); } return r;
   }
@@ -50,15 +53,16 @@ export class Sala {
   private orden = new Orden(); private directo = new Directo((m) => this.enviar(m), () => this.medir(), (t) => this.reparte(t));
   get cerca() { return this.directo.abierto; }
   private ws?: WebSocket; private fin = false; private tic = 0; private intentos = 0;
-  private yo = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('');
-  constructor(private c: string) { this.abrir(); this.tic = window.setInterval(() => this.ping(), PING); }
+  readonly yo: string; private static nuevo = (): string => crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => x.toString(16).padStart(2, '0')).join('');
+  /** yo: el lugar que ya tenía en la sala, para volver a él después de cerrar el juego. */
+  constructor(private c: string, yo = Sala.nuevo()) { this.yo = yo; this.abrir(); this.tic = window.setInterval(() => this.ping(), PING); }
   ahora = () => performance.now() / 1000 + (this.lado ? this.reloj.diferencia : 0);
   enviar(m: object) { if (!this.junto) return; const t = this.orden.sale(m); if (this.ws?.readyState === 1) this.ws.send(t); this.directo.enviar(t); }
   cerrar() { this.fin = true; this.junto = false; clearInterval(this.tic); this.directo.cerrar(); this.ws?.close(); }
   private ping() { this.enviar({ k: 'p', a: performance.now() / 1000 }); }
   private medir() { for (let i = 0; i < 6; i++) setTimeout(() => { if (!i) this.reloj.olvidar(); this.ping(); }, 250 + i * 90); }
   private abrir() {
-    const ws = (this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/sala?c=${this.c}&yo=${this.yo}`));
+    const ws = (this.ws = new WebSocket(`${SERVIDOR.replace(/^http/, 'ws')}/sala?c=${this.c}&yo=${this.yo}`));
     ws.onmessage = (e) => { if (this.ws === ws && !this.fin) this.llega(String(e.data)); };
     ws.onclose = () => {
       if (this.ws !== ws || this.fin) return; const antes = this.junto; this.junto = false; this.directo.cerrar(); if (antes) this.alSolo();
